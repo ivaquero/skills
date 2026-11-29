@@ -379,8 +379,12 @@ def audit_scenario_topics(cfg: dict, md: str) -> list[str]:
         if label not in rows:
             fails.append(f"{tag} 「默认话题」表缺 {label} 行")
             continue
+        # 按分隔符切开再比整词：说明列与话题列都是自然语言，`Lecture` 是
+        # `Lecture orale` 的子串，整串包含判断会把改名照样放过。
+        cell = re.split(r"[·/、,]", rows[label])
+        tokens = [x.strip() for x in cell if x.strip()]
         for topic in topics:
-            if topic not in rows[label]:
+            if topic not in tokens:
                 fails.append(f"{tag} {label} 行缺默认话题 {topic!r}")
     for label in rows:
         if label not in expects:
