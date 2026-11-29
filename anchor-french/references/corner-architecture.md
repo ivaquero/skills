@@ -291,13 +291,15 @@ assets/fr-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 返回 **`SkillConfig`** 实例，对外暴露稳定查询 API（返回值均为普通 Python 对象）：
 
 | API                                                                       | 返回                                                                            |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+|---------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 | `primary_grammar_options()`                                               | `list[Option]` —— 语法点选项（`grammar_primary`）                               |
 | `secondary_grammar_options(primary_ids)`                                  | `list[Option]` —— 二级条目（依赖 `grammar_primary`，去重）                      |
 | `level_options()` / `scale_options()` / `topic_options()`                 | `list[Option]`；`topic_options()` 亦可作为 `source: "topic_dimensions"` 使用    |
 | `city_options(scenario, memory=None)` / `venue_options(..., memory=None)` | `list[Option]` —— 城市 / 场馆选项（场馆按城市过滤，无同城项时回落到该类型全部） |
 | `venue_bank_slug(scenario, city, venue)`                                  | 题库文件名（类型-城市-场馆）；自填值 slug 化                                    |
 | `question_applies(q, state)`                                              | `ask_if` 判据：这题在当前 state 下问不问                                        |
+| `check_choices(q, choices, state)`                                        | 回填值校验：非法选项一律拒；自填题只拒「别题的选项 id」与随机哨兵               |
+| `key_applies(key, state)` / `ask_if_contradicted(q, state)`               | 按语义键问「适用吗」/「前置已答且明确不适用」（简报与 `submit` 共用）           |
 | `label_of_city(id)` / `label_of_venue(id)`                                | id → 展示标签                                                                   |
 | `load_memory(path=None)`                                                  | 读记忆文件；缺失 / 坏 JSON / 旧版本一律返回空记忆，不抛异常                     |
 | `save_memory(mem, path=None)`                                             | 原子写入 `memory_path()`；返回是否成功，失败不抛                                |
@@ -404,7 +406,9 @@ loop:
   `origin` 只收 `user` / `message`：置顶的「★ 推荐」是排序提示，不能当答案来源。
   `replace=True` 是「换掉已有答案」而非追加 —— 场地派生的默认话题要靠它覆盖；
   不带它再 `submit("topics", ...)` 会追加成两个话题（`max_choices=2` 正好容得下，不报错）。
-  不接受配置里没有的 id（`allow_custom=true` 的题除外）——非法取值会静默退化成默认项。
+  不接受配置里没有的 id：`allow_custom=true` 的题只放**自由文本** —— 别的题的选项 id
+  （把 `B1` 抄进语法点）与随机哨兵照样拒，报错会点名它属于哪一题；
+  `ask_if` 已判定不适用的题（圆桌收到 `city` / `venue`）直接拒，`choices=[]` 清空仍放行。
 - `allow_random` 的话题题：选项首位是「🎲 随机选一个」哨兵。
   `submit()` 调用 `expand_choices()` 把哨兵展开为题库随机话题、把题库 id 转为可读标签，
   用户自定义输入原样保留。
@@ -428,12 +432,12 @@ if session.is_intake_done():
 `SkillSession` 公共方法一览：
 
 | 方法                                                  | 说明                                                                                                   |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+|-------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
 | `ask_next() -> list[dict]`                            | 返回当前问题**全部分组**负载；`[]` 表示 intake 完成                                                    |
 | `submit(question_id, choices, replace=False) -> None` | 提交某分组答案（value/id 列表）；跨分组去重合并；超 `max_choices` 抛 `ConfigError`；`replace` 为换答案 |
 | `is_intake_done() -> bool`                            | 全部问题已收集返回 `True`（用于 `export_brief` 守卫，与 `ask_next()==[]` 同源）                        |
 | `preview_brief() -> str`                              | 返回与 `export_brief()` 相同的 Markdown 简报字符串，**不落盘**；intake 未完成时抛错                    |
-| `export_brief(path=None) -> str`                      | 落盘 `meta.brief_filename`（默认写到**调用方 cwd**）并返回路径；未完成时抛 `ConfigError`               |
+| `export_brief(path=None) -> str`                      | 落盘 `meta.brief_filename`（默认写**记忆目录**，包内路径拒写）并返回路径；未完成时抛 `ConfigError`     |
 | `init_skill(*, config_path=None)`                     | 构造本包 `SkillSession`（默认读 assets 内的本包配置）                                                  |
 
 ### 选项 value/label 约定（关键）

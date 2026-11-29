@@ -7,7 +7,10 @@
 
 - `check [PATH ...]`：校验题库结构、取值、与话题池对齐；缺省校验全部题库。
 - `new SLUG [--kind K] [--stations N] [--topic ID] [--force]`：从配置生成题库骨架（meta + phases + parts）。
-  骨架的 `questions` 为空，`check` 会点名「还是骨架」，不当成结构错误。
+  骨架的 `questions` 为空，`check` 会点名「还是骨架」，不当成结构错误。`--force` 覆盖前先把
+  原文件复制到记忆目录的备份区（包外），复制失败就放弃覆盖 —— 空骨架盖掉手写的 30 题是不可逆的。
+- `append BANK [--count K] [--part N] [--phase ID] [--cefr C]`：在题库末尾追加 K 道**空题干**，
+  题号顺延，并同步 `question_count` / `phases[].question_count` / `parts[].question_ids`。
 - `dump BANK [--part N]`：按 md 语法输出题目块（题文 + 等级 + 提示词）。
 - `verify BANK MD`：回查 md 的题目与题库逐条一致（题文 / 等级 / 提示词 / 顺序）。
 
@@ -19,14 +22,16 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
-from corner_config import LANG, SKILL_NAME, assets_dir, load_config
+from corner_config import LANG, SKILL_NAME, assets_dir, load_config, state_dir
 
 __all__ = [
     "BankError",
+    "append_questions",
     "build_skeleton",
     "dump_questions",
     "load_bank",
@@ -634,6 +639,78 @@ def build_skeleton(
     }
 
 
+def append_questions(
+    bank: dict,
+    *,
+    count: int,
+    part: int | None = None,
+    phase: str | None = None,
+    cefr: str | None = None,
+) -> list[int]:
+    """在 `questions[]` 末尾追加 `count` 道空题干，返回新题号。
+
+    加题本身不难，难在四处联动：题号必须连续（`check` 卡）、`meta.question_count`、
+    `phases[].question_count`、`parts[].question_ids` 三份副本都得跟着改。手抄一遍
+    三十行 JSON 不出错是运气；这里一次改齐，改完 `check` 只会剩「题干为空」。
+    """
+    qs = bank.get("questions")
+    if not isinstance(qs, list):
+        raise BankError("questions 不是数组，先修正题库结构再追加")
+    phases = [str(p.get("id")) for p in bank.get("phases") or []]
+    if not phases:
+        raise BankError("phases 为空：题库缺阶段定义，先用 new 重建骨架")
+    parts = [p.get("index") for p in bank.get("parts") or []]
+    if part is not None and part not in parts:
+        raise BankError(f"--part {part} 不在 parts {parts}；先补齐站点再追加")
+    last = qs[-1] if qs else None
+    part = part if part is not None else (last or {}).get("part")
+    phase = phase or (last or {}).get("phase") or phases[0]
+    if phase not in phases:
+        raise BankError(f"--phase {phase!r} 不在 phases {phases}")
+    cefr = cefr or (last or {}).get("cefr")
+    if cefr not in RANK:
+        raise BankError(
+            "题库里还没有题可参照，--cefr 必填（可选 " + "/".join(sorted(RANK)) + "）"
+        )
+    start = max((int(q["id"]) for q in qs if isinstance(q, dict)), default=0) + 1
+    new_ids = list(range(start, start + count))
+    qs.extend(
+        {
+            "id": i,
+            "src_no": None,
+            "phase": phase,
+            "part": part,
+            "text": "",
+            "cefr": cefr,
+            "hints": [],
+        }
+        for i in new_ids
+    )
+    meta = bank.setdefault("meta", {})
+    meta["question_count"] = len(qs)
+    for p in bank.get("phases") or []:
+        p["question_count"] = sum(1 for q in qs if q.get("phase") == p.get("id"))
+    for p in bank.get("parts") or []:
+        # 只维护已经存在的那份副本；空列表说明作者没写，由 part 字段推出即可。
+        if p.get("question_ids"):
+            p["question_ids"] = [q["id"] for q in qs if q.get("part") == p.get("index")]
+    return new_ids
+
+
+def _backup_bank(target: Path) -> Path:
+    """把即将被覆盖的题库复制到记忆目录的备份区，返回副本路径。
+
+    备份落包外（`$CORNER_STATE_DIR/<skill>-bank-backup/`）：包是会被整体同步到宿主
+    技能目录的只读副本，往里塞备份文件既是污染也保不住。写不进去让调用方放弃覆盖。
+    """
+    dest_dir = state_dir() / f"{SKILL_NAME}-bank-backup"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")  # noqa: DTZ005 —— 备份名按本地时钟
+    dest = dest_dir / f"{target.stem}.{stamp}{target.suffix}"
+    shutil.copy2(target, dest)
+    return dest
+
+
 # ─────────────────────────── 输出题目块 ───────────────────────────
 
 
@@ -848,6 +925,49 @@ def main(argv: list[str] | None = None) -> int:
             fails.extend(validate_bank(t, cfg))
         return _report(fails, f"题库 {len(targets)} 份全部通过")
 
+    if cmd == "append":
+        parser = argparse.ArgumentParser(
+            prog="corner_bank.py append", add_help=False, allow_abbrev=False
+        )
+        parser.add_argument("bank")
+        parser.add_argument("--count", type=int, default=1)
+        parser.add_argument("--part", type=int)
+        parser.add_argument("--phase")
+        parser.add_argument("--cefr", type=str.upper, choices=sorted(RANK))
+        try:
+            ns = parser.parse_args(rest)
+        except SystemExit:
+            return _report(
+                ["用法: append BANK [--count K] [--part N] [--phase ID] [--cefr C]"],
+                "",
+                code=2,
+            )
+        if ns.count < 1:
+            return _report(["--count 至少为 1"], "", code=2)
+        target = Path(ns.bank)
+        try:
+            bank = load_bank(target)
+        except BankError as exc:
+            return _report([str(exc)], "", code=2)
+        try:
+            ids = append_questions(
+                bank, count=ns.count, part=ns.part, phase=ns.phase, cefr=ns.cefr
+            )
+        except BankError as exc:
+            return _report([str(exc)], "", code=2)
+        payload = json.dumps(
+            {k: v for k, v in bank.items() if k != "_text"},
+            ensure_ascii=False,
+            indent=2,
+        ).replace("\n", "\r\n")
+        target.write_bytes((payload + "\r\n").encode("utf-8"))
+        print(
+            f"[{SKILL_NAME}/{LANG}] {target.name} 追加 {len(ids)} 题"
+            f"（#{ids[0]}–#{ids[-1]}），已同步题数与站点归属"
+        )
+        print("  题干留空：填完 text / hints 再跑 check，它会逐条点名。")
+        return 0
+
     if cmd == "new":
         # 手写解析会把 `new --kind field_script slug` 的 `--kind` 当 slug（报「slug
         # 只能由小写字母…」）；argparse 让 flag 与位置参数谁先谁后都行。
@@ -879,10 +999,22 @@ def main(argv: list[str] | None = None) -> int:
         target = assets_dir() / QUESTIONS_DIRNAME / f"{ns.slug}.json"
         if target.exists() and not ns.force:
             return _report([f"{target.name} 已存在；确认覆盖就加 --force"], "", code=2)
+        backup: Path | None = None
+        if target.exists():
+            # `--force` 拿一份空骨架盖掉手写题库，是不可逆的破坏；先备份再覆盖，
+            # 备份失败就放弃 —— 宁可这次生成不出来，也不能把 30 题弄丢。
+            try:
+                backup = _backup_bank(target)
+            except OSError as exc:
+                return _report(
+                    [f"覆盖前的备份失败（{exc}）：已放弃覆盖，原题库未动"], "", code=2
+                )
         target.parent.mkdir(parents=True, exist_ok=True)
         payload = json.dumps(bank, ensure_ascii=False, indent=2).replace("\n", "\r\n")
         target.write_bytes((payload + "\r\n").encode("utf-8"))
         print(f"[{SKILL_NAME}/{LANG}] 已生成 {target.as_posix()}")
+        if backup is not None:
+            print(f"  原文件已备份：{backup.as_posix()}")
         print("  下一步：写 questions[]（每题的 part 指向对应站点），再跑 check。")
         print("  提醒：meta.levels 先给全档，按实际用到的裁剪；hint_label 按本语言补。")
         if bank["meta"]["topic_id"] is None and not bank["meta"].get("venue"):

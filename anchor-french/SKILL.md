@@ -148,11 +148,14 @@ Q1 定场地后，Q4 的选项按表重排：推荐项置顶，描述写成「�
 md 里出现题库没有的问题、或把题库的题改了字，都算违约（`verify` 会逐条打回）。
 
 1. **定 slug**：入池话题用 topic id（`voyage`）；自定义话题按法文题名取 kebab-case（`projets-5ans`）。
-   同一话题再生成时**追加到同一份文件**、沿用 `id` 续号，不要新建第二份。
+   同一话题再生成时**追加到同一份文件**、沿用 `id` 续号，不要新建第二份；加题走
+   `python scripts/corner_bank.py append assets/questions/<slug>.json --count K` ——
+   题号续号，`question_count` / 各阶段题数 / 站点 `question_ids` 三处副本一并同步。
 2. **起骨架、再写题**：`python scripts/corner_bank.py new <slug>` 先把 `meta` / `phases` / `parts`
    从配置推出来（`kind` 按 slug 首段判定，场馆 slug 自动带 `scenario`/`city`/`venue` 三段，
    `levels` / `hint_count_range` 取自 `exam` 与 `constraints`），`questions` 留空。
-   骨架跑 `check` 只会报一句「还是骨架」，不写题之前不必管它；文件已存在时要加 `--force`。
+   骨架跑 `check` 只会报一句「还是骨架」，不写题之前不必管它；文件已存在时要加 `--force` ——
+   覆盖前会先把原题库复制到记忆目录的 `<skill>-bank-backup/`（包外），备份失败就放弃覆盖。
    slug 与池 id 命名对不上（`apprendre-anglais` ↔ `apprentissage_anglais`）时加 `--topic <池 id>`。
    结构照 `assets/question-bank.schema.v1.json`。`meta` 的 `skill_name` / `lang` / `kind` / `slug` /
    `topic_id` / `topic_in_pool` / `exam_family` 必须与本包身份和配置一致，`topic_label` 与配置 `topic_pool` 的 label 逐字一致；
