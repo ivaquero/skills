@@ -68,6 +68,17 @@ python <this skill dir>/scripts/svg2drawio.py <svg 或目录> -o <输出目录>
 python <this skill dir>/scripts/rebuild.py <svg> --glyphs <表.tsv> -o <out.drawio>
 ```
 
+**依赖与降级。** 三库缺一就跑不动：`numpy`（栅格化）、`Pillow`（读写位图）、
+`scipy`（距离变换与连通域）。装法不进本包，用你自己环境里的包管理器装。开工前探一次：
+
+```bash
+python -c "import numpy, PIL, scipy; print(numpy.__version__, PIL.__version__, scipy.__version__)"
+```
+
+缺库时不硬走：有真 `<text>` 的图仍按第 2 步做完，轮廓化的图在报告里写
+「重建工序未执行：缺 <库名>」并给出安装命令。**不要**偷偷退化成整图内嵌——
+那样交付的是「看起来像成功、其实一个字都改不了」的文件。
+
 判据：输出的 `unmapped` 为 0（缺字形的会被静默渲染成空格，脚本会警告），
 `boxes` / `edges` / `lines` 与探针给出的量级相符，`arrows` 接近源图箭头数。
 字体族猜错的表现是标签整体偏宽或偏窄，用 `--font-family` 与 `--cap-ratio` 校正。
@@ -102,7 +113,9 @@ IoU + 残差连通域（参照值 0.74，最大残差块 < 150px）。但真正�
 给出表：文件 / cells / 图形单元 / 文字单元 / 大小。指出文字是否全部可编辑，
 哪些单元因为旋转被烘焙进了图像；重建工序还要交代字形表的覆盖率与存疑条目。
 
-## 症状对照表
+## 踩坑点
+
+每条都是「现象 → 原因 → 对策」，来自实机返工；引用文件名省略了 `references/` 前缀。
 
 | 看到的现象 | 真正的原因 | 处理 |
 | --- | --- | --- |

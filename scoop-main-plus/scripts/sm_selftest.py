@@ -289,8 +289,19 @@ def check_repo(check: Checker, repo: Path) -> None:
             mismatched.append(f"{table.section} (not located)")
             continue
         start, _sep, end = located
-        if lines[start:end] != L._render_table(table.header, table.rows, table.widths):
-            mismatched.append(table.section)
+        rendered = L._render_table(table.header, table.rows, table.widths)
+        actual = lines[start:end]
+        if actual == rendered:
+            continue
+        first = next(
+            (
+                f"line {i}: want {want!r} got {got!r}"
+                for i, (got, want) in enumerate(zip(actual, rendered))
+                if got != want
+            ),
+            f"{len(actual)} lines vs {len(rendered)} rendered",
+        )
+        mismatched.append(f"{table.section} -> {first[:160]}")
     check.expect(
         not mismatched,
         f"{len(tables)} summary tables round-trip identically",

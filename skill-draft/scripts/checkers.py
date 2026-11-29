@@ -15,6 +15,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 import zlib
 from collections.abc import Callable
 from functools import cache
@@ -266,6 +267,10 @@ def package_selfcheck(path: Path) -> list[str]:
     those tests do not run ruff/ty. Wiring them into package_checks closes that
     gap whenever the gate is aimed at a package tree. sys.executable keeps the
     child on the same interpreter as the gate.
+
+    A registered entry only counts when it can fail and says something: a script
+    with no assertion primitive anywhere is a library someone named wrongly, and
+    a script that prints nothing tells you nothing even when it exits 0.
     """
     scripts = path.parent / "scripts"
     if not scripts.is_dir():
@@ -274,6 +279,13 @@ def package_selfcheck(path: Path) -> list[str]:
     for name, args in sorted(SELFCHECK_ENTRIES.items()):
         entry = scripts / name
         if not entry.is_file():
+            continue
+        if not _has_assertion(entry):
+            problems.append(
+                f"{name}: registered as a self-check but has no assertion "
+                "(assert/check/expect/fail) and no __main__ — it cannot fail, so "
+                "a green run proves nothing"
+            )
             continue
         try:
             result = subprocess.run(
@@ -294,7 +306,24 @@ def package_selfcheck(path: Path) -> list[str]:
             problems.append(
                 f"{name}: self-check exit {result.returncode}: " + " | ".join(tail)
             )
+            continue
+        if not (result.stdout + result.stderr).strip():
+            problems.append(
+                f"{name}: self-check exited 0 but printed nothing — add a "
+                "summary line so a silent no-op cannot pass"
+            )
     return problems
+
+
+ASSERTION_RE = re.compile(r"assert\s|\w*check\w*\s*\(|\bexpect\s*\(|\bfail\s*\(")
+
+
+def _has_assertion(entry: Path) -> bool:
+    """True when the script contains something that can actually report a failure."""
+    source, problems = _read_text(entry)
+    if problems:
+        return False
+    return ASSERTION_RE.search(source) is not None
 
 
 CHECKERS: dict[str, Checker] = {
@@ -305,3 +334,134 @@ CHECKERS: dict[str, Checker] = {
     "no-local-paths": no_local_paths,
     "package-selfcheck": package_selfcheck,
 }
+
+
+# --------------------------------------------------------------------------- #
+# Self-check: the rules table and this module must describe the same world
+# --------------------------------------------------------------------------- #
+
+
+def _check(cond: bool, label: str, results: list[tuple[bool, str]]) -> None:
+    """Record one assertion. `assert` is deliberately unused: `python -O` drops it."""
+    print(f"{'ok  ' if cond else 'FAIL'} {label}")
+    results.append((cond, label))
+
+
+def _rules_table(package: Path) -> tuple[dict, list[str]]:
+    source, problems = _read_text(package / "scripts" / "file-types.json")
+    if problems:
+        return {}, problems
+    try:
+        return json.loads(source), []
+    except (json.JSONDecodeError, ValueError) as exc:
+        return {}, [f"file-types.json does not parse: {exc}"]
+
+
+def self_check() -> int:
+    """Check the rules table against `CHECKERS`, with a positive and a negative sample each.
+
+    Registered in `SELFCHECK_ENTRIES`, so this is what makes the pack's own
+    "every package has a one-command self-check" rule true for skill-draft too.
+    """
+    package = Path(__file__).resolve().parent.parent
+    results: list[tuple[bool, str]] = []
+    rules, problems = _rules_table(package)
+    _check(
+        not problems,
+        f"file-types.json parses ({problems[0] if problems else 'ok'})",
+        results,
+    )
+
+    types = rules.get("types") or []
+    checks = [ref.get("check") for ref in rules.get("package_checks") or []]
+    for block in types:
+        checks.extend(ref.get("check") for ref in block.get("builtins") or [])
+    unknown = sorted({str(name) for name in checks if name not in CHECKERS})
+    _check(
+        not unknown,
+        f"every referenced checker exists ({', '.join(unknown) or 'ok'})",
+        results,
+    )
+
+    ids = [block.get("id") for block in types]
+    _check(
+        bool(ids) and len(ids) == len(set(ids)),
+        f"type ids are unique ({len(ids)} types)",
+        results,
+    )
+
+    bad_suffix = [
+        suffix
+        for block in types
+        for suffix in block.get("suffixes") or []
+        if not suffix.startswith(".") or suffix != suffix.lower()
+    ]
+    _check(
+        not bad_suffix,
+        f"suffixes are lowercase and dot-prefixed ({bad_suffix or 'ok'})",
+        results,
+    )
+
+    owners: dict[str, str] = {}
+    clashes: list[str] = []
+    for block in types:
+        for suffix in block.get("suffixes") or []:
+            if suffix in owners and owners[suffix] != block.get("id"):
+                clashes.append(f"{suffix}: {owners[suffix]} vs {block.get('id')}")
+            owners[suffix] = str(block.get("id"))
+    _check(
+        not clashes,
+        f"no suffix is claimed twice ({'; '.join(clashes) or 'ok'})",
+        results,
+    )
+
+    own = package / "SKILL.md"
+    _check(
+        skill_frontmatter(own) == [],
+        "this pack's SKILL.md passes its own frontmatter rule",
+        results,
+    )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        wrong = work / "some-other-name"
+        wrong.mkdir()
+        (wrong / "SKILL.md").write_text(
+            "---\nname: not-the-directory\ndescription: d\ntheme: dark\n---\nbody\n",
+            encoding="utf-8",
+        )
+        found = skill_frontmatter(wrong / "SKILL.md")
+        _check(
+            any("does not match" in item for item in found)
+            and any("'theme'" in item for item in found),
+            "a wrong name and an extra key are both flagged",
+            results,
+        )
+
+        broken = work / "broken.json"
+        broken.write_text("{not json", encoding="utf-8")
+        _check(json_parse(broken) != [], "malformed JSON is flagged", results)
+        good = work / "good.json"
+        good.write_text('{"a": 1}', encoding="utf-8")
+        _check(json_parse(good) == [], "valid JSON passes", results)
+
+        leaky = work / "leaky.md"
+        leaky.write_text(f"see {Path.home()}/notes", encoding="utf-8")
+        _check(
+            no_local_paths(leaky) != [], "this machine's home path is flagged", results
+        )
+        portable = work / "portable.md"
+        portable.write_text("see <this skill dir>/scripts", encoding="utf-8")
+        _check(no_local_paths(portable) == [], "the placeholder is accepted", results)
+
+        fake = work / "fake.png"
+        fake.write_bytes(b"not a png")
+        _check(png_integrity(fake) != [], "a non-PNG is flagged", results)
+
+    failed = [label for ok, label in results if not ok]
+    print(f"skill-draft self-check: {len(results) - len(failed)}/{len(results)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(self_check())

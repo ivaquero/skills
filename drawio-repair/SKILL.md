@@ -172,10 +172,14 @@ python <skill>/scripts/selfcheck.py
     （把相邻折点的对应坐标对齐），不插点。
 12. **`edgeStyle=none` 的边加上 `orthogonalEdgeStyle` 后走向全变** → draw.io 会重排整条路径，
     且没有本机 CLI 可以预览。对策：不换 style，只改折点，结果完全可控。
+13. **门禁报 `S314`，说 XML 解析可能被攻击** → 本包解析的是用户自己的 `.drawio` 与 svg2drawio 产出的
+    SVG，不是网络输入；包内只用标准库，装不了 `defusedxml`。对策：文件头写一处 `# ruff: noqa: S314`
+    并附理由；不要往 `pyproject.toml` 的 `ignore` 里加，那会让别的包也丢掉这条提醒。
 
 ## 交付
 
 改完把「改了哪几条、依据是什么、验了什么、哪些没动及原因」写清楚。没动的那部分要能说出
 判据（比如「偏差 1~5px 且无折点可调，强行拉直会偏离锚点中心」），不要只说「剩下的没问题」。
 
-references：行为细节与实测数字见 `quirks.md`，验收命令与阈值见 `verification.md`。
+references：行为细节与实测数字见 `references/quirks.md`，验收命令与阈值见
+`references/verification.md`。

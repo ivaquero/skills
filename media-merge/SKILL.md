@@ -6,7 +6,8 @@ agent_created: true
 
 # 音视频拼接：先出表，等用户点头，再动手
 
-**技能类型**：交互型 —— 第一轮只探测与出表，合并与否、怎么分组由用户决定；硬约束管「能 copy 绝不重编」。
+**技能类型**：混合型 —— 硬约束管「能 copy 绝不重编、参数只认 ffprobe」，
+工序管「先出表、再问、最后执行」。
 
 合并不是把文件首尾相接。两段素材只要有一项参数对不上，`-c copy` 就会产出无法播放、音画错位或只在第一段就结束的文件；而参数对得上却仍去重编码，则白白损失一整代质量。这个 skill 要解决两件事：**把「该不该重编、重编哪几段」变成可判定的**，以及**别在用户还没看到素材构成之前就替他决定怎么合并**。
 
@@ -132,7 +133,15 @@ ffmpeg -v error -i out.mp4 -f null -   # 无输出即无错误
 
 这些选择的依据、实测速度与码率表、以及画布/补边/码率的具体取舍，见 `references/params.md`。
 
-## 坑
+## 自检
+
+```bash
+python <this skill dir>/scripts/selfcheck.py
+```
+
+四类检查：包内一致性（frontmatter 与目录名、references 指针）、真实数据往返（造样本跑视频 `copy`/`normalize`、音频 `copy`/`normalize`、无损 flac 拼接、分组出片与 `--uniform`，核对时长与解码零错误）、交互产物格式（Markdown 表格列数一致且带对齐行）、外部基线对照（level 估算不得低于 H.264 官方限值表）。需要本机有 `ffmpeg`。
+
+## 踩坑点
 
 真实踩过的，一条一句；细节与复现过程见 `references/casebook.md`。
 
@@ -147,11 +156,3 @@ ffmpeg -v error -i out.mp4 -f null -   # 无输出即无错误
 - **拼接处的非单调 DTS 警告通常是无害的。** 首段音轨比视频长几十毫秒就会触发，ffmpeg 自动修正；但要在解码校验里确认它没留下真错误。
 - **分辨率差几个像素也要补边。** `force_original_aspect_ratio=decrease` 加 `pad` 是唯一不拉伸的做法。
 - **分组区间必须升序且不重叠。** 重叠会让同一段写进两个成品，脚本直接拒绝（退出码 1）。
-
-## 自检
-
-```bash
-python <this skill dir>/scripts/selfcheck.py
-```
-
-四类检查：包内一致性（frontmatter 与目录名、references 指针）、真实数据往返（造样本跑视频 `copy`/`normalize`、音频 `copy`/`normalize`、无损 flac 拼接、分组出片与 `--uniform`，核对时长与解码零错误）、交互产物格式（Markdown 表格列数一致且带对齐行）、外部基线对照（level 估算不得低于 H.264 官方限值表）。需要本机有 `ffmpeg`。
