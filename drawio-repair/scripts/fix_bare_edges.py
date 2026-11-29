@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# ruff: noqa: S314
+# 门控内联抑制：解析对象是本包自己修的本地 .drawio / .svg（svg2drawio 的产物），
+# 不是不可信网络输入；包内只用标准库、不能引入 defusedxml，故 S314 不适用。
+# 理由与实测见 SKILL.md「踩坑点」第 13 条。
 """修复 svg2drawio 留下的悬空折线。
 
 这些文件里的连线被拆成大量互不相接的短线段：端点悬空、没有 source/target，
@@ -32,9 +36,11 @@ def edge_points(cell: ET.Element) -> list[tuple[float, float]] | None:
     pts = [(float(sp.get("x", 0)), float(sp.get("y", 0)))]
     arr = geom.find("Array[@as='points']")
     if arr is not None:
-        for p in arr.findall("mxPoint"):
-            if p.get("as") is None:
-                pts.append((float(p.get("x", 0)), float(p.get("y", 0))))
+        pts.extend(
+            (float(p.get("x", 0)), float(p.get("y", 0)))
+            for p in arr.findall("mxPoint")
+            if p.get("as") is None
+        )
     pts.append((float(tp.get("x", 0)), float(tp.get("y", 0))))
     return pts
 
@@ -65,13 +71,18 @@ def cluster_endpoints(ends: list[tuple[float, float]], tol: float) -> list[int]:
             j = order[b]
             if ends[j][0] - ends[i][0] > tol:
                 break
-            if abs(ends[j][1] - ends[i][1]) <= tol and math.dist(ends[i], ends[j]) <= tol:
+            if (
+                abs(ends[j][1] - ends[i][1]) <= tol
+                and math.dist(ends[i], ends[j]) <= tol
+            ):
                 uf.union(i, j)
     return [uf.find(i) for i in range(n)]
 
 
 def strip_anchors(style: str) -> str:
-    parts = [kv for kv in style.split(";") if kv and kv.split("=", 1)[0] not in ANCHOR_KEYS]
+    parts = [
+        kv for kv in style.split(";") if kv and kv.split("=", 1)[0] not in ANCHOR_KEYS
+    ]
     return ";".join(parts) + ";" if parts else ""
 
 
@@ -161,12 +172,10 @@ def main() -> None:
             paths.append(walk(si, 0))
         elif degree.get(node_of[(si, 1)], 0) != 2:
             paths.append(walk(si, 1))
-    for si in range(n):
-        if si not in visited:
-            paths.append(walk(si, 0))
+    paths.extend(walk(si, 0) for si in range(n) if si not in visited)
 
     centroids: dict[int, tuple[float, float]] = {}
-    for cid, lst in adj.items():
+    for cid in adj:
         if degree[cid] < 3:
             continue
         pts = [ends[i] for i, (si, e) in enumerate(ref) if comp[i] == cid]
@@ -211,7 +220,9 @@ def main() -> None:
             first_edge = c
             break
 
-    insert_at = list(root).index(first_edge) if first_edge is not None else len(list(root))
+    insert_at = (
+        list(root).index(first_edge) if first_edge is not None else len(list(root))
+    )
     for cell, _ in segs:
         root.remove(cell)
 
@@ -252,13 +263,27 @@ def main() -> None:
 
         geom = cell.find("mxGeometry")
         if geom is None:
-            geom = ET.SubElement(cell, "mxGeometry", {"relative": "1", "as": "geometry"})
+            geom = ET.SubElement(
+                cell, "mxGeometry", {"relative": "1", "as": "geometry"}
+            )
         for p in list(geom):
             geom.remove(p)
         if a[0] == "free":
-            ET.SubElement(geom, "mxPoint", {"x": f"{pts[0][0]:.3f}", "y": f"{pts[0][1]:.3f}", "as": "sourcePoint"})
+            ET.SubElement(
+                geom,
+                "mxPoint",
+                {"x": f"{pts[0][0]:.3f}", "y": f"{pts[0][1]:.3f}", "as": "sourcePoint"},
+            )
         if b[0] == "free":
-            ET.SubElement(geom, "mxPoint", {"x": f"{pts[-1][0]:.3f}", "y": f"{pts[-1][1]:.3f}", "as": "targetPoint"})
+            ET.SubElement(
+                geom,
+                "mxPoint",
+                {
+                    "x": f"{pts[-1][0]:.3f}",
+                    "y": f"{pts[-1][1]:.3f}",
+                    "as": "targetPoint",
+                },
+            )
         if len(pts) > 2:
             arr = ET.SubElement(geom, "Array", {"as": "points"})
             for px, py in pts[1:-1]:
@@ -280,7 +305,13 @@ def main() -> None:
         ET.SubElement(
             jc,
             "mxGeometry",
-            {"x": f"{cx - 0.5:.3f}", "y": f"{cy - 0.5:.3f}", "width": "1", "height": "1", "as": "geometry"},
+            {
+                "x": f"{cx - 0.5:.3f}",
+                "y": f"{cy - 0.5:.3f}",
+                "width": "1",
+                "height": "1",
+                "as": "geometry",
+            },
         )
         new_cells.append(jc)
 

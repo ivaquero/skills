@@ -1,3 +1,7 @@
+# ruff: noqa: S314
+# 门控内联抑制：解析对象是本包自己修的本地 .drawio / .svg（svg2drawio 的产物），
+# 不是不可信网络输入；包内只用标准库、不能引入 defusedxml，故 S314 不适用。
+# 理由与实测见 SKILL.md「踩坑点」第 13 条。
 """把连线里的斜段改成直角折线。
 
 svg2drawio 反推出的边 ``edgeStyle=none``，路径全靠折点硬编码，斜段就这么留了下来：
@@ -25,6 +29,16 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import NamedTuple
+
+
+class Plan(NamedTuple):
+    """一条待改写的边：id、原折线、改后折线。"""
+
+    id: str
+    old: list[tuple[float, float]]
+    new: list[tuple[float, float]]
+
 
 SNAP = 6.0
 EPS = 0.5
@@ -77,8 +91,10 @@ def box_points(cell, boxes):
     if geom is not None:
         arr = geom.find("Array[@as='points']")
         if arr is not None:
-            for point in arr.findall("mxPoint"):
-                waypoints.append((float(point.get("x", 0)), float(point.get("y", 0))))
+            waypoints.extend(
+                (float(point.get("x", 0)), float(point.get("y", 0)))
+                for point in arr.findall("mxPoint")
+            )
     return (
         endpoint(cell.get("source"), "exit"),
         endpoint(cell.get("target"), "entry"),
@@ -111,7 +127,9 @@ def ortho(path, exit_side, entry_side):
             vertical_first = False
         elif last and entry_side in VERTICAL:
             vertical_first = True
-        elif (last and entry_side in HORIZONTAL) or (previous is not None and abs(previous[0] - a[0]) <= EPS):
+        elif (last and entry_side in HORIZONTAL) or (
+            previous is not None and abs(previous[0] - a[0]) <= EPS
+        ):
             vertical_first = False
         elif previous is not None and abs(previous[1] - a[1]) <= EPS:
             vertical_first = True
@@ -198,7 +216,7 @@ def main() -> int:
             float(geom.get(key, 0)) for key in ("x", "y", "width", "height")
         )
 
-    plan = []
+    plan: list[Plan] = []
     for cell in cells:
         if cell.get("edge") != "1":
             continue
@@ -213,11 +231,11 @@ def main() -> int:
         style = parse_style(cell.get("style") or "")
         fixed = ortho(path, anchor_side(style, "exit"), anchor_side(style, "entry"))
         fixed = snap(fixed, anchor_side(style, "exit"), anchor_side(style, "entry"))
-        plan.append({"id": cell.get("id"), "old": path, "new": clean(fixed)})
+        plan.append(Plan(cell.get("id") or "", path, clean(fixed)))
 
     residual = 0
     for item in plan:
-        for a, b in zip(item["new"], item["new"][1:]):
+        for a, b in itertools.pairwise(item.new):
             if abs(a[0] - b[0]) > EPS and abs(a[1] - b[1]) > EPS:
                 residual += 1
     moved = [
@@ -225,18 +243,18 @@ def main() -> int:
         for i in plan
         if any(
             abs(p[0] - q[0]) > 0.01 or abs(p[1] - q[1]) > 0.01
-            for p, q in zip(i["old"], i["new"])
+            for p, q in zip(i.old, i.new)
         )
-        or len(i["old"]) != len(i["new"])
+        or len(i.old) != len(i.new)
     ]
     print(f"cells {len(cells)}  edges {sum(1 for c in cells if c.get('edge') == '1')}")
     print(
         f"candidates {len(plan)}  to rewrite {len(moved)}  residual slanted {residual}"
     )
     for item in moved[:6]:
-        old = " ".join(f"({p[0]:.0f},{p[1]:.0f})" for p in item["old"])
-        new = " ".join(f"({p[0]:.0f},{p[1]:.0f})" for p in item["new"])
-        print(f"  {item['id']}\n    old {old}\n    new {new}")
+        old = " ".join(f"({p[0]:.0f},{p[1]:.0f})" for p in item.old)
+        new = " ".join(f"({p[0]:.0f},{p[1]:.0f})" for p in item.new)
+        print(f"  {item.id}\n    old {old}\n    new {new}")
 
     if args.dry_run or not args.out:
         return 0
@@ -244,14 +262,14 @@ def main() -> int:
     geom_re = re.compile(r"<mxGeometry\b[^>]*/>")
     written = 0
     for item in moved:
-        mark = text.find(f'id="{item["id"]}"')
+        mark = text.find(f'id="{item.id}"')
         if mark < 0:
             continue
         end = text.find("</mxCell>", mark)
         start = text.find("<mxGeometry", mark)
         if start < 0 or start > end:
             continue
-        points = item["new"][1:-1]
+        points = item.new[1:-1]
         arr_at = text.find('<Array as="points">', start)
         if 0 <= arr_at < end:
             close = text.find("</Array>", arr_at)
@@ -271,7 +289,7 @@ def main() -> int:
             continue
         empty = geom_re.search(text, start, end)
         if empty is None:
-            print(f"  skip {item['id']}: no geometry to expand", file=sys.stderr)
+            print(f"  skip {item.id}: no geometry to expand", file=sys.stderr)
             continue
         lead = text.rfind("\n", 0, empty.start()) + 1
         indent = " " * (empty.start() - lead)

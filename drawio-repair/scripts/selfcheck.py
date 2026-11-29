@@ -1,3 +1,7 @@
+# ruff: noqa: S314
+# 门控内联抑制：解析对象是本包自己修的本地 .drawio / .svg（svg2drawio 的产物），
+# 不是不可信网络输入；包内只用标准库、不能引入 defusedxml，故 S314 不适用。
+# 理由与实测见 SKILL.md「踩坑点」第 13 条。
 """包自检：文档与代码是否对得上，五个修法在样本上是否都能往返。
 
 三类断言：
@@ -58,11 +62,12 @@ def run(script: str, *args: str):
         [sys.executable, str(HERE / script), *args],
         capture_output=True,
         text=True,
+        check=False,
     )
 
 
 def cells_of(path: Path) -> dict[str, ET.Element]:
-    return {c.get("id"): c for c in ET.parse(path).iter("mxCell")}
+    return {c.get("id") or "": c for c in ET.parse(path).iter("mxCell")}
 
 
 def check_docs() -> bool:
@@ -120,7 +125,8 @@ def check_sample() -> None:
         step = cells_of(width) if width.exists() else {}
         check(proc.returncode == 0 and bool(step), "fix_width.py 产出可解析文件")
         if step:
-            got = float(step["wide"].find("mxGeometry").get("width"))
+            wide = step["wide"].find("mxGeometry")
+            got = float(wide.get("width") or 0) if wide is not None else 0.0
             check(got < 300, "fix_width.py 收窄了过宽框", f"width={got}")
             check(set(step) == set(before), "fix_width.py 不改 cell 集合")
 
@@ -129,7 +135,7 @@ def check_sample() -> None:
         check(proc.returncode == 0, "fix_ortho.py 运行")
         if ortho.exists():
             geom = cells_of(ortho)["slanted"].find("mxGeometry")
-            arr = geom.find("Array")
+            arr = geom.find("Array") if geom is not None else None
             check(
                 arr is not None and len(arr.findall("mxPoint")) >= 1,
                 "fix_ortho.py 给斜边补了折点",

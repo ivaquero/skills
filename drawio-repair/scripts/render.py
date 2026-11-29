@@ -1,3 +1,7 @@
+# ruff: noqa: S314
+# 门控内联抑制：解析对象是本包自己修的本地 .drawio / .svg（svg2drawio 的产物），
+# 不是不可信网络输入；包内只用标准库、不能引入 defusedxml，故 S314 不适用。
+# 理由与实测见 SKILL.md「踩坑点」第 13 条。
 """把 .drawio 的一个区域画成 PNG，用来目视核对连线形态与框宽。
 
 只用标准库（``zlib`` 手写 PNG），不依赖 PIL 或 draw.io 本体：
@@ -13,6 +17,7 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import os
 import struct
 import sys
@@ -174,7 +179,7 @@ def draw(src: Path, canvas: Canvas, region, scale, font_dir: Path, marks: bool):
                     for p in arr.findall("mxPoint")
                 ]
         path = [start, *middle, end]
-        for a, b in zip(path, path[1:]):
+        for a, b in itertools.pairwise(path):
             canvas.line(*tr(*a), *tr(*b), EDGE)
 
     for cell_id, (x, y, w, h) in boxes.items():

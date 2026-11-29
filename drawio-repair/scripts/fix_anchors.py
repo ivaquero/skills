@@ -1,3 +1,7 @@
+# ruff: noqa: S314
+# 门控内联抑制：解析对象是本包自己修的本地 .drawio / .svg（svg2drawio 的产物），
+# 不是不可信网络输入；包内只用标准库、不能引入 defusedxml，故 S314 不适用。
+# 理由与实测见 SKILL.md「踩坑点」第 13 条。
 """Fix svg2drawio anchor projection damage in a .drawio file.
 
 svg2drawio records each edge endpoint as a *direction* (``exitX/exitY`` plus
@@ -23,6 +27,7 @@ import argparse
 import re
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 CELL_RE = re.compile(r"<mxCell\b[^>]*>")
 ID_RE = re.compile(r'\bid="([^"]*)"')
@@ -58,7 +63,9 @@ def box_of(cell: ET.Element) -> tuple[float, float, float, float] | None:
             float(g.get("width", 0)),
             float(g.get("height", 0)),
         )
-    except (TypeError, ValueError):
+    except TypeError:
+        return None
+    except ValueError:
         return None
 
 
@@ -98,9 +105,7 @@ def filled(cell: ET.Element) -> bool:
         return False
     if fill.startswith("#") and len(fill) == 9 and fill.endswith("00"):
         return False
-    if "opacity" in st and st.get("opacity") in ("0", "0.0"):
-        return False
-    return True
+    return st.get("opacity") not in ("0", "0.0")
 
 
 def endpoint_points(edge: ET.Element, boxes):
@@ -112,8 +117,10 @@ def endpoint_points(edge: ET.Element, boxes):
     if g is not None:
         arr = g.find("Array[@as='points']")
         if arr is not None:
-            for p in arr.findall("mxPoint"):
-                waypoints.append((float(p.get("x")), float(p.get("y"))))
+            waypoints.extend(
+                (float(p.get("x") or 0), float(p.get("y") or 0))
+                for p in arr.findall("mxPoint")
+            )
     ps = None
     if src in boxes:
         x, y, w, h = boxes[src]
@@ -121,7 +128,7 @@ def endpoint_points(edge: ET.Element, boxes):
     elif g is not None:
         p = g.find("mxPoint[@as='sourcePoint']")
         if p is not None:
-            ps = (float(p.get("x")), float(p.get("y")))
+            ps = (float(p.get("x") or 0), float(p.get("y") or 0))
     pt = None
     if tgt in boxes:
         x, y, w, h = boxes[tgt]
@@ -132,7 +139,7 @@ def endpoint_points(edge: ET.Element, boxes):
     elif g is not None:
         p = g.find("mxPoint[@as='targetPoint']")
         if p is not None:
-            pt = (float(p.get("x")), float(p.get("y")))
+            pt = (float(p.get("x") or 0), float(p.get("y") or 0))
     path = [p for p in (ps, *waypoints, pt) if p is not None]
     return ps, pt, path
 
@@ -153,7 +160,7 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    raw = open(args.src, "rb").read()
+    raw = Path(args.src).read_bytes()
     text = raw.decode("utf-8")
 
     tree = ET.fromstring(raw)
@@ -216,7 +223,9 @@ def main() -> int:
             stats["projection_fixed"] += (st.get("exitPerimeter") == "1") + (
                 st.get("entryPerimeter") == "1"
             )
-            changed[c.get("id")] = style_str(new_st)
+            cid = c.get("id")
+            if cid is not None:
+                changed[cid] = style_str(new_st)
 
     print(f"cells {len(cells)}  edges {sum(1 for c in cells if c.get('edge') == '1')}")
     print(f"styles rewritten {len(changed)}")
@@ -251,7 +260,7 @@ def main() -> int:
         n += 1
     out.append(text[pos:])
     result = "".join(out)
-    open(args.out, "wb").write(result.encode("utf-8"))
+    Path(args.out).write_bytes(result.encode("utf-8"))
     print(f"rewrote {n} cells -> {args.out} ({len(result)} bytes)")
     return 0
 

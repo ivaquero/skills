@@ -1,3 +1,7 @@
+# ruff: noqa: S314
+# 门控内联抑制：解析对象是本包自己修的本地 .drawio / .svg（svg2drawio 的产物），
+# 不是不可信网络输入；包内只用标准库、不能引入 defusedxml，故 S314 不适用。
+# 理由与实测见 SKILL.md「踩坑点」第 13 条。
 """收敛明显宽于文字内容的节点框。
 
 svg2drawio 反推出的框常用一个「够大就行」的尺寸，文字只占其中一小截，
@@ -31,6 +35,19 @@ import struct
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import NamedTuple
+
+
+class Candidate(NamedTuple):
+    """一条待收窄的框。"""
+
+    id: str
+    x: float
+    y: float
+    w: float
+    new_w: int
+    text: str
+
 
 CELL_RE = re.compile(r"<mxCell\b[^>]*>")
 ID_RE = re.compile(r'\bid="([^"]*)"')
@@ -261,7 +278,7 @@ def main() -> int:
     cells = list(tree.iter("mxCell"))
     skip = set() if args.keep_legends else legend_ids(cells)
 
-    plan = []
+    plan: list[Candidate] = []
     unmeasured = 0
     narrow = 0
     for cell in cells:
@@ -280,43 +297,43 @@ def main() -> int:
         if slack < args.min_slack or need <= 0 or w / need < args.min_ratio:
             continue
         geom = cell.find("mxGeometry")
-        x = float(geom.get("x", 0))
-        y = float(geom.get("y", 0))
+        if geom is None:
+            unmeasured += 1
+            continue
+        x = float(geom.get("x") or 0)
+        y = float(geom.get("y") or 0)
         new_w = need + args.pad
-        if new_w < args.floor * float(geom.get("height", 0)):
+        if new_w < args.floor * float(geom.get("height") or 0):
             narrow += 1
             continue
         plan.append(
-            {
-                "id": cell.get("id"),
-                "x": x,
-                "y": y,
-                "w": w,
-                "need": need,
-                "new_w": round(new_w),
-                "text": (cell.get("value") or "")[:60],
-            }
+            Candidate(
+                id=cell.get("id") or "",
+                x=x,
+                y=y,
+                w=w,
+                new_w=round(new_w),
+                text=(cell.get("value") or "")[:60],
+            )
         )
 
     print(f"cells {len(cells)}  legend skipped {len(skip)}  unmeasured {unmeasured}")
     print(f"candidates {len(plan)}  skipped as too narrow {narrow}")
     if plan:
-        deltas = sorted(p["w"] - p["new_w"] for p in plan)
+        deltas = sorted(p.w - p.new_w for p in plan)
         print(
             f"  Δ width  median {deltas[len(deltas) // 2]:.0f}  "
             f"max {deltas[-1]:.0f}  min {deltas[0]:.0f}"
         )
-        for p in sorted(plan, key=lambda d: -(d["w"] - d["new_w"]))[:8]:
-            print(
-                f"  {p['id']:<9} {p['w']:6.1f} -> {p['new_w']:5.0f}   {p['text'][:40]!r}"
-            )
+        for p in sorted(plan, key=lambda d: -(d.w - d.new_w))[:8]:
+            print(f"  {p.id:<9} {p.w:6.1f} -> {p.new_w:5.0f}   {p.text[:40]!r}")
 
     if args.dry_run or not args.out:
         return 0
 
     replaced = 0
     for item in plan:
-        mark = text.find(f'id="{item["id"]}"')
+        mark = text.find(f'id="{item.id}"')
         if mark < 0:
             continue
         end = text.find("</mxCell>", mark)
@@ -327,9 +344,9 @@ def main() -> int:
         if head is None:
             continue
         tag = head.group(0)
-        new_x = item["x"] + (item["w"] - item["new_w"]) / 2
+        new_x = item.x + (item.w - item.new_w) / 2
         tag2 = re.sub(r'\bx="[^"]*"', f'x="{new_x:.2f}"', tag, count=1)
-        tag2 = re.sub(r'\bwidth="[^"]*"', f'width="{item["new_w"]}"', tag2, count=1)
+        tag2 = re.sub(r'\bwidth="[^"]*"', f'width="{item.new_w}"', tag2, count=1)
         if tag2 == tag:
             continue
         text = text[: head.start()] + tag2 + text[head.end() :]

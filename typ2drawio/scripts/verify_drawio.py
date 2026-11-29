@@ -5,6 +5,7 @@
 """
 
 import argparse
+import itertools
 import re
 import sys
 from pathlib import Path
@@ -68,9 +69,7 @@ def vertices_of(
     return out
 
 
-def border_point(
-    box: tuple[float, ...], tx: float, ty: float
-) -> tuple[float, float]:
+def border_point(box: tuple[float, ...], tx: float, ty: float) -> tuple[float, float]:
     """中心连线与节点矩形边界的交点（与 draw.io 浮动端点的求交规则一致）。"""
     cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
     dx, dy = tx - cx, ty - cy
@@ -123,7 +122,7 @@ def edge_path(
     """连线实际路径：贴边出入口 + 存储折点；无折点时走中心连线。"""
     arr = geom.find("Array") if geom is not None else None
     pts = (
-        [(float(p.get("x")), float(p.get("y"))) for p in arr]
+        [(float(p.get("x") or 0), float(p.get("y") or 0)) for p in arr]
         if arr is not None
         else []
     )
@@ -156,7 +155,7 @@ def check_edges(cells: list[ET.Element], edges: list[ET.Element]) -> list[str]:
             vid
             for vid, box in verts.items()
             if vid not in (edge.get("source"), edge.get("target"))
-            and any(seg_hits(a, b, box) for a, b in zip(path[:-1], path[1:]))
+            and any(seg_hits(a, b, box) for a, b in itertools.pairwise(path))
         ]
         if hit:
             problems.append(f"连线 {edge.get('id')} 穿过节点 {hit[0]} 等 {len(hit)} 个")
@@ -165,7 +164,7 @@ def check_edges(cells: list[ET.Element], edges: list[ET.Element]) -> list[str]:
             geom = edge.find("mxGeometry")
             pos = float(geom.get("x", "0.5")) if geom is not None else 0.5
             # 标签沿折线按弧长取比例，与 draw.io 的相对定位一致。
-            segs = list(zip(path[:-1], path[1:]))
+            segs = list(itertools.pairwise(path))
             total = sum(
                 ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 for a, b in segs
             )

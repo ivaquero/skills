@@ -1,3 +1,7 @@
+# ruff: noqa: S314
+# 门控内联抑制：解析对象是本包自己修的本地 .drawio / .svg（svg2drawio 的产物），
+# 不是不可信网络输入；包内只用标准库、不能引入 defusedxml，故 S314 不适用。
+# 理由与实测见 SKILL.md「踩坑点」第 13 条。
 """Centre labels that svg2drawio left-aligned.
 
 svg2drawio writes ``align=left`` plus a ``spacingLeft`` equal to the x of the
@@ -24,6 +28,7 @@ import re
 import sys
 import unicodedata
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 CELL_RE = re.compile(r"<mxCell\b[^>]*>")
 ID_RE = re.compile(r'\bid="([^"]*)"')
@@ -48,7 +53,7 @@ def style_str(d: dict[str, str]) -> str:
 
 def norm(s):
     s = TAGS.sub("", s or "").replace("\u00a0", " ")
-    s = (s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
+    s = s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
     return " ".join(unicodedata.normalize("NFC", s).split())
 
 
@@ -63,21 +68,26 @@ def svg_blocks(path):
     def walk(e, tx=0.0, ty=0.0):
         for c in e:
             if c.tag == NS + "g":
-                m = re.match(r"translate\(([-\d.]+),\s*([-\d.]+)\)", c.get("transform") or "")
-                nx, ny = (tx + float(m.group(1)), ty + float(m.group(2))) if m else (tx, ty)
+                m = re.match(
+                    r"translate\(([-\d.]+),\s*([-\d.]+)\)", c.get("transform") or ""
+                )
+                nx, ny = (
+                    (tx + float(m.group(1)), ty + float(m.group(2))) if m else (tx, ty)
+                )
                 walk(c, nx, ny)
             elif c.tag == NS + "text":
-                lines = []
+                rows: list[tuple[float, str | None, str]] = []
                 for sp in c.iter():
                     if sp.tag != NS + "tspan":
                         continue
                     y, txt = sp.get("y"), norm(sp.text)
                     if y is not None:
-                        lines.append([round(float(y), 1), sp.get("x"), txt])
-                    elif lines and txt:
-                        lines[-1][2] = (lines[-1][2] + txt).strip()
-                if lines:
-                    out.append({"x": tx, "y": ty, "lines": [tuple(l) for l in lines]})
+                        rows.append((round(float(y), 1), sp.get("x"), txt))
+                    elif rows and txt:
+                        y0, x0, t0 = rows[-1]
+                        rows[-1] = (y0, x0, (t0 + txt).strip())
+                if rows:
+                    out.append({"x": tx, "y": ty, "lines": rows})
 
     walk(root)
     return out
@@ -87,8 +97,12 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
     ap.add_argument("--out")
-    ap.add_argument("--svg", help="source SVG used to tell real left-aligned blocks apart")
-    ap.add_argument("--max-line", type=int, default=70, help="skip cells with a longer line")
+    ap.add_argument(
+        "--svg", help="source SVG used to tell real left-aligned blocks apart"
+    )
+    ap.add_argument(
+        "--max-line", type=int, default=70, help="skip cells with a longer line"
+    )
     ap.add_argument(
         "--all",
         action="store_true",
@@ -97,7 +111,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
-    raw = open(args.src, "rb").read()
+    raw = Path(args.src).read_bytes()
     text = raw.decode("utf-8")
     tree = ET.fromstring(raw)
     root = tree.find("diagram/mxGraphModel/root")
@@ -109,7 +123,7 @@ def main() -> int:
     index = collections.defaultdict(list)
     blocks = svg_blocks(args.svg) if args.svg else []
     for b in blocks:
-        index[tuple(l[2] for l in b["lines"])].append(b)
+        index[tuple(ln[2] for ln in b["lines"])].append(b)
 
     changed: dict[str, str] = {}
     stats = collections.Counter()
@@ -124,14 +138,13 @@ def main() -> int:
             continue
         lines = label_lines(c.get("value"))
         filled = (st.get("fillColor") or "none").lower() not in ("", "none")
-        if len(lines) < 2:
-            # a single line only shows its alignment when it sits in a filled
-            # shape; in a bare text cell the box *is* the text, so centring
-            # would just add an indent.
-            if not (args.all and filled):
-                stats["single-line"] += 1
-                continue
-        if any(len(l) > args.max_line for l in lines):
+        # a single line only shows its alignment when it sits in a filled shape;
+        # in a bare text cell the box *is* the text, so centring would just add
+        # an indent.
+        if len(lines) < 2 and not (args.all and filled):
+            stats["single-line"] += 1
+            continue
+        if any(len(ln) > args.max_line for ln in lines):
             stats["paragraph"] += 1
             continue
         g = c.find("mxGeometry")
@@ -140,20 +153,24 @@ def main() -> int:
         hits = [] if args.all else (index.get(tuple(lines)) or [])
         if hits:
             b = min(hits, key=lambda b: (b["x"] - cx) ** 2 + (b["y"] - cy) ** 2)
-            xs = [l[1] for l in b["lines"] if l[1] is not None]
+            xs = [ln[1] for ln in b["lines"] if ln[1] is not None]
             if len(xs) >= 2 and max(map(float, xs)) - min(map(float, xs)) < 1.0:
                 stats["genuinely-left"] += 1
-                skipped_left.append((c.get("id"), lines[:2]))
+                skipped_left.append((c.get("id") or "", lines[:2]))
                 continue
         new_st = dict(st)
         new_st["align"] = "center"
         new_st.pop("spacingLeft", None)
         new_st.pop("spacingRight", None)
         new_st.setdefault("verticalAlign", "middle")
-        changed[c.get("id")] = style_str(new_st)
+        cid = c.get("id")
+        if cid is not None:
+            changed[cid] = style_str(new_st)
         stats["centred"] += 1
 
-    print(f"cells {len(cells)}  vertices {sum(1 for c in cells if c.get('vertex') == '1')}")
+    print(
+        f"cells {len(cells)}  vertices {sum(1 for c in cells if c.get('vertex') == '1')}"
+    )
     print(f"styles rewritten {len(changed)}")
     for k, v in stats.most_common():
         print(f"  {k:16s} {v}")
@@ -179,7 +196,7 @@ def main() -> int:
         n += 1
     out.append(text[pos:])
     result = "".join(out)
-    open(args.out, "wb").write(result.encode("utf-8"))
+    Path(args.out).write_bytes(result.encode("utf-8"))
     print(f"rewrote {n} cells -> {args.out} ({len(result.encode('utf-8'))} bytes)")
     return 0
 
