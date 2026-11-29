@@ -64,6 +64,21 @@ Q1 定场地后，Q2 把下表前几项置顶。这里只回答「现场怎么�
 
 推荐之外的点照样能练；场地只决定先练哪个，不决定能练哪个。
 
+## 默认话题
+
+四类实地场地各带一个默认话题（`scenarios[].topics`），Q1 一落定就写进 state，Q5 因此不问：
+户外 → *Vie urbaine*，博物馆 / 艺术馆 → *Lecture*，科技馆 → *Technologie*。
+理由很直接：站上谈什么由眼前的空间决定，再让用户在十几个话题里挑一个与展线无关的，只会把主持词拉偏。
+
+要换就在出简报前覆盖：
+
+```text
+submit("Q5", ["Gastronomie"], replace=True)
+```
+
+不带 `replace=True` 会追加 —— `max_choices=2` 正好容得下两个话题，不报错，简报里就成了两个。
+圆桌场地不声明 `topics`，Q5 照常问（题库 / 随机 / 自定义）。
+
 ## 站点题库写法（`field_script`）
 
 结构上与圆桌题库同形，差别只有两处：`meta.kind` 写 `field_script`；`parts` 表示站点。

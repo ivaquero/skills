@@ -113,7 +113,7 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `scales`             | array[Option]                     | Q6 规模选项（含 people_min/max/minutes）                                                                                                                               |
 | `topic_dimensions`   | array[Option]                     | 话题生成维度（方法论参考），含 `desc`                                                                                                                                  |
 | `topic_pool`         | array[Option]                     | Q5 话题题库（选题库 / 🎲 随机 / 自定义来源），含 `desc`                                                                                                                |
-| `scenarios`          | array[Scenario]                   | Q1 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆），含 `desc` 与 `recommended_grammar`；首项为默认场地                                                              |
+| `scenarios`          | array[Scenario]                   | Q1 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆），含 `desc`、`recommended_grammar` 与非圆桌场地的 `topics`；首项为默认场地                                        |
 | `field_visit`        | object                            | 实地场景参数：`applies_to` / `stations` / `minutes_per_station` / `questions_per_station` / `station_rhythm[]` / `time_allocation[]`；整键缺省即未启用                 |
 | `time_allocation`    | array[TimeSlot]                   | 固定 90 分钟环节分配（phase/label/pct/minutes）                                                                                                                        |
 | `vocab_targets`      | object{level:[min,max]}           | 各水平生词量区间                                                                                                                                                       |
@@ -197,29 +197,33 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 > 若日后要改为不询问，把该问题设为 `ask:false, mode:"auto_recommend"` —— 此时由
 > `ask_next()` 调用 `auto_recommend_choices()` 按 source 填值（topic_pool 走随机推荐，其它源取前 N 个候选），
 > 解析层无需改动。
+>
+> 非圆桌场地本来就不问话题：`scenarios[].topics` 声明默认话题，`ask_next()` 先用
+> `derive_scenario_answers()` 写进 state，Q5 随之跳过 —— 六问变五问，圆桌不受影响。
 
 ### `style.i18n`（文案外置的关键）
 
 `style.i18n` 存放**所有面向人的展示文案**，使 `corner_config.py` 不硬编码任何文案。键名固定，取值随包提供：
 
-| 键                                                                              | 用途                      | 占位符                              |
-| ------------------------------------------------------------------------------- | ------------------------- | ----------------------------------- |
-| `brief_title`                                                                   | 简报一级标题              | —                                   |
-| `brief_intro`                                                                   | 简报导语                  | —                                   |
-| `constraints_header` / `constraint_form` / `constraint_output_lang`             | 基础约束段                | —                                   |
-| `exam_label`                                                                    | 评分体系标签行前缀        | —                                   |
-| `collected_header`                                                              | 已收集参数段标题          | —                                   |
-| `level_line` / `grammar1_line` / `grammar2_line` / `topics_line` / `scale_line` | 各字段行                  | `{v}`                               |
-| `vocab_line`                                                                    | 词汇量目标行              | `{lo}` `{hi}`                       |
-| `phases_line` / `pos_line`                                                      | 阶段 / 词性分组行         | `{v}`                               |
-| `output_req_header` / `output_req_intro`                                        | 产出要求段                | —                                   |
-| `structure_line` / `vocab_note_line`                                            | 结构 / 词汇说明行         | —                                   |
-| `exam_rules_prefix`                                                             | 评分规则行前缀            | —                                   |
-| `rubric_line`                                                                   | 评分 rubric 行            | `{level}` `{abilities}` `{feature}` |
-| `no_hr_rule`                                                                    | 风格约束行                | —                                   |
-| `scenario_line` / `recommend_line`                                              | 场地 / 推荐语法点行       | `{v}` `{site}`                      |
-| `recommend_tag`                                                                 | Q2 选项的推荐标签         | `{v}`                               |
-| `structure_line_field` / `field_note_line`                                      | 实地结构行 / 现场约束提示 | `{v}`（站点摘要）                   |
+| 键                                                                              | 用途                         | 占位符                              |
+| ------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------- |
+| `brief_title`                                                                   | 简报一级标题                 | —                                   |
+| `brief_intro`                                                                   | 简报导语                     | —                                   |
+| `constraints_header` / `constraint_form` / `constraint_output_lang`             | 基础约束段                   | —                                   |
+| `exam_label`                                                                    | 评分体系标签行前缀           | —                                   |
+| `collected_header`                                                              | 已收集参数段标题             | —                                   |
+| `level_line` / `grammar1_line` / `grammar2_line` / `topics_line` / `scale_line` | 各字段行                     | `{v}`                               |
+| `vocab_line`                                                                    | 词汇量目标行                 | `{lo}` `{hi}`                       |
+| `phases_line` / `pos_line`                                                      | 阶段 / 词性分组行            | `{v}`                               |
+| `output_req_header` / `output_req_intro`                                        | 产出要求段                   | —                                   |
+| `structure_line` / `vocab_note_line`                                            | 结构 / 词汇说明行            | —                                   |
+| `exam_rules_prefix`                                                             | 评分规则行前缀               | —                                   |
+| `rubric_line`                                                                   | 评分 rubric 行               | `{level}` `{abilities}` `{feature}` |
+| `no_hr_rule`                                                                    | 风格约束行                   | —                                   |
+| `scenario_line` / `recommend_line`                                              | 场地 / 推荐语法点行          | `{v}` `{site}`                      |
+| `topic_derived_note`                                                            | 话题行的来源标注（场地派生） | —                                   |
+| `recommend_tag`                                                                 | Q2 选项的推荐标签            | `{v}`                               |
+| `structure_line_field` / `field_note_line`                                      | 实地结构行 / 现场约束提示    | `{v}`（站点摘要）                   |
 
 > 文案一律不含行首 `-` 前缀（列表符由解析层统一添加）。
 > `structure_line` / `vocab_note_line` 例外，由解析层以 `-` 前缀拼装。
@@ -239,22 +243,22 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 
 ### 顶层键的消费方
 
-| JSON 顶层键          | 内容                                                           | 消费方 / 对应章节                         |
-| -------------------- | -------------------------------------------------------------- | ----------------------------------------- |
-| `meta`               | 技能名、版本、简报文件名                                       | `scripts/corner_skill.py` 落盘命名        |
-| `constraints`        | 人数、时长、选项上限、分组大小、提示词条数                     | 校验 / SKILL.md「交互契约」的选项分组规则 |
-| `grammar_points`     | 一级章节 → 二级条目树                                          | Q2、Q3                                    |
-| `participant_levels` | 水平档位（含「混合」）                                         | Q4                                        |
-| `scales`             | 规模（人数区间 + 总时长）                                      | Q6、时间分配校验                          |
-| `topic_dimensions`   | 三个通用生活维度                                               | SKILL.md「话题生成方法」                  |
-| `topic_pool`         | 话题题库（可选题库 / 🎲 随机一个 / 自定义输入）                | Q5                                        |
-| `scenarios`          | 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）+ 推荐语法点 | Q1、Q2 排序、简报「场景」「推荐」两行     |
-| `field_visit`        | 站点数、单站时长、每站题量、站内节奏、环节分配                 | 实地场景的时间表与题库校验                |
-| `time_allocation`    | 环节占比与分钟数                                               | 简报、SKILL.md「环节时间分配与规模备注」  |
-| `vocab_targets`      | 各水平词汇量区间                                               | 简报、SKILL.md「生成生词表」              |
-| `exam`               | DELE 等级、标注规则、rubric                                    | 简报、SKILL.md「30 题生成规则」           |
-| `question_plan`      | 提问编排（顺序 / 类型 / 依赖 / 上限 / 模式）                   | intake 状态机、SKILL.md「交互契约」       |
-| `style`              | 纯西文、无 `---`、输出路径模板、POS 分组、阶段名、i18n 文案    | 简报渲染、SKILL.md「风格约定」            |
+| JSON 顶层键          | 内容                                                                      | 消费方 / 对应章节                                      |
+| -------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `meta`               | 技能名、版本、简报文件名                                                  | `scripts/corner_skill.py` 落盘命名                     |
+| `constraints`        | 人数、时长、选项上限、分组大小、提示词条数                                | 校验 / SKILL.md「交互契约」的选项分组规则              |
+| `grammar_points`     | 一级章节 → 二级条目树                                                     | Q2、Q3                                                 |
+| `participant_levels` | 水平档位（含「混合」）                                                    | Q4                                                     |
+| `scales`             | 规模（人数区间 + 总时长）                                                 | Q6、时间分配校验                                       |
+| `topic_dimensions`   | 三个通用生活维度                                                          | SKILL.md「话题生成方法」                               |
+| `topic_pool`         | 话题题库（可选题库 / 🎲 随机一个 / 自定义输入）                           | Q5                                                     |
+| `scenarios`          | 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）+ 推荐语法点 / 默认话题 | Q1、Q2 排序、Q5 跳过、简报「场景」「推荐」「话题」三行 |
+| `field_visit`        | 站点数、单站时长、每站题量、站内节奏、环节分配                            | 实地场景的时间表与题库校验                             |
+| `time_allocation`    | 环节占比与分钟数                                                          | 简报、SKILL.md「环节时间分配与规模备注」               |
+| `vocab_targets`      | 各水平词汇量区间                                                          | 简报、SKILL.md「生成生词表」                           |
+| `exam`               | DELE 等级、标注规则、rubric                                               | 简报、SKILL.md「30 题生成规则」                        |
+| `question_plan`      | 提问编排（顺序 / 类型 / 依赖 / 上限 / 模式）                              | intake 状态机、SKILL.md「交互契约」                    |
+| `style`              | 纯西文、无 `---`、输出路径模板、POS 分组、阶段名、i18n 文案               | 简报渲染、SKILL.md「风格约定」                         |
 
 ## 解析层 `scripts/corner_config.py`
 
@@ -281,19 +285,20 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 
 | API                                                       | 返回                                                                         |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `primary_grammar_options()`                               | `list[Option]` —— Q1 选项                                                    |
-| `secondary_grammar_options(primary_ids)`                  | `list[Option]` —— Q2（依赖 Q1，去重）                                        |
+| `primary_grammar_options()`                               | `list[Option]` —— Q2 选项                                                    |
+| `secondary_grammar_options(primary_ids)`                  | `list[Option]` —— Q3（依赖 Q2，去重）                                        |
 | `level_options()` / `scale_options()` / `topic_options()` | `list[Option]`；`topic_options()` 亦可作为 `source: "topic_dimensions"` 使用 |
 | `auto_recommend_choices(q, state) -> list[str]`           | 为 `ask=false` 节点生成自动推荐值（topic 源走随机推荐，其它源取前 N 个候选） |
 | `vocab_range(level) -> (min,max)`                         | 生词量区间                                                                   |
 | `time_slots() -> list[TimeSlot]`                          | 环节时间分配                                                                 |
 | `next_question(state) -> QuestionSpec \| None`            | intake 下一题（含 auto_recommend 节点）                                      |
 | `build_ask_payload(state) -> list[dict]`                  | AskUserQuestion 兼容负载（含 ≤5 分组）                                       |
-| `topic_pool_options() -> list[Option]`                    | Q4 题库选项（不含随机哨兵）                                                  |
+| `topic_pool_options() -> list[Option]`                    | Q5 题库选项（不含随机哨兵）                                                  |
 | `random_topics(count=1, exclude=None) -> list[str]`       | 从题库随机抽取话题标签（避开 exclude）                                       |
 | `expand_choices(choices) -> list[str]`                    | 哨兵→随机话题、题库 id→label、自定义文本原样保留                             |
 | `build_markdown_brief(answers) -> str`                    | **Markdown 简报（交给 skill 主体读取）**，文案全部取自 `style.i18n`          |
 | `label_of_level(id)` / `label_of_scale(id)`               | id → 展示标签                                                                |
+| `scenario_topics(sid)` / `derive_scenario_answers()`      | 场地默认话题；派生值只填空位，state 里写过 Q5 即跳过                         |
 
 > 上面是 `SkillConfig`（corner_config.py）的查询 API。
 > 下方 `SkillSession`（corner_skill.py）的公开方法见「交互收集」与「导出简报」。其中 `preview_brief()` 返回与
@@ -332,9 +337,11 @@ loop:
 
 - `ask_next()` 一次返回**当前问题所有分组**（`Q1` 超 5 选项 → `[Q1#1, Q1#2]`）。
   宿主须对**全部分组**作答后再调用下一次 `ask_next()`。
-- `submit(question_id, choices, origin="user")`：`question_id` 形如 `Q1` 或 `Q1#2`，自动归并到父 `key`。
+- `submit(question_id, choices, origin="user", replace=False)`：`question_id` 形如 `Q1` 或 `Q1#2`，自动归并到父 `key`。
   `choices` 是选中项的 **`value`（id）** 列表；多分组去重合并；超 `max_choices` 抛 `ConfigError`。
   `origin` 只收 `user` / `message`：置顶的「★ 推荐」是排序提示，不能当答案来源。
+  `replace=True` 是「换掉已有答案」而非追加 —— 场地派生的默认话题要靠它覆盖；
+  不带它再 `submit(\"Q5\", ...)` 会追加成两个话题（`max_choices=2` 正好容得下，不报错）。
   不接受配置里没有的 id（`allow_custom=true` 的题除外）——非法取值会静默退化成默认项。
 - `allow_random` 的 Q4：选项首位是「🎲 随机选一个」哨兵。
   `submit()` 调用 `expand_choices()` 把哨兵展开为题库随机话题、把题库 id 转为可读标签，
@@ -358,14 +365,14 @@ if session.is_intake_done():
 
 `SkillSession` 公共方法一览：
 
-| 方法                                   | 说明                                                                                     |
-| -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `ask_next() -> list[dict]`             | 返回当前问题**全部分组**负载；`[]` 表示 intake 完成                                      |
-| `submit(question_id, choices) -> None` | 提交某分组答案（value/id 列表）；跨分组去重合并；超 `max_choices` 抛 `ConfigError`       |
-| `is_intake_done() -> bool`             | 全部问题已收集返回 `True`（用于 `export_brief` 守卫，与 `ask_next()==[]` 同源）          |
-| `preview_brief() -> str`               | 返回与 `export_brief()` 相同的 Markdown 简报字符串，**不落盘**；intake 未完成时抛错      |
-| `export_brief(path=None) -> str`       | 落盘 `meta.brief_filename`（默认写到**调用方 cwd**）并返回路径；未完成时抛 `ConfigError` |
-| `init_skill(*, config_path=None)`      | 构造本包 `SkillSession`（默认读 assets 内的本包配置）                                    |
+| 方法                                                  | 说明                                                                                                           |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `ask_next() -> list[dict]`                            | 返回当前问题**全部分组**负载；`[]` 表示 intake 完成                                                            |
+| `submit(question_id, choices, replace=False) -> None` | 提交某分组答案（value/id 列表）；跨分组去重合并；超 `max_choices` 抛 `ConfigError`；`replace` 为换答案、非追加 |
+| `is_intake_done() -> bool`                            | 全部问题已收集返回 `True`（用于 `export_brief` 守卫，与 `ask_next()==[]` 同源）                                |
+| `preview_brief() -> str`                              | 返回与 `export_brief()` 相同的 Markdown 简报字符串，**不落盘**；intake 未完成时抛错                            |
+| `export_brief(path=None) -> str`                      | 落盘 `meta.brief_filename`（默认写到**调用方 cwd**）并返回路径；未完成时抛 `ConfigError`                       |
+| `init_skill(*, config_path=None)`                     | 构造本包 `SkillSession`（默认读 assets 内的本包配置）                                                          |
 
 ### 选项 value/label 约定（关键）
 
@@ -413,6 +420,7 @@ python scripts/corner_audit.py                         # schema 引用 + 身份 
    - `vocab_targets` 区间、`exam.levels` 标签
    - `scenarios` 每项文案、`field_visit` 的环节表 / 站数 / 单站时长 / 题量区间 / 站点节奏（配置缺这两个键时整段跳过）
    - `scenarios[].recommended_grammar` 的每个 `short`：「按场地推荐语法点」表按场地逐行比对
+   - `scenarios[].topics` 的每个默认话题：「默认话题」表按场地逐行比对
    - SKILL.md「交互契约」表中每题的 `ask` 标注
 4. **内容纯度**：包内任何 `.md` / `.py` / `.json` 都不得出现别的语言配置文件名。
 

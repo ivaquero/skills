@@ -172,15 +172,17 @@ class GrammarHint:
 
 @dataclass(frozen=True)
 class Scenario:
-    """Q1 场地：值/标签/描述 + 该场地的推荐语法点（Q2 选项据此置顶）。
+    """Q1 场地：值 / 标签 / 描述 + 推荐语法点（Q2 据此置顶）+ 默认话题。
 
     推荐只是排序与标注，不改变选项集合 —— 用户仍可勾选任何语法点。
+    `topics` 则是派生默认值：非圆桌场地据此跳过 Q5，用户在简报里可覆盖。
     """
 
     id: str
     label: str
     desc: str | None = None
     recommended: tuple[GrammarHint, ...] = ()
+    topics: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, d: dict) -> Scenario:
@@ -192,6 +194,7 @@ class Scenario:
             recommended=tuple(
                 GrammarHint.from_dict(h) for h in d.get("recommended_grammar", [])
             ),
+            topics=tuple(str(x) for x in (d.get("topics") or ())),
         )
 
 
@@ -410,6 +413,30 @@ class SkillConfig:
             if o.id == sid:
                 return o.label
         return sid
+
+    def scenario_topics(self, sid: str) -> list[str]:
+        """场地声明的默认话题 id；未声明（如圆桌）返回空列表。"""
+        for s in self.scenarios:
+            if s.id == sid:
+                return list(s.topics)
+        return []
+
+    def derive_scenario_answers(self, answers: dict) -> list[str]:
+        """把场地声明的默认话题写进 state，返回被写入的语义键。
+
+        只填空位：用户已自己选过话题就不覆盖；圆桌等未声明的场地什么都不做。
+        写入后 Q5 在 `next_question()` 里自然跳过 —— 非圆桌的 intake 由六问变五问。
+        与 `submit()` 的「不替用户拍板」并不冲突：这是配置声明的派生默认值，
+        简报里会标出来源，用户显式 `submit("Q5", ...)` 仍可覆盖。
+        """
+        chosen = answers.get("scenario") or []
+        if not chosen or answers.get("topics"):
+            return []
+        defaults = self.scenario_topics(str(chosen[0]))
+        if not defaults:
+            return []
+        answers["topics"] = defaults
+        return ["topics"]
 
     def field_scenario_ids(self) -> tuple[str, ...]:
         """实地场景 id（取自 `field_visit.applies_to`）；空元组表示未启用实地场景。"""
@@ -641,6 +668,10 @@ class SkillConfig:
         grammar_primary = answers["grammar_primary"]
         grammar_secondary = answers.get("grammar_secondary", [])
         topics = [self._label_of_topic(t) for t in answers["topics"]]
+        # 派生默认值 = 话题集合与场地声明完全一致。用户换成别的话题就不再标
+        # （换成「恰好相同」的那一个时仍标，但那与「按默认值出稿」结果一致）。
+        defaults = self.scenario_topics(scenario_id)
+        topics_derived = bool(defaults) and list(answers["topics"]) == defaults
         is_field = self.is_field_scenario(scenario_id)
         vocab = self.vocab_range(level)
         field = self.field_visit
@@ -666,6 +697,7 @@ class SkillConfig:
                 self._label_of_option_id(g) for g in grammar_secondary
             ],
             "topics": topics,
+            "topics_derived": topics_derived,
             "scale_label": self.label_of_scale(scale_id),
             "vocab": vocab,
             "phases": [
@@ -725,6 +757,8 @@ class SkillConfig:
         gp2 = ", ".join(r["grammar_secondary_labels"]) or "—"
         L.append(t("grammar2_line", "- **二级语法点**：{v}").format(v=gp2))
         sujets = ", ".join(r["topics"]) or "—"
+        if r["topics_derived"]:
+            sujets += t("topic_derived_note", "")
         L.extend(
             (
                 t("topics_line", "- **话题**：{v}").format(v=sujets),
@@ -1016,6 +1050,31 @@ def _validate_scenarios(config: SkillConfig) -> None:
                     f"scenarios[{s.id}].recommended_grammar[{h.id}] 缺 short"
                 )
             seen.append(h.id)
+
+    # 默认话题：拼错只会让 Q5 被跳过却填进一个不存在的话题，简报上看不出来。
+    pool = {o.id for o in config.topic_pool}
+    field_ids = config.field_scenario_ids()
+    for s in config.scenarios:
+        ids = list(s.topics)
+        if not ids:
+            continue
+        if s.id not in field_ids:
+            raise ConfigError(
+                f"scenarios[{s.id}].topics 只允许出现在实地场景上；"
+                "圆桌声明它会让 Q5 被静默跳过，用户失去选话题的机会"
+            )
+        if len(ids) > config.constraints.max_topics:
+            raise ConfigError(
+                f"scenarios[{s.id}].topics 有 {len(ids)} 条，"
+                f"超过 constraints.max_topics={config.constraints.max_topics}"
+            )
+        for tid in ids:
+            if tid not in pool:
+                raise ConfigError(
+                    f"scenarios[{s.id}].topics 引用了 topic_pool 中不存在的话题 {tid!r}"
+                )
+        if len(set(ids)) != len(ids):
+            raise ConfigError(f"scenarios[{s.id}].topics 有重复项: {ids}")
 
 
 # i18n 模板渲染用占位符超集；验证时全部提供即可，多余键会被 str.format 忽略

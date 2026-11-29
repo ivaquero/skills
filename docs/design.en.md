@@ -368,6 +368,9 @@ They are the same package ported to two languages, so they share a file layout (
 ### anchor-french
 
 Host kit for a French conversation circle, tagged against DELF / DALF (B1–C2). The question plan runs six questions — site, first-level grammar (up to two, with that site's picks floated to the top), second-level grammar derived from it, participant level, topic, and group size — and the topic question offers three routes: pick from the pool, take a random one, or type your own.
+The topic question only appears at the round table: pick outdoor, museum, gallery or
+science museum and the topic comes from that site's default (`scenarios[].topics`),
+flagged as derived in the brief.
 
 The intake is a state machine driven by the config, not by the model's judgement:
 
@@ -393,7 +396,8 @@ flowchart TD
 
 ### anchor-spanish
 
-Host kit for a Spanish conversation circle, the same pipeline tagged against DELE instead. The topic pool is its own rather than a translation of the French one, and so are the grammar tree, the POS group names and the vocabulary targets; the intake itself runs the identical six-question plan (site, grammar, level, topic, group size).
+Host kit for a Spanish conversation circle, the same pipeline tagged against DELE instead. The topic pool is its own rather than a translation of the French one, and so are the grammar tree, the POS group names and the vocabulary targets; the intake itself runs the identical plan: six questions at the round table, five elsewhere,
+because a site with a default topic (`scenarios[].topics`) skips the topic question.
 
 The same state machine, tagged against DELE:
 

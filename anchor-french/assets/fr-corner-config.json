@@ -2,7 +2,7 @@
   "$schema": "./corner-config.schema.v1.json",
   "meta": {
     "skill_name": "anchor-french",
-    "version": "1.9.0",
+    "version": "1.10.0",
     "display_name": "法语角主持助手",
     "display_name_en": "French Corner Host",
     "config_owner": "skills/anchor-french/SKILL.md",
@@ -342,6 +342,7 @@
       "id": "outdoor",
       "label": "户外行走",
       "desc": "城市漫步 / 公园 / 集市：5 站，边走边谈，音量与安全优先",
+      "topics": ["vie_urbaine"],
       "recommended_grammar": [
         { "id": "pro_demonstrative_ci_la", "short": "现场指认" },
         { "id": "adj_comparative", "short": "横向比较" },
@@ -353,6 +354,7 @@
       "id": "museum",
       "label": "博物馆",
       "desc": "按展线走 5 站，年代与藏品背景为主，每站先观察再讨论",
+      "topics": ["lecture"],
       "recommended_grammar": [
         { "id": "indic_pc_vs_imp", "short": "年代与背景" },
         { "id": "nf_passif_4", "short": "藏品被动态" },
@@ -364,6 +366,7 @@
       "id": "gallery",
       "label": "艺术馆",
       "desc": "按展厅走 5 站，构图与色彩为主，每站先观察再讨论",
+      "topics": ["lecture"],
       "recommended_grammar": [
         { "id": "adj_multi_order", "short": "形容词叠用" },
         { "id": "adj_comparative", "short": "作品对比" },
@@ -375,6 +378,7 @@
       "id": "science",
       "label": "科技馆",
       "desc": "按展区走 5 站，原理与装置为主，每站先观察再讨论",
+      "topics": ["technologie"],
       "recommended_grammar": [
         { "id": "mode_si_3", "short": "原理推演" },
         { "id": "mode_conditionnel", "short": "假设实验" },
@@ -642,6 +646,7 @@
       "grammar1_line": "- **Grammaire niveau 1（一级语法点）**：{v}",
       "grammar2_line": "- **Grammaire niveau 2（二级语法点）**：{v}",
       "topics_line": "- **Sujets（话题，≤2）**：{v}",
+      "topic_derived_note": "（由场地派生，可改）",
       "topic_random_label": "🎲 随机选一个",
       "topic_random_desc": "从题库里随机挑一个话题；也可直接输入自定义话题",
       "scale_line": "- **Format（规模）**：{v}",

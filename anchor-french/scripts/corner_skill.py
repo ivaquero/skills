@@ -35,8 +35,11 @@ class SkillSession:
     def ask_next(self) -> list[dict]:
         """返回下一题的 AskUserQuestion 兼容负载；空列表表示 intake 完成。
 
+        进入下一题前先落场地派生的默认话题（如「博物馆 → Lecture」）：写进 state
+        后 Q5 就不再向用户提问，非圆桌场地的 intake 由六问变五问。
         对 ask=false 的节点（auto_recommend），自动填值并继续取下一题。
         """
+        self.config.derive_scenario_answers(self.answers)
         nxt = self.config.next_question(self.answers)
         if nxt is None:
             return []
@@ -51,13 +54,21 @@ class SkillSession:
         return self.config.build_ask_payload(self.answers)
 
     def submit(
-        self, question_id: str, choices: list[str], *, origin: str = "user"
+        self,
+        question_id: str,
+        choices: list[str],
+        *,
+        origin: str = "user",
+        replace: bool = False,
     ) -> None:
         """回填用户选择。question_id 形如 'Q1' 或 'Q1#2'（分组），统一归并到父 key。
 
         跨分组累计校验：超长题目（如 Q4 拆 3 组）若仅校验单组，单组选满 + 后续组
         再选会累计越过 max_choices。本方法按「existing + choices」合并去重后校验
         投影长度，任一组合越界立刻拒绝。
+
+        `replace=True` 表示「换掉已有答案」而不是追加：用于改掉场地派生的默认话题
+        （默认话题先落 state，用户要换就得覆盖，追加会变成两个话题）。
         """
         if origin not in SUBMIT_ORIGINS:
             raise ConfigError(
@@ -78,7 +89,7 @@ class SkillSession:
                 raise ConfigError(
                     f"{spec.title} 收到非法选项 {illegal}；可选 {sorted(legal)}"
                 )
-        existing = self.answers.get(spec.key, [])
+        existing = [] if replace else self.answers.get(spec.key, [])
         projected = list(dict.fromkeys(list(existing) + list(choices)))
         if spec.max_choices and len(projected) > spec.max_choices:
             raise ConfigError(
@@ -98,6 +109,9 @@ class SkillSession:
 
     def preview_brief(self) -> str:
         """返回将写入简报的 Markdown 字符串（不落盘），供宿主检查。"""
+        # 与 ask_next() 同样先派生默认值：宿主若在 submit("Q1") 后直接出简报，
+        # 不补这一步会因 Q5 未答而抛「intake 未完成」。
+        self.config.derive_scenario_answers(self.answers)
         return self.config.build_markdown_brief(self.answers)
 
     def export_brief(self, path: str | None = None) -> str:
@@ -269,6 +283,39 @@ if __name__ == "__main__":
         else:
             _check(False, "origin='recommended' 被 submit 接受")
         print("  ✓ ★ 推荐：只打标记，不写 state，不能当来源")
+
+        print("=== 场地派生默认话题自检 ===")
+        field_ids = [
+            s.id for s in session.config.scenarios if session.config.scenario_topics(s.id)
+        ]
+        if field_ids:
+            s_f = SkillSession(session.config)
+            s_f.ask_next()
+            s_f.submit("Q1", [field_ids[0]])
+            asked = [p["id"].split("#", 1)[0] for p in s_f.ask_next()]
+            _check(asked and asked[0] == "Q2", f"场地落定后应问 Q2，实为 {asked}")
+            _check(
+                s_f.answers.get("topics") == session.config.scenario_topics(field_ids[0]),
+                "场地未派生默认话题",
+            )
+            _check("Q5" not in asked, "非圆桌场地仍在问 Q5")
+            drive(s_f)  # 答完其余各题，才能出简报
+            note = session.config.style.get("i18n", {}).get("topic_derived_note", "")
+            _check(bool(note) and note in s_f.preview_brief(), "简报未标出话题来源")
+            # 覆盖路径：用户显式指定话题后，派生值不再生效
+            s_f.submit("Q5", ["__custom_topic__"], replace=True)
+            _check(
+                s_f.answers["topics"] == ["__custom_topic__"],
+                "用户显式话题没有替换掉派生值",
+            )
+            _check(note not in s_f.preview_brief(), "覆盖后简报仍在标场地派生")
+            _check(
+                session.config.derive_scenario_answers(s_f.answers) == [],
+                "用户已选话题后仍在派生",
+            )
+            print("  ✓ 非圆桌：Q5 跳过、默认话题落 state、简报标来源、可被显式覆盖")
+        else:
+            print("  · 本包未声明 scenarios[].topics，跳过")
 
         s_e = SkillSession(session.config)
         s_e.submit("Q1", ["table"])

@@ -480,9 +480,18 @@
             "$ref": "#/$defs/grammarHint"
           },
           "description": "该场地的推荐语法点，按侧重排序；Q2 据此置顶并标注。缺省即不推荐。"
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "该场地的默认话题（topic_pool 的 id）；非圆桌场地据此派生并跳过 Q5。缺省即照常询问。"
         }
       },
-      "description": "Q1 场地：值 / 标签 / 描述 / 推荐语法点。"
+      "description": "Q1 场地：值 / 标签 / 描述 / 推荐语法点 / 默认话题。"
     },    "scale": {
       "type": "object",
       "required": [

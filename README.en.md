@@ -233,7 +233,7 @@ This week's French corner is on the environment; the group is mixed level.
 No round table this time — meet at the city art museum gate, five stops.
 ```
 
-The intake is the point here, not the wording: it asks for the venue first, then the grammar point, the level and the group size, and it will not invent a grammar point for you. The first prompt supplies one and skips that question; the second exercises the random-topic source; the third jumps past the level question by naming a level outright; the fourth names a venue, which settles the setting and floats that venue's recommended grammar points to the top of the grammar question — the output switches from a 30-question round table to a five-station route.
+The intake is the point here, not the wording: it asks for the venue first, then the grammar point, the level and the group size, and it will not invent a grammar point for you. The first prompt supplies one and skips that question; the second exercises the random-topic source; the third jumps past the level question by naming a level outright; the fourth names a venue, which settles the setting and floats that venue's recommended grammar points to the top of the grammar question — the output switches from a 30-question round table to a five-station route, and the topic question is skipped because the venue already carries a default one (museum and gallery → Lecture), flagged as derived in the brief.
 
 ### anchor-spanish
 
@@ -259,7 +259,8 @@ It shares the architecture with `anchor-french` and differs mainly in the exam l
 — DELE here, DELF/DALF there — and in its own topic pool and grammar-point ids.
 Both packages ask the site first (round table / outdoor / museum / gallery /
 science museum), float that site's recommended grammar points to the top,
-and switch everything but the round table to a five-station route.
+switch everything but the round table to a five-station route, and take the
+venue's default topic (La lectura / La tecnología) instead of asking for one.
 The third prompt answers all but the site; the fourth names the site,
 which is the case the intake is documented to skip.
 
