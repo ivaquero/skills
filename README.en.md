@@ -266,6 +266,24 @@ venue's default topic (La lectura / La tecnología) instead of asking for one.
 The third prompt answers all but the site; the fourth names the site,
 which is the case the intake is documented to skip.
 
+### meal-planner
+
+Triggers: *cooking for one, what to eat tonight, what to buy this week, meal plan, menu, recipe, calories, how many calories, enough protein, how much sodium, low sodium, low salt, shopping list, how many packs, portioning, freezing, semi-prepared food, air fryer, cooking abroad, overseas kitchen, oven temperature, ingredient grams.*
+
+```text
+Dinner for one tonight — eggs, broccoli and onion in the fridge, anything under 25 minutes?
+```
+
+```text
+List this week's shopping by pack, and tell me roughly what it costs and what to eat first.
+```
+
+```text
+Check a meal against 565 kcal and tell me whether the protein is enough.
+```
+
+The first prompt goes through `query.py --have`, which takes Chinese names directly and exits 2 with the names it could not find instead of pretending the library has no such dish. The second runs `compose.py` → `price.py basket --dishes` → `shelf.py week --dishes` on the same dish names, so pack counts and shelf-life deadlines are never multiplied by hand. The third passes `--kcal` explicitly: the default target is derived from the recipe library's median combination, while 565 is the plate-model anchor, and the two differ by more than 20%, so which one you are checking against has to be stated.
+
 ### svg2drawio
 
 Triggers: *SVG to draw.io, convert to drawio, .drawio file, Edraw to drawio, eddx to drawio, batch SVG conversion, PDF to SVG to drawio, glyph reconstruction, svg2drawio, plus the Chinese terms for converting diagrams and inferring glyphs.*
@@ -337,6 +355,7 @@ Five defects, one deterministic script each: dangling polylines, anchor projecti
 | Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile             | [Design](docs/design.en.md#project-typ)       |
 | Language corners    | [`anchor-french`](#anchor-french)         | French conversation-circle host kit                       | [Design](docs/design.en.md#anchor-french)     |
 | Language corners    | [`anchor-spanish`](#anchor-spanish)       | Spanish conversation-circle host kit                      | [Design](docs/design.en.md#anchor-spanish)    |
+| Everyday            | [`meal-planner`](#meal-planner)           | Meals for one: packs, calories and sodium                 | [Design](docs/design.en.md#meal-planner)      |
 | Scoop buckets       | [`scoop-main-plus`](#scoop-main-plus)     | Manifests for the Main-Plus bucket                        | [Design](docs/design.en.md#scoop-main-plus)   |
 | Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                      | [Design](docs/design.en.md#scoop-extras-plus) |
 | Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                        | [Design](docs/design.en.md#scoop-extras-cn)   |

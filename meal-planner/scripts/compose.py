@@ -242,9 +242,9 @@ def diagnose(have, allow_semi):
         if not any(stock_ok(r, stock) for r in pool)
     ]
     if empty:
-        return (
-            f"{'、'.join(empty)}这几格凑不出来——冰箱里的食材不够，先换一格或去采购"
-        )
+        # 一格空说「这一格」，两格以上说「这几格」——「主食这几格」是明显的语病
+        which = "这一格" if len(empty) == 1 else "这几格"
+        return f"{'、'.join(empty)}{which}凑不出来——冰箱里的食材不够，先换一格或去采购"
     return "三格都有菜，但组合过不了判据：先放宽用时，再放宽单菜钠"
 
 

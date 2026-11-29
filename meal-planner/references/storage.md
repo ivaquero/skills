@@ -79,13 +79,16 @@
 - 不与价格表合并成「性价比」。价格算钱、保鲜算时间，混在一起会得出
   「买便宜的大包装更划算」这种正好相反的结论。
 
-## 三个命令
+## 四个命令
 
-| 想干什么             | 命令                                     |
-| :------------------- | :--------------------------------------- |
-| 本周采购的处理时限   | `python scripts/shelf.py week --week 5`  |
-| 哪些必须分装、分几袋 | `python scripts/shelf.py split --week 5` |
-| 校验保鲜期字段闭合   | `python scripts/shelf.py`                |
+| 想干什么             | 命令                                                     |
+| :------------------- | :------------------------------------------------------- |
+| 本周采购的处理时限   | `python scripts/shelf.py week --week 5`                  |
+| 哪些必须分装、分几袋 | `python scripts/shelf.py split --week 5`                 |
+| 刚组的那一餐先吃哪个 | `python scripts/shelf.py week --dishes 煎鸡胸,焯西兰花`  |
+| 校验保鲜期字段闭合   | `python scripts/shelf.py`                                |
 
-`--week` 对应 `data/plan.json` 的 `weeks[].week`，不带参数运行即为自检。
-加 `--json` 输出结构，供其他脚本消费。要连价格、计划、钠一起核，跑 `python scripts/selfcheck.py`。
+`--week` 对应 `data/plan.json` 的 `weeks[].week`；`--dishes` 收菜名或 id，与它二选一，
+用 `rules.purchase_of()` 从菜谱现算采购量，所以组完一餐就能问「先动哪个」，不必等排进周计划。
+不带参数运行即为自检。加 `--json` 输出结构，供其他脚本消费。
+要连价格、计划、钠一起核，跑 `python scripts/selfcheck.py`。

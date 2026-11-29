@@ -66,7 +66,11 @@ overseas.seasonings[].id         ←  sodium.items[].overseasId
 | `scripts/price.py`      | `market.json`、`ingredients.json`、`plan.json`  | 不写文件，折价与自检                   | 要金额、要判断这周换什么     |
 | `scripts/shelf.py`      | `ingredients.json`、`plan.json`                 | 不写文件，时限与分装清单               | 要处理时限、要分装清单       |
 | `scripts/fruit.py`      | `fruit.json`、`ingredients.json`、`market.json` | 不写文件，周方案与排序                 | 要「这周水果怎么买」         |
-| `scripts/selfcheck.py`  | 全部                                            | 不写文件，六段自检                     | 改完数据或脚本               |
+| `scripts/selfcheck.py`  | 全部                                            | 不写文件，七段自检                     | 改完数据或脚本               |
+
+`rules.py` 里还有一个被三处共用的函数：`purchase_of(菜, 菜谱, 食材)` 把配料克数聚成
+包装单元。`build_plan` 排周采购、`price.py basket --dishes`、`shelf.py --dishes` 都调它——
+「这一餐买几盒」只在一个地方算，三条入口不会各算一套。
 
 全部只用标准库，路径都从 `Path(__file__)` 推出来，换机器不用改。
 
@@ -76,7 +80,7 @@ python scripts/build_plan.py
 ```
 
 `build_plan.py` 是结论部分：它从 `rules.py` 取换算与判据，从菜谱库选菜、排周、算每份营养、
-按包装算采购单元，再给每周打三项自检（单菜钠、主菜蛋白、半成品时点）。
+按包装算采购单元，再给每周打自检（单菜钠、主菜蛋白、半成品时点）。
 **周数不是写死的**：每周最多 `standards.maxRecipesPerWeek` 道菜，某一类菜变多，周数就跟着变。
 
 计划只以 JSON 存在，不生成 md——渲染出来就是 `plan.json` 的另一种写法，两处必然走样。
@@ -87,11 +91,23 @@ python scripts/build_plan.py
 # 筛出海外完全可复现、20 分钟内做完的菜
 python scripts/query.py --portability 3 --minutes 20
 
-# 冰箱里只有鸡蛋、西兰花、洋葱和米，看能做什么
-python scripts/query.py --have eggs,broccoli,onion,rice --minutes 25
+# 冰箱里只有鸡蛋、西兰花、洋葱和米，看能做什么（中文名与 id 都认）
+python scripts/query.py --have 鸡蛋,西兰花,洋葱,大米 --minutes 25
 
-# 组一餐：565 kcal 上下、蛋白 ≥ 40 g、单菜钠 ≤ 800 mg、25 分钟内
-python scripts/compose.py --kcal 565 --protein 40 --sodium-max 800 --minutes 25
+# 报不出名字时先看清单：食材，或菜谱
+python scripts/query.py --list
+python scripts/query.py --list recipes
+
+# 组一餐：目标热量按菜库推导、蛋白 ≥ 40 g、单菜钠 ≤ 800 mg、25 分钟内
+python scripts/compose.py --protein 40 --sodium-max 800 --minutes 25
+
+# 按餐盘锚点 565 kcal 核，而不是按菜库均值
+python scripts/compose.py --kcal 565 --protein 40
+
+# 这一餐要买几盒、多少钱、先吃哪个
+python scripts/price.py basket --dishes 煎鸡胸,焯西兰花,拍黄瓜 --month 12
+python scripts/shelf.py week --dishes 煎鸡胸,焯西兰花,拍黄瓜
+python scripts/shelf.py split --dishes 煎鸡胸,焯西兰花,拍黄瓜
 
 # 12 月的寒潮里，一把叶菜要多少钱（含损耗）
 python scripts/price.py quote --item leafy-greens --month 12 --weather coldwave
@@ -127,7 +143,15 @@ rules.meal_anchor({...})         # 一餐锚点，传每 100 g 热量表
 
 1. 改 `scripts/gen.py` 里对应的内联表（品类、包装、营养、火候），不要直接改 JSON。
 2. 跑 `gen.py`，再跑 `build_plan.py`。
-3. 跑 `python scripts/selfcheck.py`。六段：id 闭合、计划不变式、钠折算、价格表、保鲜期、水果表。
-   价格与保鲜期的判据就在 `price.py` 与 `shelf.py` 里，这里只调用，不用单独再跑。
+3. 跑 `python scripts/selfcheck.py`。七段：id 闭合、计划不变式、钠折算、价格表、保鲜期、
+   水果表、重建一致。价格与保鲜期的判据就在 `price.py` 与 `shelf.py` 里，这里只调用，
+   不用单独再跑；最后一段起两个子进程跑 `gen.py --check` 与 `build_plan.py --check`，
+   逐字节比，防止「JSON 是手工改的」或「改了 gen.py 忘了重跑」。
 
 反过来（先改 JSON 再补 gen.py）下次重跑就被覆盖了——JSON 是产物，不是源。
+想只确认「现在这份 JSON 是不是生成的」，跑 `--check` 就够了，它不写盘：
+
+```bash
+python scripts/gen.py --check
+python scripts/build_plan.py --check
+```

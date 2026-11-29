@@ -461,7 +461,7 @@ def check_config_shape(forks: list[str]) -> list[str]:
     loaded = {fork: cfg for fork, cfg in loaded.items() if cfg is not None}
     if len(loaded) < 2:
         return failures
-    base = sorted(loaded)[0]
+    base = min(loaded)
     base_cfg = loaded[base]
     base_shape = _shape(base_cfg)
     base_plan = {

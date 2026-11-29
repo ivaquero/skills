@@ -84,9 +84,10 @@ def resolve(tokens, kind="item"):
         else:
             out.append(hit)
     if bad:
+        flag = "--list" if kind == "item" else "--list recipes"
         raise UsageError(
             f"库里没有这些{label}：{'、'.join(bad)}。"
-            "先跑 python scripts/query.py --list 看可用 id 与中文名"
+            f"先跑 python scripts/query.py {flag} 看可用 id 与中文名"
         )
     # 去重但保序：重复报同一味不该让采购算两遍
     return list(dict.fromkeys(out))
@@ -182,19 +183,24 @@ def main_table(rows):
     return "\n".join(out)
 
 
-def item_list():
-    """可用食材的 id 与中文名，给 `--have` 校对拼写用。"""
-    d = load("ingredients.json")
-    rows = [(i["id"], i["name"], i["category"]) for i in d["items"]]
-    head = ("id", "名称", "品类")
+def id_list(kind="items"):
+    """能当 `--have` / `--dishes` 参数报的 id 与中文名，给校对拼写用。"""
+    if kind == "recipes":
+        rows = [(r["id"], r["name"], r["role"]) for r in load("recipes.json")["items"]]
+        head = ("id", "菜名", "餐盘角色")
+        tail = f"{len(rows)} 道菜；--dishes 与 --have 都接受 id 或中文名"
+    else:
+        d = load("ingredients.json")
+        rows = [(i["id"], i["name"], i["category"]) for i in d["items"]]
+        head = ("id", "名称", "品类")
+        tail = f"{len(rows)} 项食材；调料与常备项见 ingredients.json 的 pantry[]，不进 --have"
     widths = [max(width(c[k]) for c in [head, *rows]) for k in range(3)]
     out = []
     for k, c in enumerate([head, *rows]):
         out.append("  ".join(pad(x, widths[i]) for i, x in enumerate(c)))
         if k == 0:
             out.append("  ".join("-" * w for w in widths))
-    out.append("")
-    out.append(f"{len(rows)} 项食材；调料与常备项见 data/ingredients.json 的 pantry[]，不进 --have")
+    out += ["", tail]
     return "\n".join(out)
 
 
@@ -212,7 +218,13 @@ def parse(argv=None):
     p.add_argument("--have", help="冰箱里有的食材：id 或中文名，逗号分隔")
     p.add_argument("--q", help="名称 / 关键点 / 做法里的关键词")
     p.add_argument("--limit", type=int, help="最多打印几行")
-    p.add_argument("--list", action="store_true", help="列出可用食材的 id 与中文名")
+    p.add_argument(
+        "--list",
+        nargs="?",
+        const="items",
+        choices=("items", "recipes"),
+        help="列出可用的食材或菜谱（id 与中文名）",
+    )
     p.add_argument("--json", action="store_true", help="打印完整 JSON")
     return p.parse_args(argv)
 
@@ -220,7 +232,7 @@ def parse(argv=None):
 def main(argv=None):
     a = parse(argv)
     if a.list:
-        print(item_list())
+        print(id_list(a.list))
         return 0
     groups = [g.strip() for g in a.group.split(",")] if a.group else None
     try:

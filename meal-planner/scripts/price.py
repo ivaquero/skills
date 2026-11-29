@@ -138,7 +138,9 @@ def quote(item_id, month=None, channel=None, location="tier1", weather=None):
     }
 
 
-def basket(week=1, month=None, channel=None, location="tier1", weather=None, dishes=None):
+def basket(
+    week=1, month=None, channel=None, location="tier1", weather=None, dishes=None
+):
     """一份采购表的总额：`--week` 读周表，`--dishes` 从菜谱现算。
 
     units 是包装单元数，而单价本身就是单包价，所以小计就是单价 × 包数。
@@ -316,7 +318,7 @@ def render_basket(b):
         for r in b["rows"]
     ]
     out = [
-        f"第 {b['week']} 周采购 · {b['month']} 月 · {b['locationName']} · 天气 {b['weatherName'] or '未报'}",
+        f"{b['label']}采购 · {b['month']} 月 · {b['locationName']} · 天气 {b['weatherName'] or '未报'}",
         "",
     ]
     out += _table(head, cells, right=(1, 2, 3, 4))
@@ -331,6 +333,11 @@ def render_basket(b):
         f"  {v['name']}：{v['units']} 件，{_money(v['subtotal'])}"
         for v in b["byChannel"].values()
     ]
+    if b["dishes"]:
+        out += [
+            "",
+            "不含每日水果：它不属于任何一道菜，另跑 python scripts/fruit.py week 看买哪几种。",
+        ]
     return "\n".join(out)
 
 
@@ -455,8 +462,11 @@ def main(argv=None):
     q.add_argument("--channel", help="渠道，默认取该品项的 source")
     common(q)
 
-    b = sub.add_parser("basket", help="某一周的采购总额")
+    b = sub.add_parser("basket", help="某一周或某几道菜的采购总额")
     b.add_argument("--week", type=int, default=1, help="第几周，默认 1")
+    b.add_argument(
+        "--dishes", help="按菜谱现算：菜名或 id，逗号分隔（与 --week 二选一）"
+    )
     b.add_argument("--channel", help="强制渠道")
     common(b)
 
@@ -502,6 +512,9 @@ def main(argv=None):
                 channel=a.channel,
                 location=a.location,
                 weather=a.weather,
+                dishes=query.resolve(a.dishes.split(","), "recipe")
+                if a.dishes
+                else None,
             )
             print(
                 json.dumps(res, ensure_ascii=False, indent=1)
@@ -515,6 +528,9 @@ def main(argv=None):
                 if a.json
                 else render_rank(res)
             )
+    except query.UsageError as e:
+        print(e)
+        return 2
     except KeyError as e:
         print(f"参数不对：{e.args[0]}")
         return 1

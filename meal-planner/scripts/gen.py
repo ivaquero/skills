@@ -3,18 +3,38 @@
 数据全部内联在下方，数据源为同目录上一层的 md 表格。改数据改这里重跑即可：
 
     python scripts/gen.py
+    python scripts/gen.py --check    # 只比对，不写盘
 
 放在 data/ 内而非 .workbuddy/tmp/，因为 .workbuddy 被 gitignore，
 脚本进不了仓库，JSON 就会变成无法重建的孤儿。
 """
 
+import argparse
 import json
 import pathlib
+import sys
 from typing import Any
 
 import rules
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "data"
+
+def _args(argv=None):
+    p = argparse.ArgumentParser(description="生成 data/*.json")
+    p.add_argument("--out", help="写到别的目录，默认包内 data/")
+    p.add_argument(
+        "--check", action="store_true", help="不写盘，只比对现有 JSON 与生成结果"
+    )
+    return p.parse_args(argv)
+
+
+ARGS = _args()
+# 被 import 时只算不写：selfcheck 起子进程跑 --check，不靠 import 复用这些表
+SCRIPT = __name__ == "__main__"
+OUT = (
+    pathlib.Path(ARGS.out).resolve()
+    if ARGS.out
+    else pathlib.Path(__file__).resolve().parent.parent / "data"
+)
 OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -27,9 +47,26 @@ def fmt(o):
     return json.dumps(o, ensure_ascii=False, indent=2)
 
 
+DONE: list[str] = []
+MISMATCH: list[str] = []
+
+
 def dump(name, obj):
+    """写一份 JSON。`--check` 只比对字节；被 import 时静默跳过。
+
+    比对用字节而不是文本：行尾或缩进不同也算不一致，`read_text` 会把 CRLF
+    折成 LF，坏文件反而看着一样。
+    """
+    text = fmt(obj) + "\n"
     p = OUT / name
-    p.write_text(fmt(obj) + "\n", encoding="utf-8", newline="\n")
+    DONE.append(name)
+    if ARGS.check:
+        if not p.is_file() or p.read_bytes() != text.encode("utf-8"):
+            MISMATCH.append(name)
+        return
+    if not SCRIPT:
+        return
+    p.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {p.name}: {p.stat().st_size} bytes")
 
 
@@ -3302,4 +3339,11 @@ fruit = {
 }
 dump("fruit.json", fruit)
 
-print("done")
+if ARGS.check:
+    if MISMATCH:
+        print(f"✗ {len(MISMATCH)} 份与生成结果不一致：{'、'.join(MISMATCH)}")
+        print("  跑 python scripts/gen.py 重建，别手改 JSON")
+        sys.exit(1)
+    print(f"✓ {len(DONE)} 份 JSON 与生成结果逐字节一致")
+elif SCRIPT:
+    print("done")

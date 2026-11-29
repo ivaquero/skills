@@ -3,9 +3,10 @@
     python scripts/selfcheck.py
     python scripts/selfcheck.py --json
 
-六段，顺序从底向上：id 闭合 → 计划不变式 → 钠折算 → 价格表 → 保鲜期 → 水果表。
-前三段在本文件里算，后三段直接调 `price.check()`、`shelf.check()` 与 `fruit.check()`——
-判据写在各自脚本里，这里不复制一份，否则两处必然走样。
+七段，顺序从底向上：id 闭合 → 计划不变式 → 钠折算 → 价格表 → 保鲜期 → 水果表 → 重建一致。
+前两段在本文件里算，后四段分别调 `price.check()`、`shelf.check()`、`fruit.check()`，
+以及起子进程跑 `gen.py --check` 与 `build_plan.py --check`——判据写在各自脚本里，
+这里不复制一份，否则两处必然走样。
 
 退出码：0 全过，1 有条目未过。改数据，不要改判据。
 """
@@ -14,6 +15,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import pathlib
+import subprocess
 import sys
 from collections.abc import Callable
 from typing import TypedDict
@@ -276,6 +279,38 @@ def check_fruit():
     return errs, f"{detail}，每日 {b['dailyG']} g"
 
 
+def check_rebuild():
+    """JSON 必须能由 `gen.py` 与 `build_plan.py` 重建。
+
+    判据在两个生成器自己的 `--check` 里（逐字节比、不写盘），这里只起子进程并把
+    结论转述出来。这一段的用处是把「手工改过 JSON」与「改了 gen.py 忘了重跑」
+    从「数据看着没问题」里挑出来——前六段都发现不了它们。
+    """
+    here = pathlib.Path(__file__).resolve().parent
+    errs: list[str] = []
+    outs: list[str] = []
+    for script in ("gen.py", "build_plan.py"):
+        proc = subprocess.run(
+            [sys.executable, str(here / script), "--check"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        lines = [
+            ln.strip() for ln in (proc.stdout + proc.stderr).splitlines() if ln.strip()
+        ]
+        if proc.returncode == 0:
+            outs.append(lines[-1].removeprefix("✓ ") if lines else script)
+        else:
+            errs.append(
+                f"{script} --check 未过（exit {proc.returncode}）：" + "；".join(lines)
+            )
+    if errs:
+        return errs, "无法由脚本重建，先确认 JSON 不是手工改的"
+    return errs, "；".join(outs)
+
+
 STAGES: tuple[tuple[str, Callable[[], tuple[list[str], str]]], ...] = (
     ("id 闭合", check_ids),
     ("计划不变式", check_plan),
@@ -283,6 +318,7 @@ STAGES: tuple[tuple[str, Callable[[], tuple[list[str], str]]], ...] = (
     ("价格表", check_price),
     ("保鲜期", check_shelf),
     ("水果表", check_fruit),
+    ("重建一致", check_rebuild),
 )
 
 

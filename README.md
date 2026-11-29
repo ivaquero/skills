@@ -263,6 +263,24 @@ extras-plus 里哪些包的版本和 URL 已经对不上了？
 话题那一问因此跳过，简报里标出来源。第三条把问题答得只剩场地，
 第四条点了场地，正是文档里写明会被跳过的情形。
 
+### meal-planner
+
+触发词：*一人食、今晚吃什么、这周买什么、排餐、菜单、食谱、热量、多少卡、蛋白质够不够、钠多少、控盐、低盐、采购清单、买几个、分装、冷冻、半成品、空气炸锅、海外厨房、烤箱温度、食材克数。*
+
+```text
+今晚一个人吃，冰箱里有鸡蛋、西兰花和洋葱，25 分钟内能做什么？
+```
+
+```text
+这周采购按包装单元列出来，顺便算下要多少钱、先吃哪个。
+```
+
+```text
+按 565 kcal 一餐核一下，蛋白够不够。
+```
+
+第一条走 `query.py --have`——中文名直接报，拼错会 exit 2 并列出没找到的名字，不会退化成「库里没有这道菜」。第二条走 `compose.py` → `price.py basket --dishes` → `shelf.py week --dishes`，三条命令同一批菜名，采购单元与时限不再手乘。第三条显式给 `--kcal`：默认目标是按菜库中位组合推的，565 是餐盘锚点，两者差 20% 以上，用哪个要说明。
+
 ### svg2drawio
 
 触发词：*SVG 转 draw.io、转成 drawio、.drawio 格式、drawio 文件、亿图转 drawio、eddx 转 drawio、批量转换 svg、PDF 转 svg 再转 drawio、字形反推、svg2drawio。*
@@ -334,6 +352,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译           | [设计](docs/design.md#project-typ)       |
 | 语言角       | [`anchor-french`](#anchor-french)         | 法语角主持资料包                       | [设计](docs/design.md#anchor-french)     |
 | 语言角       | [`anchor-spanish`](#anchor-spanish)       | 西班牙语角主持资料包                   | [设计](docs/design.md#anchor-spanish)    |
+| 日常         | [`meal-planner`](#meal-planner)           | 一人食排餐：采购单元、热量与钠核算     | [设计](docs/design.md#meal-planner)      |
 | Scoop bucket | [`scoop-main-plus`](#scoop-main-plus)     | Main-Plus bucket 的 manifest           | [设计](docs/design.md#scoop-main-plus)   |
 | Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest         | [设计](docs/design.md#scoop-extras-plus) |
 | Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest           | [设计](docs/design.md#scoop-extras-cn)   |

@@ -3,6 +3,7 @@
     python scripts/shelf.py                       # 自检
     python scripts/shelf.py week --week 5         # 本周采购的处理时限
     python scripts/shelf.py split --week 5        # 只列必须分装的项
+    python scripts/shelf.py week --dishes 煎鸡胸,焯西兰花,拍黄瓜
     python scripts/shelf.py week --week 5 --json
 
 温区天数与风险档全在 `data/ingredients.json` 的 `storage` 与 `storageBasis` 里，
@@ -11,6 +12,9 @@
 核心换算只有一步：**有效天数 = 标称保鲜期 × 风险折价**。
 标称值是「通常能放多久」，有效值是「按它排程不会被最后一两天坑到」。
 两人食可以贴着标称值安排，一人食一次买一周，必须留余量。
+
+`--week` 与 `--dishes` 两条入口共用同一段折算：组完一餐就想问「先吃哪个」，
+不必等它排进周计划。
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ import math
 import sys
 
 import query
+import rules
 
 TEMPERATURES = ("room", "fridge", "freezer")
 TEMP_OF_METHOD = {
@@ -143,19 +148,34 @@ def check():
     return errs
 
 
-def week(n, data=None):
-    """某一周采购项的处理时限，按紧迫度排序。"""
-    d = data or load()
-    b = basis(d)
-    items = {it["id"]: it for it in d["items"]}
+def _crops(n, data, dishes=None):
+    """要做时限分析的那批采购行，返回 (标题, 行)。
+
+    两条入口同一个下游：`--week` 读 `plan.json` 的周采购表，`--dishes` 用
+    `rules.purchase_of()` 从菜谱现算。所以「刚组出来的这一餐先吃哪个」不必等到
+    排进周计划之后才能问。
+    """
+    ing = data or load()
+    if dishes:
+        crops = rules.purchase_of(dishes, query.load("recipes.json"), ing)
+        return f"自选 {len(dishes)} 道菜", crops
     plan = query.load("plan.json")
     w = next((x for x in plan["weeks"] if x["week"] == n), None)
     if w is None:
-        raise KeyError(f"没有第 {n} 周")
+        raise KeyError(f"没有第 {n} 周（plan.json 共 {len(plan['weeks'])} 周）")
+    return f"第 {n} 周 · {w['theme']}", w.get("purchase") or []
+
+
+def week(n, data=None, dishes=None):
+    """某一周（或某几道菜）的处理时限，按紧迫度排序。"""
+    d = data or load()
+    b = basis(d)
+    items = {it["id"]: it for it in d["items"]}
+    label, crops = _crops(n, d, dishes)
 
     window = b["weeklyWindowDays"]
     rows = []
-    for row in w.get("purchase") or []:
+    for row in crops:
         it = items[row["item"]]
         st = it["storage"]
         eff = effective_days(it, b)
@@ -177,10 +197,10 @@ def week(n, data=None):
             }
         )
     rows.sort(key=lambda r: (r["effectiveDays"], r["name"]))
-    return {"week": n, "theme": w["theme"], "window": window, "rows": rows}
+    return {"week": n, "label": label, "window": window, "rows": rows}
 
 
-def split(n, data=None):
+def split(n, data=None, dishes=None):
     """只列「有效天数撑不到下轮采购、且冻得住」的项，并给分装袋数。
 
     这是分装义务的可执行清单：不在表里的不用动，在表里的拆完再进冰箱。
@@ -188,14 +208,11 @@ def split(n, data=None):
     d = data or load()
     b = basis(d)
     items = {it["id"]: it for it in d["items"]}
-    plan = query.load("plan.json")
-    w = next((x for x in plan["weeks"] if x["week"] == n), None)
-    if w is None:
-        raise KeyError(f"没有第 {n} 周")
+    label, crops = _crops(n, d, dishes)
 
     window = b["weeklyWindowDays"]
     rows = []
-    for row in w.get("purchase") or []:
+    for row in crops:
         it = items[row["item"]]
         eff = effective_days(it, b)
         if eff >= window or not freezeable(it):
@@ -215,7 +232,7 @@ def split(n, data=None):
             }
         )
     rows.sort(key=lambda r: (r["effectiveDays"], r["name"]))
-    return {"week": n, "theme": w["theme"], "window": window, "rows": rows}
+    return {"week": n, "label": label, "window": window, "rows": rows}
 
 
 def _table(head, cells, right=()):
@@ -236,7 +253,7 @@ def _table(head, cells, right=()):
 
 def render_week(w):
     out = [
-        f"第 {w['week']} 周 · {w['theme']}：按处理时限排，{w['window']} 天是下轮采购线",
+        f"{w['label']}：按处理时限排，{w['window']} 天是下轮采购线",
         "",
     ]
     if not w["rows"]:
@@ -260,7 +277,7 @@ def render_week(w):
 
 
 def render_split(s):
-    out = [f"第 {s['week']} 周 · {s['theme']}：必须分装的 {len(s['rows'])} 项", ""]
+    out = [f"{s['label']}：必须分装的 {len(s['rows'])} 项", ""]
     if not s["rows"]:
         out.append("本周没有撑不到下轮的项，整包直接进冰箱即可。")
         return "\n".join(out)
@@ -292,6 +309,9 @@ def main(argv=None):
 
     def common(sp):
         sp.add_argument("--week", type=int, default=1, help="第几周，默认 1")
+        sp.add_argument(
+            "--dishes", help="按菜谱现算：菜名或 id，逗号分隔（与 --week 二选一）"
+        )
         sp.add_argument("--json", action="store_true", help="打印 JSON")
 
     w = sub.add_parser("week", help="某一周采购的处理时限")
@@ -328,20 +348,24 @@ def main(argv=None):
         return 0
 
     try:
+        dishes = query.resolve(a.dishes.split(","), "recipe") if a.dishes else None
         if a.cmd == "week":
-            res = week(a.week)
+            res = week(a.week, dishes=dishes)
             print(
                 json.dumps(res, ensure_ascii=False, indent=1)
                 if a.json
                 else render_week(res)
             )
         else:
-            res = split(a.week)
+            res = split(a.week, dishes=dishes)
             print(
                 json.dumps(res, ensure_ascii=False, indent=1)
                 if a.json
                 else render_split(res)
             )
+    except query.UsageError as e:
+        print(e)
+        return 2
     except KeyError as e:
         print(f"参数不对：{e.args[0]}")
         return 1

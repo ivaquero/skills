@@ -407,6 +407,8 @@ plan = {
         "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则",
     ],
 }
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description="从 data/ 的 JSON 重建 plan.json")
     p.add_argument(
@@ -421,7 +423,7 @@ def main(argv=None):
     if a.check:
         # 逐字节比：行尾或版式不同也算不一致，重建一次即可
         if not target.is_file() or target.read_bytes() != text.encode("utf-8"):
-            print(f"✗ plan.json 与生成结果不一致：跑 python scripts/build_plan.py 重建")
+            print("✗ plan.json 与生成结果不一致：跑 python scripts/build_plan.py 重建")
             return 1
         print(f"✓ plan.json 与生成结果逐字节一致（{len(weeks)} 周）")
         return 0
