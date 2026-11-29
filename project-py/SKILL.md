@@ -246,16 +246,16 @@ ruff check <路径> --no-fix --no-fix-only --exclude "*.ipynb"
 command -v rumdl
 
 # 1) 先看会改什么（只读，务必先做这步）
-rumdl check --diff skills/project-py/
+rumdl check --diff <this skill dir>/
 
 # 2) 检查 + 自动修复（范围限定在本技能目录，勿扫全仓）
-rumdl check --fix skills/project-py/
+rumdl check --fix <this skill dir>/
 
 # 3) 格式化 —— 修复之后再排版
-rumdl fmt skills/project-py/
+rumdl fmt <this skill dir>/
 
 # 4) 复核
-rumdl check skills/project-py/
+rumdl check <this skill dir>/
 ```
 
 > `--fix` / `fmt` 的作用范围实测严格受限（见「踩坑点」），但仍要核对范围 ——
@@ -264,6 +264,7 @@ rumdl check skills/project-py/
 **注意**：
 
 - **`rumdl fmt` 只会修「可自动修复」的问题**，落盘前先用 `--check` 或 `--diff` 预览。
+
 - 部分规则**不可自动修复**，需要手改。本技能常见的有三类：
 
   | 规则 | 含义 | 处理 |
@@ -305,7 +306,7 @@ rumdl check skills/project-py/
   原因：`-f` 就是 `--fix`，`check` 带上它即直接落盘；预览要用 `--diff`。
   对策：顺序固定为 `--diff` 预览 → `--fix` → `git status` 核对范围 → `git diff` 逐行审查。
 - **`rumdl --fix` 的作用范围严格受限，但「核对范围」这一步仍要保留。**
-  现象：担心「只指定了 `skills/project-py/`，`skills/project-typ/` 也被一起改了」。
+  现象：担心「只指定了本技能目录，同仓的另一个包也被一起改了」。
   原因：**未复现** —— 文件参数与目录参数都只动给定路径下的文件；唯一会波及全仓的写法是
   **不给路径**（或给仓根），那不是连坐，就是「扫了全仓」。
   对策：每次 `--fix` / `fmt` 后照旧跑 `git status --short` 核对范围（这是保险，不是补救）；
@@ -360,9 +361,9 @@ rumdl check skills/project-py/
 
 ### 改动本技能自身时
 
-- [ ] ① 已执行 `rumdl check --fix skills/project-py/`
-- [ ] ② 已执行 `rumdl fmt skills/project-py/`
-- [ ] ③ `rumdl check skills/project-py/` 无输出（或剩余项已逐条说明为何不改）
+- [ ] ① 已执行 `rumdl check --fix <this skill dir>/`
+- [ ] ② 已执行 `rumdl fmt <this skill dir>/`
+- [ ] ③ `rumdl check <this skill dir>/` 无输出（或剩余项已逐条说明为何不改）
 - [ ] ④ `python <this skill dir>/scripts/selfcheck.py` 退出码 0
 
 ## 参考文件

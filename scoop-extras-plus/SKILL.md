@@ -44,9 +44,8 @@ python scripts/scoop_manifest.py <command> [options]
 python scripts/sm_selftest.py
 ```
 
-Globally installed at
-`$env:USERPROFILE/.workbuddy/skills/scoop-extras-plus`, a junction onto this
-repo's `skills/scoop-extras-plus`, so the repo stays the single source of truth.
+Installation location is the host's decision: this repository is the main
+source, and the package runs the same from either copy.
 Every example below is relative to the package root.
 
 ## Hard constraints

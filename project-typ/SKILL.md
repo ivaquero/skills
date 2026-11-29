@@ -195,7 +195,9 @@ agent_created: true
 
 - `info` 由 `lib/info.toml` 提供，已定义：`info-intro`、`info-cv`、`info-ml`、`info-biomed`、
   `info-algo`、`info-extra`、`info-extrax`、`info-philos`、`info-shakesp`、`info-public`、`info-dialog`。
+
 - **一句式的教学提示用 `note[...]`**，危险/易错点用 `warning[...]` / `caution[...]`。
+
 - **`#tip[...]` 默认外面包一层 `#[ … ]`，块首写 `#set text(size: 14pt)`**（2026-09-25 定），
   不要裸写 `#tip[...]`：
 

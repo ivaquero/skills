@@ -108,6 +108,7 @@ mp3、m4a、flac 都可以内嵌封面，ffprobe 会把它报成一条 `codec_ty
 同一批改动里还有两个必须一起做，否则成品退化：
 
 1. **档位跟主段走。** 旧代码写死 `-profile:v high`，主段是 Main 时成品里就出现两套档位。现在取最长段的档位（`Main`/`High`/`Baseline` 都映射得到）。混档位本身能解（案例七），但没有必要制造这种混搭。
+
 2. **色彩标记显式补。** 源 `05` 的 `color_transfer` / `color_primaries` 是 `unknown`，主段是 `bt709`。重编码时加 `-color_primaries bt709 -color_trc bt709 -colorspace bt709`，编完 `ffprobe` 仍然是 `unknown`——**这三个参数对 libx264 不写 VUI**。真正有效的是比特流滤镜：
 
    ```text

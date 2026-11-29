@@ -43,6 +43,9 @@ target bucket is resolved on every run, in this order:
 `$Scoop` is read from the environment (`SCOOP`, then `Scoop`). The expanded path
 is **never** stored in the skill -- the same package has to work on any machine.
 
+Installation location is the host's decision: this repository is the main
+source, and the package runs the same from either copy.
+
 ```bash
 python scripts/scoop_manifest.py <command> [options]
 python scripts/sm_selftest.py

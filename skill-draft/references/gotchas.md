@@ -1,0 +1,138 @@
+# Gotchas
+
+One entry per thing the gate or its tools have surprised us with, in the order
+they were found. Read this before touching a script, a config file, or a gate
+result that does not make sense; add a line as soon as a new one shows up.
+
+- **The config that counts is the repo's own `.rumdl.toml`, not this
+  machine's user config.** `rumdl` looks for `.rumdl.toml` upward from
+  **each file** it is handed, not from the caller's directory, and once it
+  finds one it drops the user config (`%APPDATA%\rumdl\rumdl.toml`)
+  **whole** instead of merging key by key: any key the project file omits
+  falls back to the built-in default, never to the user's value. Here that
+  file is the workspace-root `.rumdl.toml`, holding
+  `disable = ["MD013", "MD025", "MD029", "MD033"]` and
+  `line-length = 120`, so **long lines, repeated H1s, ordered-list
+  numbering, and inline HTML do not warn, and the gate will not stop
+  them.** Those four rules are off because the repo switched them off, and
+  the file ships with the repo, so the same holds for every package here on
+  any machine. To judge a package at `rumdl`'s built-in strictness, ignore
+  every config file: `rumdl check --no-config <file>` (alias `--isolated`;
+  the verify stage has no such switch). Inline overrides survive it, which
+  keeps one deliberate threshold while dropping the rest:
+  `rumdl check --no-config --config 'MD013.line-length = 60' <file>`.
+- `MD013` (only when not disabled) is what forces manual rewrapping. It
+  measures display width: CJK characters count as 2 columns, with a
+  default limit of 80. And being too wide is not enough on its own; there
+  must also be a space at or past column 80. Pure-CJK long sentences
+  often do not warn, while long sentences containing English and inline
+  code always do. To calibrate the measured width, use an inline threshold
+  — with `--no-config`, since this repo disables `MD013`:
+  `rumdl check --no-config --config 'MD013.line-length = 60' <file>`. The
+  number in the error message is the measured width, more reliable than
+  counting by hand. Without `--no-config` the threshold alone reports
+  nothing here: a disabled rule stays disabled no matter how low you set
+  its limit.
+- `MD025` (only when not disabled) is what demotes a body H1: with
+  `title:` in the frontmatter, `rumdl` treats it as the document title,
+  the body `#` becomes a "second level-1 heading", and `fmt`'s fix is to
+  **demote that H1 to H2** — a silent structural change, which only
+  demotes and never promotes. This repo's config disables the rule, so the
+  effect does not occur here; and SKILL.md's frontmatter writes only
+  `name` + `description` with no `title:`, so it stays safe on any
+  machine.
+- Three configuration traps. First, `rumdl config file` names the file it
+  actually loaded, and prints `No configuration file found (using
+  defaults)` when there is none — but it answers for the **cwd**: `config
+  file` and `config get` resolve upward from the current directory, while
+  `check` and `fmt` resolve upward from **each file**. When the two
+  disagree, trust the `check` run. Second, `config get` needs a qualified
+  key — `global.disable`, not `disable`, which exits 2 with `Unknown key:
+  disable. Must be in the form global.key, MDxxx.key, or MDxxx`. The source
+  tag on the line (`default` / `project config` / `user config`) is what
+  says which file won. To list everything the project file sets in one
+  shot, skip the per-key loop: `rumdl config --no-defaults` prints only the
+  non-default keys, tagged `[from .rumdl.toml]`. Third, **an unrecognized
+  key is ignored**: `rumdl` writes `[config warning] Unknown global option
+  in <file>: <key>` to stderr and still exits 0, so a typo is
+  indistinguishable from not writing the key at all. Every `rumdl` step in
+  the rules table therefore carries `--deny-config-warnings`, which turns
+  that warning into exit 2. Two limits on it. It bites only in the verify
+  stage: the gate ignores repair-step exit codes, and `--fix` / plain `fmt`
+  still write the file before exiting 2. And it covers unknown option
+  names, unknown rule names (`disable = ["MD999"]`, `[MD13]`) and unknown
+  top-level keys — but **not** a value of the wrong type:
+  `line-length = "wide"` is accepted without a single warning. After
+  editing config, `get` every key.
+- `rumdl fmt`'s exit code does not indicate whether anything changed; only
+  `rumdl fmt --check` returns 1 when a change is needed. Calling a file
+  clean requires both `check` and `fmt --check`.
+- `oxlint` reports rule problems as warnings with exit code 0 by default,
+  so running it alone misses warnings. The verify stage must pass
+  `--deny-warnings`, or the gate lets unfixed warnings through.
+- `oxlint` only accepts the JS/TS family. Handing it `.css` / `.scss` /
+  `.less` reports "No files found" and exits 1, which is a false failure;
+  CSS goes through `oxfmt` only.
+- Suffixes that `oxfmt` does not support fail loudly and exit, so do not
+  put things like `.vue` / `.svelte` into the rules table.
+- `oxipng` returns 0 whether or not it could still compress, so that
+  column cannot be called clean by exit code. Rely on the builtin
+  `png-integrity`, which rechecks chunk structure and CRCs.
+- `oxipng` only does lossless compression and keeps all metadata by
+  default. For smaller files you can add `-s` or raise `-o` by hand, but
+  that goes beyond "compression"; do not enable it by default.
+- `ruff check` enables 413 rules by default, including `PLW`-style ones,
+  far beyond the classic `E4/E7/E9/F`. Verified with `--isolated`: this is
+  the built-in default set of 0.16.x.
+- **A bare `ruff check` stops being a check once the host config sets
+  `fix`.** A repo whose `pyproject.toml` carries `fix = true` or
+  `fix-only = true` — this one carries both — turns it into a silent
+  rewriter: exit 0, empty output, and the violations drop out of the
+  report. `--no-fix` closes only the first half, because `fix-only` is a
+  separate key that keeps swallowing unfixable ones. Hence the verify
+  stage's `--no-fix --no-fix-only`; drop either flag and the gate can no
+  longer fail on a violation that has no autofix.
+- `ty check --fix` autofixes very little; a non-zero return is normal and
+  the real fixes are manual. ty resolves third-party packages from the
+  project root's `pyproject.toml` and `.venv` by default; when a package's
+  scripts use only the standard library, no extra flags are needed.
+- The gate leaves no trace. Syntax compilation runs through in-process
+  `compile()`, and `ruff` and `rumdl` always get `--no-cache`. So no
+  `__pycache__`, `.ruff_cache`, or `.rumdl_cache` appears in the package
+  directory.
+- `no-local-paths` only matches **this machine's real home directory**
+  (`Path.home()` and the values of `USERPROFILE` / `HOME`; both slash
+  styles, case-insensitive), so the `C:/Users/someone` used as an example
+  in docs does not false-positive, and binary files are skipped silently.
+  It can stay on by default precisely because it does not false-positive —
+  a check that false-positives gets turned off sooner or later.
+- `skill-frontmatter` rejects any top-level key outside `name`,
+  `description`, `agent_created` and `disable-model-invocation`. The set is a
+  constant in `checkers.py` rather than a rules-table entry, so widening it
+  takes a code change: the keys it catches are always display names and
+  version numbers that no reader consumes, and each one is a claim that
+  quietly goes stale.
+- Do not remove the syntax-compilation stage. An older `ruff format` used to
+  strip the parentheses from `except (A, B):` regardless of target version
+  (a bug since fixed), and this stage is what turns that rewrite into a loud
+  failure the next time the gate runs.
+- At `target-version = "py314"` ruff drops those parentheses *on purpose*
+  (PEP 758), and the result parses on 3.14+ only. Code that has to keep
+  parsing on an older interpreter therefore avoids the tuple form entirely:
+  the `no-local-paths` checker keeps its two failure modes in separate
+  `except` clauses, which no formatter rewrites. A bare `# fmt: skip` is the
+  other way out, but it stops protecting the line the moment the comment is
+  lost, and prose after the directive silently disables it.
+- **`ruff format` reaches into `.md` code fences, and in a CRLF package that
+  is a line-ending bug wearing a formatting costume.** Fences marked
+  `python` / `py` get formatted; those marked `text` or left bare do not.
+  The diff then reads as a no-op: the
+  `-` and `+` lines are identical to the eye, while the fence's line endings
+  really do flip and the package's own line-ending invariant breaks.
+  `pyproject.toml` therefore carries `[tool.ruff.format] exclude = ["*.md"]`,
+  which keeps markdown out of `ruff`'s reach, so a hand-run `ruff format .`
+  no longer edits the docs. Moving `ruff format` into the markdown group
+  instead is not the way out: the rules table refuses to load, because a
+  step's tool must accept the type's suffixes (`markdown hands .md to ruff,
+  which only accepts .py`). Markdown content belongs to `rumdl`; `ruff` only
+  ever sees `.py`.
