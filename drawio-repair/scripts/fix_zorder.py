@@ -19,11 +19,19 @@ part that was supposed to be hidden.
 
 Only boxes with a real fill count: ``fillColor=none`` paints nothing but the
 outline, so moving an edge below it changes nothing (see quirks §12).
+
+``--pass-through`` adds the other half of the story: an edge whose two ends are
+both *outside* every box, but whose path still grazes one.  The default path
+above never sees those, because it keys off ``inside_endpoints``.  With the flag
+the edge moves before the earliest box it grazes, so the whole grazed span hides
+at once.  ``--visible-only`` restricts that to boxes that actually hide
+something -- a leftover empty ``#fefefe`` text patch does not (§17).
 """
 
 from __future__ import annotations
 
 import argparse
+import itertools
 import math
 import sys
 import xml.etree.ElementTree as ET
@@ -67,6 +75,20 @@ def filled(st: dict[str, str]) -> bool:
     return st.get("opacity") not in ("0", "0.0")
 
 
+def visible(box) -> bool:
+    """Does this box hide what is drawn beneath it, in practice?
+
+    svg2drawio leaves thousands of empty ``#fefefe`` rectangles behind (the old
+    text backgrounds).  Paper colour over paper colour changes nothing, so an
+    edge grazing one of them is harmless; only a box with text, or with a fill
+    that is neither near-white nor transparent, is worth re-ordering for (§17).
+    """
+    if (box.get("val") or "").strip():
+        return True
+    fill = (box["st"].get("fillColor") or "").lower()
+    return fill not in ("", "none", "#fefefe", "#ffffff")
+
+
 def load(raw: bytes):
     """Return (boxes, edges) with document-order indices attached."""
     root = ET.fromstring(raw)
@@ -79,30 +101,31 @@ def load(raw: bytes):
         geom = c.find("mxGeometry")
         cid = c.get("id")
         if c.get("vertex") == "1" and geom is not None:
-            boxes[cid] = dict(
-                x=float(geom.get("x") or 0),
-                y=float(geom.get("y") or 0),
-                w=float(geom.get("width") or 0),
-                h=float(geom.get("height") or 0),
-                ord=idx,
-                st=parse_style(c.get("style") or ""),
-            )
+            boxes[cid] = {
+                "x": float(geom.get("x") or 0),
+                "y": float(geom.get("y") or 0),
+                "w": float(geom.get("width") or 0),
+                "h": float(geom.get("height") or 0),
+                "ord": idx,
+                "st": parse_style(c.get("style") or ""),
+                "val": c.get("value") or "",
+            }
         elif c.get("edge") == "1":
             waypoints = []
             if geom is not None:
                 arr = geom.find("Array")
                 if arr is not None:
                     waypoints = [
-                        (float(p.get("x")), float(p.get("y")))
+                        (float(p.get("x") or 0), float(p.get("y") or 0))
                         for p in arr.findall("mxPoint")
                     ]
-            edges[cid] = dict(
-                ord=idx,
-                st=parse_style(c.get("style") or ""),
-                wps=waypoints,
-                src=c.get("source"),
-                tgt=c.get("target"),
-            )
+            edges[cid] = {
+                "ord": idx,
+                "st": parse_style(c.get("style") or ""),
+                "wps": waypoints,
+                "src": c.get("source"),
+                "tgt": c.get("target"),
+            }
     return boxes, edges
 
 
@@ -156,7 +179,7 @@ def overlapped(points, boxes, skip, grid=None):
     if grid is None:
         grid = build_grid(boxes)
     hit = {}
-    for a, b in zip(points, points[1:]):
+    for a, b in itertools.pairwise(points):
         n = max(2, int(math.dist(a, b) // SAMPLE))
         for k in range(n + 1):
             x = a[0] + (b[0] - a[0]) * k / n
@@ -174,13 +197,23 @@ def overlapped(points, boxes, skip, grid=None):
 
 
 def span_of(buf: bytes, cid: str):
-    """Byte span of the whole `<mxCell ...>...</mxCell>` block, line-aligned."""
+    """Byte span of the whole `<mxCell ...>...</mxCell>` block, line-aligned.
+
+    ``start`` reaches back to the beginning of the line only when nothing but
+    indentation sits in between, so a minified file (one cell per document, no
+    newlines inside) keeps a span that begins exactly at ``<mxCell`` instead of
+    collapsing to offset 0 and swallowing the whole file.
+    """
     key = b'id="' + cid.encode() + b'"'
     i = buf.find(key)
     if i < 0 or buf.find(key, i + 1) >= 0:
         return None
     start = buf.rfind(b"<mxCell ", 0, i)
-    start = buf.rfind(b"\n", 0, start) + 1
+    if start < 0:
+        return None
+    lead = buf.rfind(b"\n", 0, start)
+    if lead >= 0 and buf[lead + 1 : start].strip() == b"":
+        start = lead + 1
     gt = buf.find(b">", i)
     if gt < 0:
         return None
@@ -210,6 +243,16 @@ def main() -> int:
         default=3,
         help="skip edges whose path overlaps more than this many boxes (default 3)",
     )
+    ap.add_argument(
+        "--pass-through",
+        action="store_true",
+        help="also re-order edges that graze a box without ending inside one",
+    )
+    ap.add_argument(
+        "--visible-only",
+        action="store_true",
+        help="with --pass-through, ignore empty near-white boxes that hide nothing",
+    )
     args = ap.parse_args()
 
     raw = Path(args.src).read_bytes()
@@ -222,23 +265,42 @@ def main() -> int:
     skip = {s.strip() for s in args.skip.split(",") if s.strip()}
 
     plan, skipped = [], []
+    pass_through = 0
     for eid, edge in sorted(edges.items(), key=lambda kv: kv[1]["ord"]):
         if eid in skip:
             continue
         inside = inside_endpoints(edge, boxes)
-        if not inside:
+        if inside:
+            if edge["ord"] < max(boxes[b]["ord"] for b, _ in inside):
+                continue  # box already paints above the edge
+            points = path_of(edge, boxes)
+            if len(points) < 2:
+                continue
+            hit = overlapped(points, boxes, {edge["src"], edge["tgt"]}, grid)
+            hit.update({b: 1 for b, _ in inside})
+            if len(hit) > args.max_boxes:
+                skipped.append((eid, len(hit)))
+                continue
+            plan.append((eid, max(hit, key=lambda z: boxes[z]["ord"])))
             continue
-        if edge["ord"] < max(boxes[b]["ord"] for b, _ in inside):
-            continue  # box already paints above the edge
+
+        if not args.pass_through:
+            continue
         points = path_of(edge, boxes)
         if len(points) < 2:
             continue
         hit = overlapped(points, boxes, {edge["src"], edge["tgt"]}, grid)
-        hit.update({b: 1 for b, _ in inside})
+        above = [b for b in hit if edge["ord"] > boxes[b]["ord"]]
+        if args.visible_only:
+            above = [b for b in above if visible(boxes[b])]
+        if not above:
+            continue
         if len(hit) > args.max_boxes:
             skipped.append((eid, len(hit)))
             continue
-        plan.append((eid, max(hit, key=lambda z: boxes[z]["ord"])))
+        # before the *earliest* grazed box, so every grazed span hides at once
+        plan.append((eid, min(above, key=lambda z: boxes[z]["ord"])))
+        pass_through += 1
 
     # insert from the furthest-down box backwards, so earlier inserts do not
     # shift the anchors we have not processed yet
@@ -258,7 +320,7 @@ def main() -> int:
         moved.append((eid, anchor))
 
     print(f"boxes {len(boxes)}  edges {len(edges)}")
-    print(f"moved {len(moved)} edges")
+    print(f"moved {len(moved)} edges  (pass-through planned {pass_through})")
     for eid, anchor in moved[:40]:
         print(f"    {eid:<9} -> before {anchor}")
     if len(moved) > 40:

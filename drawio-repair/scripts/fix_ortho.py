@@ -126,10 +126,13 @@ def ortho(path, exit_side, entry_side):
         elif first and exit_side in HORIZONTAL:
             vertical_first = False
         elif last and entry_side in VERTICAL:
+            # the *last* leg has to be perpendicular to the edge it enters, so
+            # go horizontal first: corner at (b[0], a[1]).  (``snap`` below reads
+            # the same side the same way -- these two used to disagree.)
+            vertical_first = False
+        elif last and entry_side in HORIZONTAL:
             vertical_first = True
-        elif (last and entry_side in HORIZONTAL) or (
-            previous is not None and abs(previous[0] - a[0]) <= EPS
-        ):
+        elif previous is not None and abs(previous[0] - a[0]) <= EPS:
             vertical_first = False
         elif previous is not None and abs(previous[1] - a[1]) <= EPS:
             vertical_first = True

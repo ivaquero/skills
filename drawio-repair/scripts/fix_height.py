@@ -22,6 +22,7 @@ svg2drawio 抄的是原 SVG 里逐行摆好的文字，行距固定 1.2×字号�
 from __future__ import annotations
 
 import argparse
+import itertools
 import math
 import re
 import sys
@@ -80,7 +81,7 @@ def penetrated(rect, paths, skip) -> float:
     for eid, src, tgt, pts in paths:
         if skip in (src, tgt):
             continue
-        for a, b in zip(pts, pts[1:]):
+        for a, b in itertools.pairwise(pts):
             if max(a[0], b[0]) < x or min(a[0], b[0]) > x + w:
                 continue
             if max(a[1], b[1]) < y or min(a[1], b[1]) > y + h:
