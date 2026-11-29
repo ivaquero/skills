@@ -1,0 +1,294 @@
+{
+  "$schema": "../question-bank.schema.v1.json",
+  "meta": {
+    "skill_name": "anchor-french",
+    "lang": "fr",
+    "kind": "field_script",
+    "slug": "museum-zhengzhou-henan-museum",
+    "topic_id": "lecture",
+    "topic_in_pool": true,
+    "topic_label": "Lecture",
+    "title": "Le Musée du Henan : neuf mille ans en cinq salles",
+    "source_doc": "docs/fr-musee-du-henan.md",
+    "source_title": "French Corner — Le Musée du Henan : neuf mille ans en cinq salles",
+    "extracted_on": "2026-11-29",
+    "exam_family": "DELF/DALF",
+    "levels": [
+      "DELF B1",
+      "DELF B2",
+      "DALF C1"
+    ],
+    "level_span": "B1–C1",
+    "cefr_span": "B1–C1",
+    "grammar": [
+      "passé composé / imparfait",
+      "présent des verbes courants",
+      "comparatif",
+      "ordre des adjectifs"
+    ],
+    "hint_label": "Mots-clés",
+    "hint_count_range": [
+      3,
+      5
+    ],
+    "question_count": 14,
+    "part_count": 5
+  },
+  "phases": [
+    {
+      "id": "station",
+      "label": "Station",
+      "order": 1,
+      "question_count": 14
+    }
+  ],
+  "parts": [
+    {
+      "index": 1,
+      "label": "Le parvis et la façade",
+      "heading": "### Échange",
+      "question_ids": [
+        1,
+        2
+      ]
+    },
+    {
+      "index": 2,
+      "label": "La flûte de Jiahu",
+      "heading": "### Échange",
+      "question_ids": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "index": 3,
+      "label": "Les bronzes rituels",
+      "heading": "### Échange",
+      "question_ids": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "index": 4,
+      "label": "Les os et l'or : les écritures",
+      "heading": "### Échange",
+      "question_ids": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "index": 5,
+      "label": "La céramique Song",
+      "heading": "### Échange",
+      "question_ids": [
+        12,
+        13,
+        14
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "src_no": 1,
+      "phase": "station",
+      "part": 1,
+      "text": "En arrivant devant ce bâtiment, qu'est-ce que vous avez remarqué en premier ?",
+      "cefr": "B1",
+      "hints": [
+        "la forme de pyramide",
+        "les grandes marches",
+        "la place vide devant",
+        "la lumière sur la façade"
+      ]
+    },
+    {
+      "id": 2,
+      "src_no": 2,
+      "phase": "station",
+      "part": 1,
+      "text": "Ce bâtiment s'inspire d'un observatoire du treizième siècle : est-ce qu'on le devine ?",
+      "cefr": "B2",
+      "hints": [
+        "pas vraiment",
+        "de loin, peut-être",
+        "ça ressemble à",
+        "je n'aurais pas deviné"
+      ]
+    },
+    {
+      "id": 3,
+      "src_no": 3,
+      "phase": "station",
+      "part": 2,
+      "text": "Une flûte taillée dans un os, il y a neuf mille ans : est-ce que ça vous étonne ?",
+      "cefr": "B1",
+      "hints": [
+        "ça m'étonne beaucoup",
+        "je ne savais pas du tout",
+        "on imagine mal",
+        "neuf mille ans, quand même"
+      ]
+    },
+    {
+      "id": 4,
+      "src_no": 4,
+      "phase": "station",
+      "part": 2,
+      "text": "Comment est-ce qu'on fabriquait un instrument comme celui-là, à votre avis ?",
+      "cefr": "B2",
+      "hints": [
+        "avec un os de grue",
+        "en perçant des trous",
+        "entièrement à la main",
+        "sans aucun métal"
+      ]
+    },
+    {
+      "id": 5,
+      "src_no": 5,
+      "phase": "station",
+      "part": 2,
+      "text": "De ces objets très anciens, qu'est-ce qui nous parvient encore : la forme, le son ou l'idée ?",
+      "cefr": "C1",
+      "hints": [
+        "la forme reste la même",
+        "on peut encore en jouer",
+        "l'idée de la musique",
+        "ça nous relie au passé"
+      ]
+    },
+    {
+      "id": 6,
+      "src_no": 6,
+      "phase": "station",
+      "part": 3,
+      "text": "Regardez ce grand vase en bronze : qu'est-ce qu'il y a sur le couvercle ?",
+      "cefr": "B1",
+      "hints": [
+        "une grue debout",
+        "des pétales de lotus",
+        "un couvercle sculpté",
+        "des petits animaux"
+      ]
+    },
+    {
+      "id": 7,
+      "src_no": 7,
+      "phase": "station",
+      "part": 3,
+      "text": "Ces bronzes ont été coulés il y a plus de deux mille cinq cents ans : comment est-ce qu'on a pu faire ?",
+      "cefr": "B2",
+      "hints": [
+        "des moules en terre",
+        "plusieurs pièces assemblées",
+        "un travail de plusieurs mois",
+        "on ne sait pas tout"
+      ]
+    },
+    {
+      "id": 8,
+      "src_no": 8,
+      "phase": "station",
+      "part": 3,
+      "text": "Un objet aussi lourd servait à quoi, selon vous : à prier, à montrer sa puissance ou à garder du vin ?",
+      "cefr": "C1",
+      "hints": [
+        "pour les sacrifices",
+        "pour montrer son rang",
+        "pour les banquets",
+        "les trois à la fois"
+      ]
+    },
+    {
+      "id": 9,
+      "src_no": 9,
+      "phase": "station",
+      "part": 4,
+      "text": "Sur ces os, on voit des signes gravés : est-ce que vous en reconnaissez quelques-uns ?",
+      "cefr": "B1",
+      "hints": [
+        "des signes très simples",
+        "je reconnais peut-être",
+        "ça ressemble à des dessins",
+        "pas du tout"
+      ]
+    },
+    {
+      "id": 10,
+      "src_no": 10,
+      "phase": "station",
+      "part": 4,
+      "text": "Pourquoi est-ce qu'on écrivait sur un os ou sur une lame d'or, et pas sur du papier ?",
+      "cefr": "B2",
+      "hints": [
+        "le papier n'existait pas",
+        "pour que ça dure",
+        "pour parler aux dieux",
+        "c'était plus solennel"
+      ]
+    },
+    {
+      "id": 11,
+      "src_no": 11,
+      "phase": "station",
+      "part": 4,
+      "text": "Une écriture qui change de forme pendant trois mille ans, est-ce que ça la rend plus difficile à lire, ou plus riche ?",
+      "cefr": "C1",
+      "hints": [
+        "plus difficile, oui",
+        "il faut apprendre chaque étape",
+        "ça garde la mémoire",
+        "les deux à la fois"
+      ]
+    },
+    {
+      "id": 12,
+      "src_no": 12,
+      "phase": "station",
+      "part": 5,
+      "text": "Entre tous les objets de cette salle, lequel est-ce que vous emporteriez chez vous ?",
+      "cefr": "B1",
+      "hints": [
+        "ce petit bol",
+        "la couleur bleu pâle",
+        "celui qui est très simple",
+        "je n'oserais pas y toucher"
+      ]
+    },
+    {
+      "id": 13,
+      "src_no": 13,
+      "phase": "station",
+      "part": 5,
+      "text": "Ce vase est célèbre pour sa couleur, qu'on compare au ciel après la pluie : est-ce que la comparaison vous parle ?",
+      "cefr": "B2",
+      "hints": [
+        "un bleu très doux",
+        "juste après l'orage",
+        "ça me fait penser à",
+        "un peu trop poétique"
+      ]
+    },
+    {
+      "id": 14,
+      "src_no": 14,
+      "phase": "station",
+      "part": 5,
+      "text": "Faut-il montrer les plus belles pièces en permanence, ou les laisser au repos pour les protéger ?",
+      "cefr": "C1",
+      "hints": [
+        "le public vient pour elles",
+        "la lumière les abîme",
+        "on peut les remplacer",
+        "il faudrait alterner"
+      ]
+    }
+  ]
+}
