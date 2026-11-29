@@ -25,7 +25,7 @@ and from any cwd. `--repo <path>` overrides it.
 
 Package layout:
 
-- `scripts/sm_lib.py` shared layer: paths (including the `$env:Scoop` lookup),
+- `scripts/sm_lib.py` shared layer: paths (including the `$env:Scoop` / `$SCOOP` lookup),
   serialization, the 15 builders, checkver, rule engine, README table sync
 - `scripts/scoop_manifest.py` the three-command CLI
 - `scripts/sm_selftest.py` self-check: recipes <-> builders, bucket resolution,

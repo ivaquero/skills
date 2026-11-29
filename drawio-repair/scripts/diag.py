@@ -28,6 +28,7 @@ from pathlib import Path
 from fix_ortho import box_points, longest_slanted
 from fix_width import legend_ids, measure, parse_style
 from fix_zorder import (
+    build_grid,
     inside_endpoints,
     load as load_zorder,
     overlapped,
@@ -107,6 +108,7 @@ def main() -> int:
         print("edges over boxes (z-order)      ?")
     else:
         zboxes, zedges = zorder
+        zgrid = build_grid(zboxes)
         anchor_hits, cross_hits = [], []
         for eid, edge in zedges.items():
             inside = inside_endpoints(edge, zboxes)
@@ -116,7 +118,7 @@ def main() -> int:
             points = path_of(edge, zboxes)
             if len(points) < 2:
                 continue
-            hit = overlapped(points, zboxes, {edge["src"], edge["tgt"]})
+            hit = overlapped(points, zboxes, {edge["src"], edge["tgt"]}, zgrid)
             if any(edge["ord"] > zboxes[b]["ord"] for b in hit):
                 cross_hits.append(eid)
         print(f"edges over boxes (anchor)       {len(anchor_hits)}")

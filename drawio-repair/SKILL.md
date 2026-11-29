@@ -1,6 +1,6 @@
 ---
 name: drawio-repair
-description: 修 svg2drawio 反推出的 .drawio 文件——连线断开或斜穿框、折线不是直角弯、节点框比文字宽太多、标签贴在左边看得见留白。先诊断有哪几种病，再按「结构→锚点→走向→版式」修，最后用自渲染图与幂等跑法验收。触发词：修复 drawio、drawio 连线不对、连线不是直角、斜着穿框、节点太宽、文字没居中、drawio 排版、svg2drawio 后遗症。
+description: 修 svg2drawio 反推出的 .drawio 文件——连线断开或斜穿框、折线不是直角弯、节点框比文字宽太多、标签贴在左边看得见留白、线头戳进框里或压在框上。先诊断有哪几种病，再按「结构→锚点→走向→版式→图层」修，最后用自渲染图与幂等跑法验收。触发词：修复 drawio、drawio 连线不对、连线不是直角、斜着穿框、节点太宽、文字没居中、线插进框里、线压在框上、drawio 排版、svg2drawio 后遗症。
 agent_created: true
 ---
 
@@ -24,13 +24,14 @@ agent_created: true
 python <skill>/scripts/diag.py --src <file.drawio> --right 8700
 ```
 
-一次输出五组指标，对应五种修法：
+一次输出六组指标，对应六种修法：
 
 | 指标 | 含义 | 修法 |
 | :--- | :--- | :--- |
 | `bare edges` | 没有 `source`/`target` 的悬空折线 | `fix_bare_edges.py` |
 | `perimeter flags` | 残留的 `exitPerimeter` / `entryPerimeter` | `fix_anchors.py` |
 | `slanted edges` | 斜段超过 20px 的边 | `fix_ortho.py` |
+| `edges over boxes` | 锚点在填充框内、或路径穿过填充框，且边压在框上面 | `fix_zorder.py` |
 | `oversize boxes` | 比文字宽 35px 且超 1.3 倍的框 | `fix_width.py` |
 | `align=left labels` | 继承自 svg2drawio 的左对齐标签 | `fix_labels.py` |
 
@@ -41,8 +42,9 @@ python <skill>/scripts/diag.py --src <file.drawio> --right 8700
 
 ## 2 修的顺序
 
-**结构 → 锚点 → 走向 → 版式**。这个顺序不能换，原因只有一个：**改框宽会移动锚点**，
-所以宽度放到最后，否则刚修好的直角会被下一次收窄重新拉斜。
+**结构 → 锚点 → 走向 → 版式 → 图层**。前四步的顺序不能换，原因只有一个：**改框宽会移动锚点**，
+所以宽度放到最后，否则刚修好的直角会被下一次收窄重新拉斜。图层放最末，因为它不改几何，
+只看「这一步之前的几何，哪些本该被框盖住」。
 
 每步都是 `--src` 进、`--out` 出（`--dry-run` 只看不写），修完立刻用下一步的输入接上。
 
@@ -114,6 +116,26 @@ python <skill>/scripts/fix_labels.py --src e.drawio --out f.drawio --svg <原图
 
 完成标志：`centred` 有值、`genuinely-left` 里留下的确实该左对齐。
 
+### 2.6 图层顺序
+
+```bash
+python <skill>/scripts/fix_zorder.py --src f.drawio --out g.drawio
+```
+
+draw.io 按**文档顺序**上色：排在后面的 cell 盖住前面的。svg2drawio 把所有边堆在文件末尾，
+于是边恒在所有框之上，而源 SVG 里框往往在线上方——症状是「锚点明明在框里，框内却露出一截线头」
+或「长连线明目张胆穿过一个框」。
+
+这一步**不动任何坐标**，只把这类边移到「本该盖住它的框」之前。两个条件同时成立才动：
+端点严格落在**有填充**的框内（或路径穿过该框），且该框在文档里排在边前面。
+
+`fillColor=none` 的框只画描边、盖不住任何东西，那类「框内可见的线」是原图本来的样子，
+不要动（`references/quirks.md` 第 12 条）。同理，先别急着把框内锚点吸到框边：如果线段的首/末
+折点也在框内，吸附会把线头往回拉出一段 5~10px 回折（第 15 条）。
+
+完成标志：再跑一次 `moved 0`；`diag.py` 的 `edges over boxes (anchor)` 回到 0，
+`(crossing)` 只剩「源图本来就可见」的那几条。
+
 ## 3 验收
 
 ```bash
@@ -124,13 +146,15 @@ python <skill>/scripts/render.py --src before.drawio --compare after.drawio \
 左旧右新并排。灰色虚线小框是「文字实际占的宽度」，框与它的差就是过宽的判据；
 斜段和断头在放大图上直接能看出来。
 
-四查，缺一不可：
+五查，缺一不可：
 
 1. **结构**：cell 数与 id 集合不变，除目标属性外无差异（脚本内置的写回都是字节级的，
-   只改命中 cell 的那一个属性或折点数组）；
+   只改命中 cell 的那一个属性或折点数组；`fix_zorder.py` 只挪整块 `<mxCell>`，内容零改动）；
 2. **几何守恒**：`端点漂移上界`、`residual slanted`、`candidates` 三个数都要能解释；
 3. **幂等**：同一脚本对输出再跑一次，应为 0 改动；
-4. **穿框**：新路径不得穿过无关框（`references/verification.md` 有采样检测的写法）。
+4. **穿框**：新路径不得穿过无关框（`references/verification.md` 有采样检测的写法）；
+5. **图层**：`edges over boxes (anchor)` 归零；`(crossing)` 只留源图本来就可见的，
+   且被框遮掉的那几段，在放大图里必须和原 SVG 的遮挡关系对得上。
 
 人工检查点：整图缩略 + 至少两处 1.5 倍局部。用户抱怨的位置必须包含在内。
 
@@ -141,7 +165,7 @@ python <skill>/scripts/selfcheck.py
 ```
 
 它核对 `name` 与目录名、frontmatter 白名单、`scripts/` 与 `references/` 是否都被正文点名，
-并把五个修法在 `assets/sample.drawio` 上跑一遍往返与幂等。全绿才算包没坏。
+并把六个修法在 `assets/sample.drawio` 上跑一遍往返与幂等。全绿才算包没坏。
 
 ## 踩坑点
 
@@ -175,6 +199,15 @@ python <skill>/scripts/selfcheck.py
 13. **门禁报 `S314`，说 XML 解析可能被攻击** → 本包解析的是用户自己的 `.drawio` 与 svg2drawio 产出的
     SVG，不是网络输入；包内只用标准库，装不了 `defusedxml`。对策：文件头写一处 `# ruff: noqa: S314`
     并附理由；不要往 `pyproject.toml` 的 `ignore` 里加，那会让别的包也丢掉这条提醒。
+14. **线头戳在框里，调 `entryX` 怎么都不顺** → 边排在文档末尾，z 序高于所有框；源 SVG 里却是框压线。
+    对策：不改几何，把边移到那个框之前（`fix_zorder.py`）。先确认框**有填充**——没填充的框遮不住线。
+15. **锚点吸到框边后多出一段 5~10px 回折** → 该边的首/末折点也在框内，比锚点更靠里；把端点吸到
+    边上是把线头往外拉、折点还在里面，于是往回折一下。对策：这类别改分数，交给 `fix_zorder.py`。
+16. **「自环」边不能删** → 7 个折点、`endArrow=none`、从框内出发、框外只露十几 px 拐角的边，看着像
+    垃圾，其实是婚姻/继承线的一段；删掉两头就断了。对策：同样只调 z 序。
+17. **`fix_zorder.py` 只认有填充的框** → 判据是 `fillColor` 非空且非 `none`、非 `#rrggbb00`。
+    `.drawio` 里大量框是「白纸 + 描边」，其实 `fillColor=none`，把它们当成遮挡物移来移去不会改变
+    任何像素，只会白改 diff。
 
 ## 交付
 
