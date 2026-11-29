@@ -344,7 +344,9 @@ def audit_scenario_topics(cfg: dict, md: str) -> list[str]:
     """
     tag = f"[{SKILL_NAME}/{LANG}]"
     fails: list[str] = []
-    pool = {str(o.get("id")): str(o.get("label")) for o in (cfg.get("topic_pool") or [])}
+    pool = {
+        str(o.get("id")): str(o.get("label")) for o in (cfg.get("topic_pool") or [])
+    }
     expects: dict[str, list[str]] = {}
     for s in cfg.get("scenarios") or []:
         ids = [str(x) for x in (s.get("topics") or [])]
@@ -383,12 +385,16 @@ def audit_scenario_topics(cfg: dict, md: str) -> list[str]:
         # `Lecture orale` 的子串，整串包含判断会把改名照样放过。
         cell = re.split(r"[·/、,]", rows[label])
         tokens = [x.strip() for x in cell if x.strip()]
-        for topic in topics:
-            if topic not in tokens:
-                fails.append(f"{tag} {label} 行缺默认话题 {topic!r}")
-    for label in rows:
-        if label not in expects:
-            fails.append(f"{tag} 「默认话题」表多出 {label} 行（未声明 topics）")
+        fails.extend(
+            f"{tag} {label} 行缺默认话题 {topic!r}"
+            for topic in topics
+            if topic not in tokens
+        )
+    fails.extend(
+        f"{tag} 「默认话题」表多出 {label} 行（未声明 topics）"
+        for label in rows
+        if label not in expects
+    )
     return fails
 
 

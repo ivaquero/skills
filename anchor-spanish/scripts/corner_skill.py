@@ -286,7 +286,9 @@ if __name__ == "__main__":
 
         print("=== 场地派生默认话题自检 ===")
         field_ids = [
-            s.id for s in session.config.scenarios if session.config.scenario_topics(s.id)
+            s.id
+            for s in session.config.scenarios
+            if session.config.scenario_topics(s.id)
         ]
         if field_ids:
             s_f = SkillSession(session.config)
@@ -295,7 +297,8 @@ if __name__ == "__main__":
             asked = [p["id"].split("#", 1)[0] for p in s_f.ask_next()]
             _check(asked and asked[0] == "Q2", f"场地落定后应问 Q2，实为 {asked}")
             _check(
-                s_f.answers.get("topics") == session.config.scenario_topics(field_ids[0]),
+                s_f.answers.get("topics")
+                == session.config.scenario_topics(field_ids[0]),
                 "场地未派生默认话题",
             )
             _check("Q5" not in asked, "非圆桌场地仍在问 Q5")
