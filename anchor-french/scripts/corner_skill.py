@@ -736,6 +736,44 @@ if __name__ == "__main__":
             )
             print("  ✓ 换场地：派生话题跟着换 / 撤回")
 
+        # 城市与场馆是两级：城市没答时场馆选项跨城（卢浮宫与国博同屏），选中即与
+        # 最终城市矛盾。两题都 allow_custom，legal 校验会跳过，只能各自把关。
+        has_venues = [q for q in cfg_s.question_plan if q.source == "venues"]
+        has_cities = [q for q in cfg_s.question_plan if q.source == "cities"]
+        scen = next((s.id for s in cfg_s.scenarios if cfg_s.venues_of(s.id)), None)
+        if has_venues and has_cities and scen and len(cfg_s.cities) > 1:
+            s_loc = SkillSession(cfg_s)
+            s_loc.ask_next()
+            s_loc.submit("scenario", [scen])
+            keys_loc = {p["parent_key"] for p in s_loc.ask_next()}
+            _check(
+                "venue" not in keys_loc,
+                f"城市未答就把场馆题拼进同一轮（选项会跨城）：{sorted(keys_loc)}",
+            )
+            venue = cfg_s.venues_of(scen)[0]
+            other = next(
+                (c for c in cfg_s.cities if c.id != venue.city),
+                None,
+            )
+            if other is not None:
+                bad = {
+                    "scenario": [scen],
+                    "city": [other.id],
+                    "venue": [venue.id],
+                    "level": [cfg_s.level_options()[0].id],
+                    "scale": [cfg_s.scales[0].id],
+                    "grammar_primary": [cfg_s.grammar_points[0].id],
+                    "grammar_secondary": [],
+                    "topics": [cfg_s.topic_pool[0].id],
+                }
+                try:
+                    cfg_s._require_complete(bad)
+                except ConfigError as exc:
+                    _check("不符" in str(exc), f"交叉校验报的不是城市不符：{exc}")
+                else:
+                    _check(False, "场馆与城市矛盾仍生成了简报")
+            print("  ✓ 场馆等城市：不同屏、矛盾组合被拦")
+
         s_br = SkillSession(cfg_s)
         drive(s_br)
         out = Path(s_br.export_brief())
@@ -774,6 +812,33 @@ if __name__ == "__main__":
         else:
             _check(False, "缺必需语义键的题单被接受")
         print("  ✓ 缺必需语义键：load_config 抛 ConfigError 并点名")
+
+        # 键名是契约：`_resolve_answers` 直接按名取 `answers["level"]`，允许配置改
+        # 名只会让简报某一栏悄悄变空。改 `cities` 的 key（不在 REQUIRED_KEYS 里，
+        # 不会被上一条规则先拦）才能单独验到 SOURCE_KEYS 这条。
+        raw_cfg = _json.loads(
+            (assets_dir() / DEFAULT_CONFIG_NAME).read_text(encoding="utf-8")
+        )
+        renamed = 0
+        for q in raw_cfg["question_plan"]:
+            if q["source"] == "cities":
+                q["key"] = f"{q['key']}_x"
+                renamed += 1
+        if renamed:
+            tmp_cfg = Path(tempfile.mkdtemp(prefix="corner-key-")) / "renamed.json"
+            tmp_cfg.write_text(
+                _json.dumps(raw_cfg, ensure_ascii=False), encoding="utf-8"
+            )
+            try:
+                load_config(tmp_cfg)
+            except ConfigError as exc:
+                _check(
+                    "SOURCE_KEYS" in str(exc) or "契约" in str(exc),
+                    f"改名报错应说明键名是契约：{exc}",
+                )
+            else:
+                _check(False, "语义键改名被接受")
+            print("  ✓ 语义键不可改：改名被 ConfigError 拦下")
 
         print("auto_recommend 配对自检全部通过 ✓")
         raise SystemExit(0)

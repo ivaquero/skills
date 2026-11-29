@@ -628,6 +628,9 @@ def remember_location(
 ) -> SkillMemory:
     """把这次的地点选择并进记忆，返回新实例（原实例不变）。
 
+    与 `remember_answers()` 分家：这里只处理城市 / 场馆的**两级结构** —— 换城市
+    要连带作废旧场馆；那边记的是单一键值（水平 / 规模），彼此不作废。
+
     - 只给城市（换了城市）：该场景的旧场馆作废 —— 它属于上一个城市；
     - 给场馆：城市一并记下（场馆自带城市，免得两处不一致）；
     - `scenario` 为空时不写：不知道属于哪类场地，记下来只会误导下一次。
@@ -835,7 +838,12 @@ class SkillConfig:
         return Place(vid, vid, False)
 
     def key_of_source(self, source: str) -> str | None:
-        """按 `source` 找语义键 —— 题干措辞与 `key` 都可能改，来源不会。"""
+        """按 `source` 找这道题声明的语义键；配置里没有这道题时返回 None。
+
+        用途是容错而非改名：`cities` / `venues` 这类题在纯圆桌包里可以整题不放，
+        调用方（`_resolve_options` / `options_ready`）据此决定用哪个键，而不是先
+        假定它一定存在。键名本身不可改 —— 见 `SOURCE_KEYS`。
+        """
         for q in self.question_plan:
             if q.source == source:
                 return q.key
@@ -844,21 +852,28 @@ class SkillConfig:
     def options_ready(self, q: QuestionSpec, state: dict) -> bool:
         """该题的选项此刻是否已经定型 —— 能不能和别的题拼进同一轮。
 
-        - `depends_on` 指向的键还没落 state：二级语法点、场馆都属此类；
+        - `depends_on` 指向的键还没落 state：二级语法点属此类；
         - 语法点题（`grammar_points(keys)`）还要等场地：选项顺序按场地推荐重排，
-          场地没答就问，等于让用户对着旧顺序挑。
+          场地没答就问，等于让用户对着旧顺序挑；
+        - 场馆题（`venues`）还要等城市：选项按城市收窄，城市没答就问，用户会
+          对着跨城的一份清单挑（卢浮宫与国博同屏），选中即与最终城市矛盾。
 
         只是「能不能同屏」的判据，不影响单独提问 —— `next_question()` 不看它。
         """
         if q.depends_on and q.depends_on not in state:
             return False
-        return q.source != "grammar_points(keys)" or bool(self.scenario_of(state))
+        if q.source == "grammar_points(keys)" and not self.scenario_of(state):
+            return False
+        if q.source == "venues":
+            ckey = self.key_of_source("cities")
+            return not ckey or bool(state.get(ckey))
+        return True
 
     def scenario_of(self, state: dict) -> str:
         """当前 state 里已选的场地 id；未答返回空串。
 
-        `cities` / `venues` 的选项要按场地过滤，而场地那一题的 key 是可改的
-        （配置作者给什么都行）—— 所以按 `source` 反查，不写死 `state["scenario"]`。
+        `cities` / `venues` 的选项要按场地过滤，而场地题在只有圆桌的包里可能整题
+        不存在 —— 所以按 `source` 反查，取不到就返回空串，不硬取 `state["scenario"]`。
         """
         key = self.key_of_source("scenarios")
         return str((state.get(key) or [""])[0]) if key else ""
@@ -1130,7 +1145,7 @@ class SkillConfig:
         # 让宿主立刻知道卡在哪一题、如何恢复。
         if not options:
             raise ConfigError(
-                f"{q.id}（{q.title}）无可选项；"
+                f"[{q.key} {q.id}] {q.title}：无可选项；"
                 "通常是场地 / 前置题选到了全自定义输入，或 question_plan.source 配置错误。"
             )
 
@@ -1139,7 +1154,7 @@ class SkillConfig:
         # 与其静默截断，不如让配置作者立刻看见问题。
         if len(chunks) > self.constraints.questions_max_per_call:
             raise ConfigError(
-                f"{q.id} 共 {len(options)} 个选项需拆成 {len(chunks)} 组，"
+                f"[{q.key} {q.id}] 共 {len(options)} 个选项需拆成 {len(chunks)} 组，"
                 "超过 questions_max_per_call="
                 f"{self.constraints.questions_max_per_call}；"
                 "尾部选项将无法触达。请提高 questions_max_per_call 或减少选项数。"
@@ -1215,7 +1230,7 @@ class SkillConfig:
         pending = self.next_question(answers)
         if pending is not None:
             raise ConfigError(
-                f"intake 未完成：{pending.id}（{pending.title}）尚未作答，"
+                f"intake 未完成：[{pending.key} {pending.id}] {pending.title}：尚未作答，"
                 "不能生成简报。"
             )
         for q in self.question_plan:
@@ -1226,7 +1241,7 @@ class SkillConfig:
             chosen = answers.get(q.key) or []
             if not chosen:
                 raise ConfigError(
-                    f"{q.id}（{q.title}）答案为空，不能生成简报；先让用户选择。"
+                    f"[{q.key} {q.id}] {q.title}：答案为空，不能生成简报；先让用户选择。"
                 )
             if q.allow_custom:
                 continue
@@ -1234,8 +1249,19 @@ class SkillConfig:
             illegal = [c for c in chosen if c not in legal]
             if illegal:
                 raise ConfigError(
-                    f"{q.id}（{q.title}）含非法选项 {illegal}；可选 {sorted(legal)}"
+                    f"[{q.key} {q.id}] {q.title}：含非法选项 {illegal}；"
+                    f"可选 {sorted(legal)}"
                 )
+        # 城市与场馆分两题问，各自都「合法」，组合起来却可能矛盾：巴黎的卢浮宫
+        # 配北京。两题都 allow_custom，上面的 legal 校验整段跳过，只能在这里拦。
+        venue_id = str((answers.get("venue") or [""])[0])
+        known = self.venue_by_id(venue_id) if venue_id else None
+        city_id = str((answers.get("city") or [""])[0])
+        if known and city_id and city_id != known.city:
+            raise ConfigError(
+                f"场馆 {known.label!r} 在 {self.label_of_city(known.city)!r}，"
+                f"与所选城市 {self.label_of_city(city_id)!r} 不符；请重选其一。"
+            )
 
     def _resolve_answers(self, answers: dict) -> dict:
         """把原始 answers（{语义key: [choice_id]}）解析为可读标签字典。
@@ -1615,7 +1641,7 @@ def _validate_venues(config: SkillConfig) -> None:
         for sid in q.ask_if[1] if q.ask_if else ():
             if not any(v.scenario == sid for v in config.venues):
                 raise ConfigError(
-                    f"{q.id} 会在场景 {sid!r} 下提问，但 venues 里没有该场景的场馆；"
+                    f"[{q.key} {q.id}] 会在场景 {sid!r} 下提问，但 venues 里没有该场景的场馆；"
                     "该分支会以「无可选项」在运行期失败"
                 )
 
@@ -1770,6 +1796,23 @@ _VALID_SOURCES = frozenset(
 REQUIRED_KEYS = ("scenario", "level", "scale", "grammar_primary", "topics")
 
 
+# `source` → 它必须用的语义键。键名是**契约**：`_resolve_answers()` 直接按名取
+# `answers["level"]`，`derive_scenario_answers()` 直接读写 `answers["topics"]`。
+# 允许配置改名，就等于把「哪道题对应哪个键」分散到两处实现里 —— 一旦不同步，
+# 表现为「简报里某一栏空的」，而不是报错。所以改名这条路直接封死：
+# 想换措辞改 `title` / `desc`，键名不动。
+SOURCE_KEYS = {
+    "scenarios": "scenario",
+    "cities": "city",
+    "venues": "venue",
+    "participant_levels": "level",
+    "scales": "scale",
+    "topic_pool": "topics",
+    "grammar_points(keys)": "grammar_primary",
+    "grammar_points[chosen].children": "grammar_secondary",
+}
+
+
 def _parse_ask_if(raw: object) -> tuple[str, tuple[str, ...]] | None:
     """`ask_if` 归一化：`{"key": ..., "in": [...]}` → (key, values)；缺省 None。"""
     if not raw:
@@ -1809,13 +1852,20 @@ def _validate_question_plan(config: SkillConfig) -> None:
     if missing:
         raise ConfigError(
             f"question_plan 缺必需语义键 {missing}；简报按这些键取值，"
-            f"缺了会抛裸 KeyError。可加题，但改名要先同步引擎。"
+            f"缺了会抛裸 KeyError。可以加题，键名不能改（对应关系见 SOURCE_KEYS）。"
         )
     for q in config.question_plan:
         if q.source not in _VALID_SOURCES:
             raise ConfigError(
                 f"question_plan[{q.id}].source = {q.source!r} 不受支持；"
                 f"可选: {sorted(_VALID_SOURCES)}"
+            )
+        want = SOURCE_KEYS.get(q.source)
+        if want and q.key != want:
+            raise ConfigError(
+                f"question_plan[{q.id}] 的 source={q.source!r} 必须配 key={want!r}，"
+                f"实际 {q.key!r}。语义键是引擎与题单之间的契约（简报按名取值），"
+                "改措辞请改 title / desc，键名不动。"
             )
         is_auto = q.mode == "auto_recommend"
         if q.ask is is_auto:

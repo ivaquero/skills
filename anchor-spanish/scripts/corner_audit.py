@@ -45,6 +45,11 @@ from corner_config import (
 # 有序元组：成员判定用它，报错文案里的顺序也用它
 FRONTMATTER_KEYS = ("name", "description", "agent_created", "disable-model-invocation")
 
+# 文档里的 `submit("X")`：X 必须是语义键或存在的题号。转义形式 `submit(\"Q7\")`
+# 也要认（文档里的示例常带反斜杠）。只匹配字面量 —— `submit(chunk["id"])` 这种
+# 变量引用不在其列。
+SUBMIT_REF = re.compile(r"submit\(\s*\\?[\"']([A-Za-z_][\w]*)")
+
 # 内容纯度扫描跳过的目录：缓存 / 版本控制 / 虚拟环境，都不是本包作者的源文件。
 # 原先只排除 `.rumdl_cache`，可开发时 `.ruff_cache` / `.pytest_cache` / `.ty_cache`
 # 里满是 `.json`，会被逐个读一遍（纯浪费），而 `.venv` / `node_modules` 里 vendored
@@ -343,28 +348,41 @@ def audit_memory(cfg: dict, md: str) -> list[str]:
 
 
 def audit_reference_refs(cfg: dict, docs: dict[str, str]) -> list[str]:
-    """`references/*.md` ↔ 配置：题号必须存在，场馆清单必须齐。
+    """`SKILL.md` + `references/*.md` ↔ 配置：题号、语义键、场馆清单。
 
-    `SKILL.md` 有逐项审计，参考文档原先无人看守：上一轮「六问变八问」之后，
-    题号在 `corner-architecture.md` 里整体过期、场馆名还停在改名之前，而所有闸门
-    照样是绿的。两条便宜但有效的规则：
+    正文原先无人看守：上一轮「六问变八问」之后，题号在 `corner-architecture.md`
+    里整体过期、场馆名还停在改名之前，而所有闸门照样是绿的。三条便宜但有效的
+    规则：
 
     - 出现的 `Qn` 必须是 `question_plan` 里真有的题号（`Q1#2` 归到 `Q1`）；
+    - `submit("X")` 的 X 必须是语义键或存在的题号 —— 题号会随加题顺延，键不会；
     - `field-visit.md` 必须列全配置里的每个场馆 —— 它是场馆清单的落点，加了一个
       馆而正文没加，宿主就会对着缺失的清单自造路线。
     """
     tag = f"[{SKILL_NAME}/{LANG}]"
     fails: list[str] = []
-    ids = sorted(str(q.get("id")) for q in (cfg.get("question_plan") or []))
+    plan = cfg.get("question_plan") or []
+    ids = sorted(str(q.get("id")) for q in plan)
+    keys = sorted(str(q.get("key")) for q in plan if q.get("key"))
     known = [str(v.get("label") or "") for v in (cfg.get("venues") or [])]
     for name, text in sorted(docs.items()):
+        where = name if name == SKILL_MD_NAME else f"references/{name}"
         body = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
         found = sorted(set(re.findall(r"\bQ(\d+)\b", body)), key=int)
         stale = [m for m in found if f"Q{m}" not in ids]
         fails.extend(
-            f"{tag} references/{name} 引用了不存在的题号 Q{m}；"
+            f"{tag} {where} 引用了不存在的题号 Q{m}；"
             f"现有 {ids}。题号会随加题顺延，正文请改用语义键。"
             for m in stale
+        )
+        bad = [
+            r
+            for r in sorted(set(SUBMIT_REF.findall(body)))
+            if r not in keys and r not in ids
+        ]
+        fails.extend(
+            f"{tag} {where} 里 submit({r!r}) 既不是语义键也不是题号；可用键 {keys}"
+            for r in bad
         )
         if name == "field-visit.md" and known:
             missing = [label for label in known if label not in body]
@@ -705,7 +723,9 @@ def main() -> int:
     fails.extend(audit_schema(cfg))
     fails.extend(audit_identity(cfg, md))
     fails.extend(audit(cfg, md))
-    fails.extend(audit_reference_refs(cfg, refs))
+    # `SKILL.md` 一并送去：它也要守「题号存在」「submit 引用合法」两条，
+    # 而它原先只有逐项取值比对，没有引用检查。
+    fails.extend(audit_reference_refs(cfg, {SKILL_MD_NAME: md, **refs}))
     fails.extend(audit_banks(cfg))
     notes: list[str] = []
     remote = _remote_schema_ref(cfg)

@@ -6,7 +6,8 @@
 子命令（`python scripts/corner_bank.py ...`）：
 
 - `check [PATH ...]`：校验题库结构、取值、与话题池对齐；缺省校验全部题库。
-- `new SLUG [--kind K] [--stations N] [--force]`：从配置生成题库骨架（meta + phases + parts）。
+- `new SLUG [--kind K] [--stations N] [--topic ID] [--force]`：从配置生成题库骨架（meta + phases + parts）。
+  骨架的 `questions` 为空，`check` 会点名「还是骨架」，不当成结构错误。
 - `dump BANK [--part N]`：按 md 语法输出题目块（题文 + 等级 + 提示词）。
 - `verify BANK MD`：回查 md 的题目与题库逐条一致（题文 / 等级 / 提示词 / 顺序）。
 
@@ -15,6 +16,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -320,6 +322,9 @@ def _validate_questions(bank: dict, path: Path, fails: list[str]) -> None:
     # 分支仅在 cefr ∈ RANK 时到达，故按 RANK 键预建映射即覆盖循环里查到的全部取值。
     level_set = {str(lv) for lv in levels}
     tag_of_cefr = {c: _level_tag(meta, c) for c in RANK}
+    # 30 题手写，重复一道不会有任何脚本报错，只会让同一场活动问两遍同一句话。
+    # 归一化只压空白与大小写：题文里的标点、括号都参与比对，不剥。
+    seen_text: dict[str, int] = {}
     for i, q in enumerate(qs, 1):
         if not isinstance(q, dict):
             fails.append(f"{tag} 第 {i} 题不是对象")
@@ -333,8 +338,17 @@ def _validate_questions(bank: dict, path: Path, fails: list[str]) -> None:
             fails.append(f"{tag} 第 {i} 题多出未知键: {', '.join(extra)}")
         if q["id"] != i:
             fails.append(f"{tag} 第 {i} 题 id={q['id']} 不连续")
-        if not str(q["text"]).strip():
+        text = str(q["text"]).strip()
+        if not text:
             fails.append(f"{tag} 第 {i} 题正文为空")
+        else:
+            norm = " ".join(text.split()).casefold()
+            if norm in seen_text:
+                fails.append(
+                    f"{tag} 第 {i} 题与第 {seen_text[norm]} 题正文重复：{text[:40]!r}"
+                )
+            else:
+                seen_text[norm] = i
         if q["phase"] not in phases:
             fails.append(f"{tag} 第 {i} 题 phase={q['phase']!r} 不在 phases")
         if q["part"] is not None and q["part"] not in parts:
@@ -361,9 +375,21 @@ def _validate_questions(bank: dict, path: Path, fails: list[str]) -> None:
             )
     ids = {q.get("id") for q in qs if isinstance(q, dict)}
     for p in bank.get("parts", []):
-        ghost = [i for i in p.get("question_ids", []) if i not in ids]
+        idx = p.get("index")
+        declared = list(p.get("question_ids") or [])
+        ghost = [i for i in declared if i not in ids]
         if ghost:
-            fails.append(f"{tag} part {p.get('index')} 引用不存在的题号 {ghost}")
+            fails.append(f"{tag} part {idx} 引用不存在的题号 {ghost}")
+            continue
+        # 站点归属有两处可写：`parts[].question_ids` 与每题的 `part`。`dump` /
+        # `verify` 只认后者，所以前者是纯粹的手抄副本 —— 抄漏了不会有人发现，
+        # 只会让「按站导题」少一段。给了就必须与投影一致，不给由 `part` 推出。
+        actual = [q["id"] for q in qs if isinstance(q, dict) and q.get("part") == idx]
+        if declared and declared != actual:
+            fails.append(
+                f"{tag} part {idx} 的 question_ids 与题目 part 字段不一致："
+                f"写的是 {declared}，按 part 应为 {actual}"
+            )
     counts = {pid: sum(1 for q in qs if q.get("phase") == pid) for pid in phases}
     fails.extend(
         f"{tag} phase {p.get('id')} 的 question_count 与实题数不符"
@@ -397,8 +423,15 @@ def _validate_field_stations(bank: dict, path: Path, fails: list[str], cfg) -> N
         )
     rng = spec.get("questions_per_station")
     if isinstance(rng, list) and len(rng) == 2 and all(isinstance(x, int) for x in rng):
+        # 按题目的 part 计数，不数 `parts[].question_ids`：后者是手抄副本，
+        # `dump` / `verify` 根本不读，数它等于给一个没人用的字段做校验。
+        counts: dict[object, int] = {}
+        for q in bank.get("questions") or []:
+            pid = q.get("part")
+            if pid is not None:
+                counts[pid] = counts.get(pid, 0) + 1
         for p in parts:
-            n = len(p.get("question_ids") or [])
+            n = counts.get(p.get("index"), 0)
             if not rng[0] <= n <= rng[1]:
                 fails.append(
                     f"{tag} 站点 {p.get('index')} 有 {n} 题，越界 {rng[0]}–{rng[1]}"
@@ -418,6 +451,13 @@ def validate_bank(path: str | Path, cfg=None) -> list[str]:
     if fails:
         return fails
     _validate_meta(bank["meta"], p, bank, cfg, fails)
+    if not bank["questions"]:
+        # `new` 产出的骨架：结构全对、只是还没写题。若照常往下跑，报的是
+        # 「站点 1 有 0 题，越界 2–3」——读起来像工具坏了，而不是「该写题了」。
+        fails.append(
+            f"{p.name} 还是骨架（questions 为空）：先写 questions[]，再跑 check"
+        )
+        return fails
     _validate_questions(bank, p, fails)
     _validate_field_stations(bank, p, fails, cfg)
     meta = bank["meta"]
@@ -456,8 +496,18 @@ def _primary_phase(cfg, kind: str) -> tuple[str, str]:
     return (phase_id, labels.get(phase_id, fallback))
 
 
+def _norm_slug(text: str) -> str:
+    """比对用：忽略大小写与分隔符（`vie-urbaine` 与 `vie_urbaine` 是同一话题）。"""
+    return re.sub(r"[^0-9a-z\u4e00-\u9fff]", "", text.lower())
+
+
 def build_skeleton(
-    slug: str, cfg, *, kind: str | None = None, stations: int | None = None
+    slug: str,
+    cfg,
+    *,
+    kind: str | None = None,
+    stations: int | None = None,
+    topic: str | None = None,
 ) -> dict:
     """按配置生成题库骨架：`meta` + `phases` + `parts` 齐备，`questions` 留空。
 
@@ -465,8 +515,10 @@ def build_skeleton(
     家族前缀写错、`hint_count_range` 与 `constraints` 不一致 —— 全部从配置推出，
     作者只需要填 `questions[]` 与每站的题号。
 
-    `kind=None` 时按 slug 判定：能对上某个场馆的题库名 → `field_script`；
-    能对上话题池 id → `corner_script`；都不是 → `field_script`。
+    `kind=None` 时按 slug 判定：首段是实地场景 id（或整个 slug 对得上某个场馆
+    的题库名）→ `field_script`，否则 `corner_script`。
+    `topic` 用于 slug 与池 id 命名不一致的场合（`apprendre-anglais` 对应
+    `apprentissage_anglais`）：归一化对不上时自动推断只能是空的。
     """
     if not re.fullmatch(r"[0-9a-z\u4e00-\u9fff][0-9a-z\u4e00-\u9fff-]*", slug):
         raise BankError(
@@ -481,14 +533,32 @@ def build_skeleton(
         None,
     )
     pool = {o.id: o.label for o in cfg.topic_pool}
+    # 池 id 与文件名的分隔符未必一致（`vie_urbaine` / `vie-urbaine`）：只比字面
+    # 会让自建话题被判成实地题库，`topic_id` 也跟着丢。
+    pool_hit = (
+        slug
+        if slug in pool
+        else next((k for k in pool if _norm_slug(k) == _norm_slug(slug)), None)
+    )
     if kind is None:
-        kind = "corner_script" if (venue is None and slug in pool) else "field_script"
+        # 判据是「slug 首段是不是实地场景 id」而不是「在不在一级池里」：后者会把
+        # 尚未入池的自建话题（`projets-5ans`）当成实地题库，给出一份 5 站的骨架。
+        head = slug.split("-", 1)[0]
+        kind = (
+            "field_script"
+            if venue is not None or head in cfg.field_scenario_ids()
+            else "corner_script"
+        )
     if kind not in KINDS:
         raise BankError(f"kind={kind!r} 不在 {sorted(KINDS)}")
+    if topic is not None and topic not in pool:
+        raise BankError(f"--topic {topic!r} 不在配置 topic_pool；可选 {sorted(pool)}")
     if venue is not None:
         topic_id, label = None, venue.label
-    elif slug in pool:
-        topic_id, label = slug, pool[slug]
+    elif topic is not None:
+        topic_id, label = topic, pool[topic]
+    elif pool_hit is not None:
+        topic_id, label = pool_hit, pool[pool_hit]
     else:
         topic_id, label = None, slug
 
@@ -779,29 +849,35 @@ def main(argv: list[str] | None = None) -> int:
         return _report(fails, f"题库 {len(targets)} 份全部通过")
 
     if cmd == "new":
-        if not rest:
-            return _report(
-                ["用法: new SLUG [--kind K] [--stations N] [--force]"], "", code=2
-            )
-        slug = rest[0]
-        kind = None
-        stations = None
-        if "--kind" in rest:
-            idx = rest.index("--kind")
-            kind = rest[idx + 1] if idx + 1 < len(rest) else ""
-        if "--stations" in rest:
-            idx = rest.index("--stations")
-            raw = rest[idx + 1] if idx + 1 < len(rest) else ""
-            try:
-                stations = int(raw)
-            except ValueError:
-                return _report(["--stations 需要一个整数"], "", code=2)
+        # 手写解析会把 `new --kind field_script slug` 的 `--kind` 当 slug（报「slug
+        # 只能由小写字母…」）；argparse 让 flag 与位置参数谁先谁后都行。
+        parser = argparse.ArgumentParser(
+            prog="corner_bank.py new", add_help=False, allow_abbrev=False
+        )
+        parser.add_argument("slug")
+        parser.add_argument("--kind", choices=sorted(KINDS))
+        parser.add_argument("--stations", type=int)
+        parser.add_argument(
+            "--topic", help="入池话题 id（slug 与池 id 命名不一致时用）"
+        )
+        parser.add_argument("--force", action="store_true")
         try:
-            bank = build_skeleton(slug, cfg, kind=kind, stations=stations)
+            ns = parser.parse_args(rest)
+        except SystemExit:
+            # argparse 已把具体错因写到 stderr，这里补一行本包统一格式的用法
+            return _report(
+                ["用法: new SLUG [--kind K] [--stations N] [--topic ID] [--force]"],
+                "",
+                code=2,
+            )
+        try:
+            bank = build_skeleton(
+                ns.slug, cfg, kind=ns.kind, stations=ns.stations, topic=ns.topic
+            )
         except BankError as exc:
             return _report([str(exc)], "", code=2)
-        target = assets_dir() / QUESTIONS_DIRNAME / f"{slug}.json"
-        if target.exists() and "--force" not in rest:
+        target = assets_dir() / QUESTIONS_DIRNAME / f"{ns.slug}.json"
+        if target.exists() and not ns.force:
             return _report([f"{target.name} 已存在；确认覆盖就加 --force"], "", code=2)
         target.parent.mkdir(parents=True, exist_ok=True)
         payload = json.dumps(bank, ensure_ascii=False, indent=2).replace("\n", "\r\n")
@@ -809,6 +885,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[{SKILL_NAME}/{LANG}] 已生成 {target.as_posix()}")
         print("  下一步：写 questions[]（每题的 part 指向对应站点），再跑 check。")
         print("  提醒：meta.levels 先给全档，按实际用到的裁剪；hint_label 按本语言补。")
+        if bank["meta"]["topic_id"] is None and not bank["meta"].get("venue"):
+            print(
+                "  注意：没推断出入池话题（topic_id 为 null）。属池内话题就加 "
+                "--topic <池 id> 重跑。"
+            )
         return 0
 
     if cmd == "dump":

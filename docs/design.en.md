@@ -368,15 +368,21 @@ They are the same package ported to two languages, so they share a file layout (
 ### anchor-french
 
 Host kit for a French conversation circle, tagged against DELF / DALF (B1–C2). The question
-plan runs eight questions — site, city and venue (the three museum sites only; the city
+plan lists eight questions — site, city and venue (the three museum sites only; the city
 defaults to IP geolocation, and the last city and venue are floated back to the top, and so are the last level and group size), first-level grammar (up to two, with that site's picks floated
 to the top), second-level grammar derived from it, participant level, topic, and group size.
+**How many are actually asked depends on the site: six at the round table, seven at the
+museum sites, five outdoors.**
 The topic question offers three routes: pick from the pool, take a random one, or type your own.
 Independent questions (grammar, level, group size) share one round; a dependent one (venue after
 city, second-level grammar after first-level) waits until its input is in state.
 The topic question only appears at the round table: pick outdoor, the history, art or
 science museum and the topic comes from that site's default (`scenarios[].topics`),
 flagged as derived in the brief.
+
+The diagram below is the **dependency structure of the question plan** — who waits for whom —
+not a one-question-per-turn order: independent questions share one round, and `ask_next()`
+returns at most `questions_max_per_call` (4) sub-questions at a time.
 
 The intake is a state machine driven by the config, not by the model's judgement:
 
@@ -405,10 +411,11 @@ flowchart TD
 
 ### anchor-spanish
 
-Host kit for a Spanish conversation circle, the same pipeline tagged against DELE instead. The topic pool is its own rather than a translation of the French one, and so are the grammar tree, the POS group names and the vocabulary targets; the intake itself runs the identical plan: six questions at the round table, seven at the museum sites (city and venue come first),
+Host kit for a Spanish conversation circle, the same pipeline tagged against DELE instead. The topic pool is its own rather than a translation of the French one, and so are the grammar tree, the POS group names and the vocabulary targets; the intake itself runs the identical plan: eight questions on the list, **six / seven / five actually asked** — six at the round table, seven at the museum sites (city and venue come first, topic derived from the site),
 five outdoors, because a site with a default topic (`scenarios[].topics`) skips the topic question.
 
-The same state machine, tagged against DELE:
+The same state machine, tagged against DELE (the diagram is the plan's dependency
+structure; sharing a round does not imply order):
 
 ```mermaid
 flowchart TD

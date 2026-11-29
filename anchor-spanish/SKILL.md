@@ -45,6 +45,9 @@ python scripts/corner_pdf.py docs/es-x.md # 可选：md → 朗读版 PDF（需 
 python scripts/corner_audit.py           # schema / 身份 / 文档 ↔ 配置 / 纯度审计
 ```
 
+改完从**仓库根**跑一次 `python tools/verify_all.py`：它按固定顺序跑完上面这些（两包一起），
+再加 `ruff` / `ty` / `rumdl` / 行尾 / 表格，末尾给一张「哪一步红了」的摘要。
+
 `corner_audit.py` 是唯一的机械闸门，五段依次跑：schema 引用 → 包身份 → 本文件 ↔ 配置取值 → 内容纯度 → 题库。
 报出不一致时退出码 `1`；自检自身跑不下去（包布局不对、配置或正文读不了）时退出码 `2`。
 
@@ -52,16 +55,16 @@ python scripts/corner_audit.py           # schema / 身份 / 文档 ↔ 配置 /
 
 用 **AskUserQuestion** 收集；编排由 `question_plan` 驱动，**一轮多题**：`ask_next()` 一次返回最多 `questions_max_per_call`（4）个子问题，互不依赖的题同屏问完。若用户在消息里已给全，可跳过对应题。
 
-| #  | 语义键              | 内容           | 类型 | 上限 | 依赖 | 询问方式                                                 |
-| -- | ------------------- | -------------- | ---- | ---- | ---- | -------------------------------------------------------- |
-| Q1 | `scenario`          | 场地           | 单选 | 1    | —    | 询问：圆桌 / 户外 / 历史博物馆 / 艺术博物馆 / 科技博物馆 |
-| Q2 | `city`              | 城市           | 单选 | 1    | —    | 仅三类博物馆：询问，用户没说就按 IP 定位（可自填）       |
-| Q3 | `venue`             | 场馆           | 单选 | 1    | Q2   | 仅三类博物馆：询问同城场馆（未收录就自填）               |
-| Q4 | `grammar_primary`   | 核心一级语法点 | 多选 | 2    | —    | 询问（该场地的推荐项置顶并标注）                         |
-| Q5 | `grammar_secondary` | 核心二级语法点 | 多选 | —    | Q4   | 询问（选项由 Q4 动态决定）                               |
-| Q6 | `level`             | 参与者水平     | 单选 | 1    | —    | 询问                                                     |
-| Q7 | `topics`            | 话题           | 多选 | 2    | —    | 圆桌询问：题库 / 🎲 随机 / 自定义；实地由 Q1 派生        |
-| Q8 | `scale`             | 参与规模       | 单选 | 1    | —    | 询问                                                     |
+| #  | 语义键              | 内容           | 类型 | 上限 | 前置                   | 询问方式                                                 |
+| -- | ------------------- | -------------- | ---- | ---- | ---------------------- | -------------------------------------------------------- |
+| Q1 | `scenario`          | 场地           | 单选 | 1    | —                      | 询问：圆桌 / 户外 / 历史博物馆 / 艺术博物馆 / 科技博物馆 |
+| Q2 | `city`              | 城市           | 单选 | 1    | Q1（仅三类博物馆）     | 仅三类博物馆：询问，用户没说就按 IP 定位（可自填）       |
+| Q3 | `venue`             | 场馆           | 单选 | 1    | Q2（选项按城市收窄）   | 仅三类博物馆：询问同城场馆（未收录就自填）               |
+| Q4 | `grammar_primary`   | 核心一级语法点 | 多选 | 2    | —                      | 询问（该场地的推荐项置顶并标注）                         |
+| Q5 | `grammar_secondary` | 核心二级语法点 | 多选 | —    | Q4（选项由一级点决定） | 询问（选项由 Q4 动态决定）                               |
+| Q6 | `level`             | 参与者水平     | 单选 | 1    | —                      | 询问                                                     |
+| Q7 | `topics`            | 话题           | 多选 | 2    | —                      | 圆桌询问：题库 / 🎲 随机 / 自定义；实地由 Q1 派生        |
+| Q8 | `scale`             | 参与规模       | 单选 | 1    | —                      | 询问                                                     |
 
 交互原则：
 
@@ -146,7 +149,12 @@ md 里出现题库没有的问题、或把题库的题改了字，都算违约�
 
 1. **定 slug**：入池话题用 topic id（`viaje`）；自定义话题按西文题名取 kebab-case（`aprender-ingles`）。
    同一话题再生成时**追加到同一份文件**、沿用 `id` 续号，不要新建第二份。
-2. **写题库**：结构照 `assets/question-bank.schema.v1.json`。`meta` 的 `skill_name` / `lang` / `kind` / `slug` /
+2. **起骨架、再写题**：`python scripts/corner_bank.py new <slug>` 先把 `meta` / `phases` / `parts`
+   从配置推出来（`kind` 按 slug 首段判定，场馆 slug 自动带 `scenario`/`city`/`venue` 三段，
+   `levels` / `hint_count_range` 取自 `exam` 与 `constraints`），`questions` 留空。
+   骨架跑 `check` 只会报一句「还是骨架」，不写题之前不必管它；文件已存在时要加 `--force`。
+   slug 与池 id 命名对不上（`apprendre-anglais` ↔ `apprentissage_anglais`）时加 `--topic <池 id>`。
+   结构照 `assets/question-bank.schema.v1.json`。`meta` 的 `skill_name` / `lang` / `kind` / `slug` /
    `topic_id` / `topic_in_pool` / `exam_family` 必须与本包身份和配置一致，`topic_label` 与配置 `topic_pool` 的 label 逐字一致；
    每题只带 `cefr`（单个 CEFR 档位：源标注 `DELE B2` 就写 `B2`，是区间（`B1 → B2`）时取首档）。
    家族前缀不逐题重复——`meta.levels` 是它唯一的家，`dump` 据此还原 `(DELE B2)` 这样的标注。
@@ -357,13 +365,13 @@ slug 化标签命名（`museum-vienne-kunsthistorisches-museum.json`），命名
   原因：每组 6 个 × 单次上限 4 组 = 单次最多 24 个选项（含哨兵），到 25 就超，
   尾部选项永远不可达。
   对策：题库最多 23 项；要再加就同步抬高 `questions_max_per_call`，或拆成两个语义键。
-- **派生默认话题只能填空位，覆盖要显式 `replace=True`。**
-  现象：场地选「历史博物馆」后再 `submit("Q7", ["Los viajes"])`，简报里出现两个话题 ——
+- **派生默认话题随场地校准，用户选过的不动；覆盖要显式 `replace=True`。**
+  现象：场地选「历史博物馆」后再 `submit("topics", ["Los viajes"])`，简报里出现两个话题 ——
   「La lectura（由场地派生，可改）, Los viajes」。
   原因：`submit()` 是累加语义（分组展示需要），派生值已在 state 里，追加后正好卡在
   `max_choices=2` 的上限内，不会报错。
-  对策：换话题用 `submit("Q7", [...], replace=True)`；`derive_scenario_answers()`
-  只在 `topics` 为空时写入，不会覆盖用户已有选择。
+  对策：换话题用 `submit("topics", [...], replace=True)`；`derive_scenario_answers()`
+  只做三件事 —— 空位填默认值、换场地撤掉自己上次填的、用户自选的永远不动。
 - **改配置必须同步正文，否则审计直接失败。**
   现象：改了 JSON 取值后 `corner_audit.py` 报「未出现」或「环节时间分配与规模备注」缺行或数值不符。
   原因：审计拿正文里的取值与 JSON 逐条比对 —— 时间分配表的占比 / 分钟、词汇量区间
@@ -375,11 +383,16 @@ slug 化标签命名（`museum-vienne-kunsthistorisches-museum.json`），命名
   原因：末段扫全包 `.md` / `.py` / `.json`，出现非本包的 `<lang>-corner-config.json`
   即报错。
   对策：举例时用「其它语言的配置」这类措辞，别把文件名写出来。
-- **Q4 会拆组 —— 只有「常用碎片语法点」会。**
-  现象：Q1 选了「常用碎片语法点」后，Q4 返回 `Q4#1` / `Q4#2` 两个子问题（选项 6 + 1）。
-  原因：它下面挂 7 个二级条目，超过每组 6 个的展示上限；其余六组各 5–6 条，单组都不拆。
+- **二级语法点会拆组 —— 只有「常用碎片」那组会。**
+  现象：一级语法点选了「常用碎片」后，`grammar_secondary` 返回 `Q5#1` / `Q5#2`
+  两个子问题（选项 6 + 1）。
+  原因：`fragmentos` 下面挂 7 个二级条目，超过每组 6 个的展示上限；其余六组各 5–6 条，单组都不拆。
   并选两组时合并后最多 13 条，拆成 3 组，仍在 `questions_max_per_call`（4）之内。
   对策：按子问题 id 回填，别假设二级语法点一次问完。
+- **一级语法点题恒拆 6 + 1。**
+  现象：任何场地问一级语法点，都返回 `Q4#1` / `Q4#2` 两个子问题（选项 6 + 1）。
+  原因：配置里 7 个一级点，`ask_options_per_question` 是 6 —— 与场地无关，永远差一个。
+  对策：同样按子问题 id 回填，别假设一级语法点一次问完。
 - **取值非法不报错，静默退化。**
   现象：`level` 传了配置里没有的值，简报的词汇量退成「混合」那一档，等级标签却原样照抄。
   原因：`_resolve_answers()` 用 `level in vocab_targets else "mixed"` 兜底，
@@ -491,7 +504,7 @@ slug 化标签命名（`museum-vienne-kunsthistorisches-museum.json`），命名
 
 ## 篇幅说明
 
-本文档 503 行 / 估算 ~10.8k token，超「5000 token / 500 行」的软门槛。**不拆的理由：附录 A 是审计的比对基准。**
+本文档 516 行 / 估算 ~11.3k token，超「5000 token / 500 行」的软门槛。**不拆的理由：附录 A 是审计的比对基准。**
 `corner_audit.py` 把正文里的取值与 `assets/es-corner-config.json` 逐条对照，附录 A 的表格正是被对照的那一份；
 搬进 `references/` 之后审计扫不到，等于拆掉「配置改了、正文没跟上」的唯一拦截点。可下沉的已经下沉：
 「按语法点的题型骨架」在 `references/corner-architecture.md`，风格约定只保留可判定的条目。
