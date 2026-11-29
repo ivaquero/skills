@@ -353,7 +353,7 @@ flowchart TD
 
 **配置文件是唯一数据源。** 语法点、水平、规模、话题库与话题维度、时间分配、词汇量目标、每题提示词条数、考试等级体系、输出路径模板，全都存放在该包唯一的那份 JSON 资产里；`SKILL.md` 只描述流程、风格与方法论，自身不携带任何选项数据。增删选项意味着只改 JSON，不动其他任何文件。
 
-**每个包只服务一种语言，这是刻意的。** 两者都不在运行时按语言分派。两个构建之间唯一允许的差异是 `corner_config.py` 顶部那三个身份常量——包名、语言键、配置文件名——而审计会在某个包引用了另一个包的配置时报错。
+**每个包只服务一种语言，这是刻意的。** 两者都不在运行时按语言分派。两个构建之间唯一允许的差异是 `scripts/identity.py` —— 包名、语言键、配置文件名，外加 PDF 页眉表 —— 五份引擎文件因此可以逐字节相同；审计会在某个包引用了另一个包的配置时报错。唯一可编辑的引擎副本在仓库根的 `anchor_core/scripts/`，`python tools/sync_core.py` 负责同步、`--check` 负责拦漂移。
 
 **三条命令，全部离线、全部只用标准库。** 在包根目录执行：
 
@@ -558,7 +558,7 @@ python scripts/verify.py .                 # skill-draft：逐文件门禁 + 包
 
 门禁指向整包或整个仓库时，`package-selfcheck` 会把上列自检一起跑掉；单文件门禁不触发它。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排——Scoop 三包的自检要求 README 汇总表逐字节往返，盲目统一列宽会把它改坏。
 
-想只读核对：`python skill-draft/scripts/verify.py --list` 列门禁规则表，`python tools/parity_check.py` 核对外发 fork（Scoop 与 anchor 姊妹包）的同源脚本有没有漂移，外加一层文档层比对：同一族 `SKILL.md` 的节骨架与 `references/` 索引必须一致，只差措辞不算漂移，少一节或漏索引一段就算。完整门禁的修复阶段会写盘，别把它当只读检查。
+想只读核对：`python skill-draft/scripts/verify.py --list` 列门禁规则表，`python tools/parity_check.py` 核对外发 fork（Scoop 与 anchor 姊妹包）的同源脚本有没有漂移，外加一层文档层比对：同一族 `SKILL.md` 的节骨架与 `references/` 索引必须一致，只差措辞不算漂移，少一节或漏索引一段就算。anchor 引擎的唯一可编辑副本是仓库根的 `anchor_core/scripts/`：`python tools/sync_core.py --check` 只比对不写盘，`python tools/sync_core.py` 把主源覆盖进各语言包。完整门禁的修复阶段会写盘，别把它当只读检查。
 
 ### 动手编辑前值得知道的三条约定
 

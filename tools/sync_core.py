@@ -69,7 +69,15 @@ def forks() -> list[Path]:
 
 
 def _rel(path: Path) -> str:
-    return path.relative_to(ROOT).as_posix()
+    """仓库内路径按相对路径显示；仓库外的（负样本探针会造）原样返回。
+
+    不写成裸 `relative_to`：路径跑出 ROOT 时它抛 ValueError，一条报错会连累整次
+    检查中断 —— 检查器自身崩掉和「查出漂移」必须能区分开。
+    """
+    try:
+        return path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 def identity_problems(fork: Path) -> list[str]:

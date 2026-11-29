@@ -349,7 +349,7 @@ They are the same package ported to two languages, so they share a file layout (
 
 **The config file is the only data source.** Grammar points, levels, scales, topic pool and dimensions, time allocation, vocabulary targets, the per-question hint-word count, the exam ladder and the output path template all live in the package's single JSON asset; `SKILL.md` describes the process, the style and the method and carries no option data of its own. Adding or removing an option means editing the JSON and nothing else.
 
-**Each package serves one language, deliberately.** Neither one branches on language at run time. The only permitted differences between the two builds are the three identity constants at the top of `corner_config.py` — the package name, the language key and the config filename — and the audit fails if a package references the other one's config.
+**Each package serves one language, deliberately.** Neither one branches on language at run time. The only permitted differences between the two builds live in `scripts/identity.py` — the package name, the language key, the config filename and the PDF header table — so the five engine files are byte-identical, and the audit fails if a package references the other one's config. The only editable copy of the engine sits in `anchor_core/scripts/` at the repo root; `python tools/sync_core.py` propagates it and `--check` refuses drift.
 
 **Three commands, all offline and standard-library only.** Run them from the package root:
 
@@ -554,7 +554,7 @@ The self-checks are not decoration. They enforce recipe ↔ builder coverage bot
 
 When the gate is aimed at a whole package or the whole repo, `package-selfcheck` runs the checks above along with it; a single-file gate does not. Column widths in `docs/*.md` are the only hard rule for tables; those in a package's `references/` are diagnosed but never reflowed — the three Scoop self-checks require byte-identical README round trips, and a blanket reformat would break them.
 
-For a read-only check: `python skill-draft/scripts/verify.py --list` prints the gate's rules table, and `python tools/parity_check.py` checks that the shared scripts in the Scoop and anchor forks have not drifted, and that each family's `SKILL.md` keeps the same section skeleton and `references/` index: wording may differ, a missing section or a dropped index entry may not. A full gate writes to disk during repair, so it is not a read-only check.
+For a read-only check: `python skill-draft/scripts/verify.py --list` prints the gate's rules table, and `python tools/parity_check.py` checks that the shared scripts in the Scoop and anchor forks have not drifted, and that each family's `SKILL.md` keeps the same section skeleton and `references/` index: wording may differ, a missing section or a dropped index entry may not. The only editable copy of the anchor engine is `anchor_core/scripts/` at the repo root: `python tools/sync_core.py --check` compares without writing, and `python tools/sync_core.py` overwrites each language fork with the master. A full gate writes to disk during repair, so it is not a read-only check.
 
 ### Three conventions worth knowing before you edit
 

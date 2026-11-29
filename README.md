@@ -336,4 +336,6 @@ vsdx 里某个形状不对，定位到规则表再修。
 | Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest         | [设计](docs/design.md#scoop-extras-plus) |
 | Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest           | [设计](docs/design.md#scoop-extras-cn)   |
 
+`anchor_core/` 不是 skill：它是 `anchor-french` 与 `anchor-spanish` 共用的引擎主源（五份 `corner_*.py`），由 `python tools/sync_core.py` 同步进两个包、`--check` 拦漂移；两个包各自的 `scripts/identity.py` 只放包名、语言键、配置名与 PDF 页眉表。
+
 上面每个 skill 的触发词与调用示例都在「调用 skill」。

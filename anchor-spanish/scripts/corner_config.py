@@ -1,8 +1,8 @@
-"""本包解析层：JSON → `SkillConfig` + 查询 API + 身份常量（仅标准库）。
+"""本包解析层：JSON → `SkillConfig` + 查询 API（仅标准库）。
 
 这一层只做「读 JSON → 校验 → 归一化为 dataclass」，不硬编码任何面向人的文案，
-也不调用 LLM。身份常量（`SKILL_NAME` / `LANG` / `DEFAULT_CONFIG_NAME`）是本包与
-同族其它语言包**唯一允许的差异**。
+也不调用 LLM。身份常量（`SKILL_NAME` / `LANG` / `DEFAULT_CONFIG_NAME`）在
+`identity.py`，那里是同族语言包之间**唯一允许的差异**。
 
 退出码（`python scripts/corner_config.py [配置路径]`，演示入口）：
 `0` 加载并打印成功；`2` 包布局不对或配置读不了。作为库被 `corner_audit.py` /
@@ -18,16 +18,16 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 
+from identity import DEFAULT_CONFIG_NAME, LANG, SKILL_NAME
+
 # AskUserQuestion 规范要求 header ≤ 12 字符（与宿主 UI 渲染一致）；
 # 提为常量便于将来调整一处即可。
 HEADER_MAX_LEN = 12
 
 # ─────────────────── 本技能包身份（语言专属） ───────────────────
-# 本模块只服务一种语言，不做多语言分派。以下三项是本技能包与同族其它语言包
-# **唯一允许的差异**，也是开发期守卫比对时的归一化锚点。
-SKILL_NAME = "anchor-spanish"  # 必须等于包目录名与 SKILL.md frontmatter 的 name
-LANG = "es"  # 语言键，仅用于日志与错误信息
-DEFAULT_CONFIG_NAME = "es-corner-config.json"  # 本包资产的唯一配置文件名
+# 身份常量住在 `identity.py`：那是本技能包与同族其它语言包**唯一允许的差异**，
+# 也是开发期守卫比对时的归一化锚点。本模块只做转出，好让既有调用方继续
+# `from corner_config import LANG` —— 引擎文件因此可以逐字节相同。
 
 __all__ = [
     "DEFAULT_CONFIG_NAME",

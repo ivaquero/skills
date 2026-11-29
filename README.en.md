@@ -338,4 +338,6 @@ Five defects, one deterministic script each: dangling polylines, anchor projecti
 | Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                      | [Design](docs/design.en.md#scoop-extras-plus) |
 | Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                        | [Design](docs/design.en.md#scoop-extras-cn)   |
 
+`anchor_core/` is not a skill: it holds the engine that `anchor-french` and `anchor-spanish` share (five `corner_*.py` files). `python tools/sync_core.py` propagates it into both packages and `--check` refuses drift; each package's own `scripts/identity.py` carries only the package name, the language key, the config filename and the PDF header table.
+
 Trigger words and invocation examples for every skill are in "Using a skill" above.

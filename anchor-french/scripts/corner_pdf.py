@@ -6,9 +6,9 @@
 
 用法（`src` 按当前工作目录解析，故任意目录执行均可）::
 
-    python scripts/corner_pdf.py docs/fr-vie-urbaine.md
-    python scripts/corner_pdf.py docs/fr-vie-urbaine.md --keep-typ
-    python scripts/corner_pdf.py docs/fr-vie-urbaine.md -o /tmp/x.pdf --lang fr
+    python scripts/corner_pdf.py docs/<lang>-<topic>.md
+    python scripts/corner_pdf.py docs/<lang>-<topic>.md --keep-typ
+    python scripts/corner_pdf.py docs/<lang>-<topic>.md -o /tmp/x.pdf --lang <lang>
 
 依赖：`typst`（0.13+）在 PATH 上；缺它时直接报错退出，不影响 md 产出。
 
@@ -17,15 +17,16 @@
     # 标题
     - 键 : 值                     → 元信息行（首个 ## 之前的列表）
     ## 章节 / ### 小节            → 一、二级小标题
-    1. 题干 (DELF B1)\\           → 题目（行尾反斜杠 + 等级标签）
+    1. 题干 (DELF B1) / (DELE B1)\\  → 题目（行尾反斜杠 + 等级标签）
        标签 : a (b) · c (d)       → 上一题的提示词（缩进续行）
     1. 题干                        → 问题索引条目（无行尾反斜杠）
     - 词头 → 例句                  → 生词条目（现行两段式）
     - 词头 → 释义 → 例句           → 生词条目（旧三段式，兼容）
     | a | b | c |                 → 表格
 
-语言由文件名前缀推断（fr / es / de / ru / uk / en），决定断词语言与页眉小字；
-脚本本身与语言无关，同一份可服务其它语言角技能包。
+语言由文件名前缀推断，可用语言、缺省回落与页眉小字都来自 `identity.py` 的
+`PDF_KICKER` / `PDF_DEFAULT_LANG` / `PDF_KICKER_FALLBACK`；脚本本身与语言无关，
+同一份字节相同的副本服务多个语言角技能包（改 `anchor_core/scripts/` 后同步）。
 """
 
 from __future__ import annotations
@@ -35,6 +36,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+from identity import PDF_DEFAULT_LANG, PDF_KICKER, PDF_KICKER_FALLBACK
 
 # ── 词法 ──────────────────────────────────────────────────────
 
@@ -51,15 +54,7 @@ TABLE_SEP = re.compile(r":?-{3,}:?")
 INLINE_RE = re.compile(r"\*\*(.+?)\*\*|\*([^*]+)\*")
 META_BOLD = re.compile(r"^\*\*(.+?)\*\*\s*:?\s*(.*)$")
 
-KICKER = {
-    "fr": "CERCLE DE CONVERSATION FRANÇAISE",
-    "es": "TERCÍO DE CONVERSACIÓN ESPAÑOLA",
-    "en": "ENGLISH CONVERSATION CIRCLE",
-    "de": "DEUTSCHER GESPRÄCHSKREIS",
-    "ru": "КРУЖОК РУССКОГО ЯЗЫКА",
-    "uk": "ГУРТОК УКРАЇНСЬКОЇ МОВИ",
-}
-LANGS = set(KICKER)
+LANGS = set(PDF_KICKER)
 
 
 def esc(s: str) -> str:
@@ -402,7 +397,7 @@ def guess_lang(stem: str) -> str:
     for tok in stem.split("-"):
         if tok in LANGS:
             return tok
-    return "en"
+    return PDF_DEFAULT_LANG
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -431,7 +426,7 @@ def main(argv: list[str] | None = None) -> int:
     drop_typ = not a.keep_typ and a.typ_out is None
 
     lang = a.lang or guess_lang(src.stem)
-    kicker = a.kicker or KICKER.get(lang, "CONVERSATION CIRCLE")
+    kicker = a.kicker or PDF_KICKER.get(lang, PDF_KICKER_FALLBACK)
     fonts = ", ".join(f'"{f.strip()}"' for f in a.font.split(","))
 
     head, blocks = parse(src.read_text(encoding="utf-8").splitlines())

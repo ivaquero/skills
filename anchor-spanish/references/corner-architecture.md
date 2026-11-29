@@ -19,7 +19,8 @@
 anchor-spanish/
 ├── SKILL.md                           工作流正文
 ├── scripts/                           确定性代码（仅 stdlib，不调用 LLM）
-│   ├── corner_config.py               本包解析层：JSON → SkillConfig + 查询 API + 身份常量
+│   ├── corner_config.py               本包解析层：JSON → SkillConfig + 查询 API
+│   ├── identity.py                    本包身份：包名 / 语言键 / 配置名 / PDF 页眉表
 │   ├── corner_skill.py                skill 主体：intake 状态机 + 简报导出
 │   ├── corner_bank.py                 题库守卫：check / dump / verify
 │   ├── corner_pdf.py                  排版层：md → 朗读版 PDF（调用外部 typst）
@@ -32,6 +33,10 @@ anchor-spanish/
     ├── corner-config.schema.v1.json   配置的 JSON Schema（编辑器补全 / 校验，跨包一致）
     └── questions/<slug>.json          每次西语角的题库（题文 / 等级 / 提示词）
 ```
+
+五份引擎（`corner_config` / `corner_skill` / `corner_bank` / `corner_pdf` / `corner_audit`）与同族其它语言包**逐字节相同**，
+唯一可编辑的副本在仓库根的 `anchor_core/scripts/`：改引擎只改那一处，再跑 `python tools/sync_core.py` 同步；
+`--check` 只比不写，有漂移退出 `1`。语言差异只允许落在 `scripts/identity.py` —— 加一门语言 = 复制整包 + 改这个文件。
 
 解析层用 `skill_root()` / `assets_dir()` 定位文件。脚本**必须**位于 `<skill>/scripts/`、与 `SKILL.md` 同级，
 否则直接报错（已不再兼容历史上的扁平布局）。
