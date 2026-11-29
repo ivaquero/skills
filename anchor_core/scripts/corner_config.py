@@ -41,22 +41,24 @@ __all__ = [
     "ConfigError",
     "Constraint",
     "GrammarPoint",
-    "LocationMemory",
     "Option",
     "Place",
     "QuestionSpec",
     "Scale",
     "SkillConfig",
+    "SkillMemory",
     "TimeSlot",
     "assets_dir",
+    "legacy_memory_path",
     "load_config",
-    "load_location_memory",
+    "load_memory",
+    "memory_path",
     "read_text_or_error",
+    "remember_answers",
     "remember_location",
-    "save_location_memory",
+    "save_memory",
     "skill_root",
     "state_dir",
-    "state_path",
 ]
 
 
@@ -122,8 +124,16 @@ def state_dir() -> Path:
     return Path.home() / ".workbuddy" / STATE_DIRNAME
 
 
-def state_path() -> Path:
+def memory_path() -> Path:
     """本语言的记忆文件；一个包一份，同族语言包互不覆盖。"""
+    return state_dir() / f"{SKILL_NAME}-memory.json"
+
+
+def legacy_memory_path() -> Path:
+    """旧版记忆文件名：只记城市 / 场馆时叫 `-location.json`。
+
+    只读不写 —— 改文件名不该把用户已经记下的地点丢掉，读到就迁到新名。
+    """
     return state_dir() / f"{SKILL_NAME}-location.json"
 
 
@@ -216,10 +226,10 @@ class GrammarHint:
 
 @dataclass(frozen=True)
 class Scenario:
-    """Q1 场地：值 / 标签 / 描述 + 推荐语法点（Q2 据此置顶）+ 默认话题。
+    """场地：值 / 标签 / 描述 + 推荐语法点（语法点题据此置顶）+ 默认话题。
 
     推荐只是排序与标注，不改变选项集合 —— 用户仍可勾选任何语法点。
-    `topics` 则是派生默认值：非圆桌场地据此跳过 Q5，用户在简报里可覆盖。
+    `topics` 则是派生默认值：非圆桌场地据此跳过话题题，用户在简报里可覆盖。
     """
 
     id: str
@@ -244,7 +254,7 @@ class Scenario:
 
 @dataclass(frozen=True)
 class City:
-    """城市：场馆两级定位的第一级（Q2）。
+    """城市：场馆两级定位的第一级（`city` 题）。
 
     城市本身不挂题库 —— 题库落在「城市 + 场馆」上，见 `Venue`。城市选项允许
     自定义输入：未收录的城市照样能把流程走完，只是它的场馆得靠自填。
@@ -262,7 +272,7 @@ class City:
 
 @dataclass(frozen=True)
 class Venue:
-    """具体场馆：绑定「场地类型 + 城市」，是题库文件名的三段输入（Q3）。
+    """具体场馆：绑定「场地类型 + 城市」，是题库文件名的三段输入（`venue` 题）。
 
     `id` 全包唯一：场馆标签反查、题库 slug 拼装都只靠它。真正的文件名由
     `venue_bank_slug()` 拼，本 dataclass 只负责把三段存干净。
@@ -385,16 +395,16 @@ class QuestionSpec:
     mode: str = "select"  # "select" | "auto_recommend"
 
 
-# ──────────────────────── 运行期记忆（城市 / 场馆） ────────────────────────
+# ─────────────────────── 运行期记忆（地点与常用选项） ───────────────────────
 # 只存「上次选了什么」，用于下次把那一项置顶并标注。它不是配置：不参与审计，
-# 缺文件、坏 JSON、旧版本一律读成空记忆 —— 记忆是加速器，不该拦住 intake。
+# 缺文件、坏 JSON、更高版本一律读成空记忆 —— 记忆是加速器，不该拦住 intake。
 
-STATE_VERSION = 1
+STATE_VERSION = 2
 
 
 @dataclass(frozen=True)
 class Place:
-    """一次选择记录：id + 标签 + 是否在配置里。
+    """一次地点选择：id + 标签 + 是否在配置里。
 
     `known=False` 表示用户当时自填的值（城市或场馆）：它没有稳定的配置 id，
     下次只能按标签造一个合成选项，`venue_bank_slug()` 也走 slug 化那条路。
@@ -423,11 +433,17 @@ class Place:
 
 
 @dataclass(frozen=True)
-class LocationMemory:
-    """按场景记录的「上次城市 / 场馆」，外加一个全局的最近城市。"""
+class SkillMemory:
+    """按场景记录的「上次选择」：地点两级 + 静态选项题的答案 id。
+
+    - `by_scenario[sid]["city" | "venue"]`：城市与场馆（只有博物馆类场地有）；
+    - `answers[sid][key]`：该场景下静态选项题上次选的 id（`level` / `scale`），
+      下次把那一项置顶。它只影响排序，**不代答**：题照问，答照收。
+    """
 
     last_city: Place | None = None
     by_scenario: dict[str, dict[str, Place]] = field(default_factory=dict)
+    answers: dict[str, dict[str, tuple[str, ...]]] = field(default_factory=dict)
 
     def city_for(self, scenario: str | None) -> Place | None:
         """该场景上次的城市；没有就回落到全局最近城市。
@@ -452,6 +468,10 @@ class LocationMemory:
             return None
         return spot
 
+    def answers_for(self, scenario: str | None, key: str) -> tuple[str, ...]:
+        """该场景下某题上次的答案 id；没有就空元组。"""
+        return self.answers.get(scenario or "", {}).get(key, ())
+
     def to_dict(self) -> dict:
         out: dict = {"version": STATE_VERSION, "skill": SKILL_NAME}
         if self.last_city:
@@ -461,11 +481,21 @@ class LocationMemory:
                 sid: {k: v.to_dict() for k, v in rec.items() if v is not None}
                 for sid, rec in self.by_scenario.items()
             }
+        kept = {sid: rec for sid, rec in self.answers.items() if any(rec.values())}
+        if kept:
+            out["answers"] = {
+                sid: {k: list(v) for k, v in rec.items() if v}
+                for sid, rec in kept.items()
+            }
         return out
 
     @classmethod
-    def from_dict(cls, d: object) -> LocationMemory:
+    def from_dict(cls, d: object) -> SkillMemory:
         if not isinstance(d, dict):
+            return cls()
+        # 版本比本模块新：含义未知，宁可当没记过，也不按旧语义猜。
+        ver = d.get("version")
+        if isinstance(ver, int) and ver > STATE_VERSION:
             return cls()
         last = Place.from_dict(d.get("last_city"))
         raw = d.get("by_scenario")
@@ -480,38 +510,64 @@ class LocationMemory:
                 clean = {k: v for k, v in parsed.items() if v is not None}
                 if clean:
                     by_scenario[sid] = clean
-        return cls(last_city=last, by_scenario=by_scenario)
+        answers: dict[str, dict[str, tuple[str, ...]]] = {}
+        raw_ans = d.get("answers")
+        if isinstance(raw_ans, dict):
+            for sid, rec in raw_ans.items():
+                if not isinstance(rec, dict) or not isinstance(sid, str):
+                    continue
+                parsed_ans = {
+                    str(key): tuple(str(x) for x in values)
+                    for key, values in rec.items()
+                    if isinstance(values, list)
+                    and values
+                    and all(isinstance(x, str) and x for x in values)
+                }
+                if parsed_ans:
+                    answers[sid] = parsed_ans
+        return cls(last_city=last, by_scenario=by_scenario, answers=answers)
 
 
-def load_location_memory(path: str | Path | None = None) -> LocationMemory:
-    """读记忆文件；读不了就当没有。
-
-    刻意不抛 `ConfigError`：记忆文件是运行产物，用户删了、截断了、被别的版本写坏
-    都不该让 intake 起不来。真要看错误原因，`save_location_memory()` 的返回值更直接。
-    """
-    target = Path(path) if path is not None else state_path()
+def _read_memory(path: Path) -> SkillMemory | None:
+    """读一份记忆文件；读不了返回 None（不抛 —— 记忆是加速器）。"""
     try:
-        raw = target.read_text(encoding="utf-8")
+        raw = path.read_text(encoding="utf-8")
     except OSError:
-        return LocationMemory()
+        return None
     except UnicodeDecodeError:
-        return LocationMemory()
+        return None
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        return LocationMemory()
-    return LocationMemory.from_dict(data)
+        return None
+    return SkillMemory.from_dict(data)
 
 
-def save_location_memory(
-    memory: LocationMemory, path: str | Path | None = None
-) -> bool:
+def load_memory(path: str | Path | None = None) -> SkillMemory:
+    """读记忆；读不了就当没有。
+
+    刻意不抛 `ConfigError`：记忆文件是运行产物，用户删了、截断了、被更高版本
+    写坏都不该让 intake 起不来。真要看错误原因，`save_memory()` 的返回值更直接。
+
+    `path=None` 时先看现名、再看旧名（`-location.json`）：换文件名不该把已经
+    记下的城市与场馆丢掉，读到的旧文件下次写盘时自然迁到新名。
+    """
+    if path is not None:
+        return _read_memory(Path(path)) or SkillMemory()
+    for candidate in (memory_path(), legacy_memory_path()):
+        memory = _read_memory(candidate)
+        if memory is not None:
+            return memory
+    return SkillMemory()
+
+
+def save_memory(memory: SkillMemory, path: str | Path | None = None) -> bool:
     """原子写入记忆文件，返回是否成功（失败不抛）。
 
     先写 `.tmp` 再 `os.replace`：避免掉电 / 并发写留下半截 JSON，那会被
-    `load_location_memory()` 读成空记忆 —— 悄无声息地把用户的上次选择弄丢。
+    `load_memory()` 读成空记忆 —— 悄无声息地把用户的上次选择弄丢。
     """
-    target = Path(path) if path is not None else state_path()
+    target = Path(path) if path is not None else memory_path()
     payload = json.dumps(memory.to_dict(), ensure_ascii=False, indent=2) + "\n"
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -547,14 +603,30 @@ def _promote(options: list[Option], spot: Place | None, tag: str) -> list[Option
     return [Option(spot.id, spot.label or spot.id, tag), *options]
 
 
+def _promote_ids(options: list[Option], ids: tuple[str, ...], tag: str) -> list[Option]:
+    """把记忆里选过的几项按原顺序挪到最前并标注；已删掉的 id 静默丢掉。
+
+    与 `_promote` 的分工：地点只有一个值、允许造合成选项；这里是选项题，
+    只认配置里现存的 id，绝不凭空造一个提交就会被拒的选项。
+    """
+    if not ids:
+        return options
+    rank = {oid: i for i, oid in enumerate(ids)}
+    picked = sorted((o for o in options if o.id in rank), key=lambda o: rank[o.id])
+    if not picked:
+        return options
+    head = [Option(o.id, o.label, _tag_note(o.note, tag)) for o in picked]
+    return [*head, *(o for o in options if o.id not in rank)]
+
+
 def remember_location(
-    memory: LocationMemory,
+    memory: SkillMemory,
     *,
     scenario: str | None,
     city: Place | None = None,
     venue: Place | None = None,
-) -> LocationMemory:
-    """把这次的选择并进记忆，返回新实例（原实例不变）。
+) -> SkillMemory:
+    """把这次的地点选择并进记忆，返回新实例（原实例不变）。
 
     - 只给城市（换了城市）：该场景的旧场馆作废 —— 它属于上一个城市；
     - 给场馆：城市一并记下（场馆自带城市，免得两处不一致）；
@@ -579,7 +651,33 @@ def remember_location(
             # 换了城市：旧场馆属于上一个城市，留着会被下一次置顶误用
             rec.pop("venue", None)
     by_scenario[scenario] = rec
-    return LocationMemory(last_city=last_city, by_scenario=by_scenario)
+    return SkillMemory(
+        last_city=last_city, by_scenario=by_scenario, answers=memory.answers
+    )
+
+
+def remember_answers(
+    memory: SkillMemory,
+    *,
+    scenario: str | None,
+    key: str,
+    values: list[str],
+) -> SkillMemory:
+    """记下某场景里一道静态选项题本次的答案 id；空答案等于没选。
+
+    只给 `level` / `scale` 这类「每周重复、与场地无关」的题调用：语法点与话题
+    各有自己的置顶规则（★ 推荐 / 随机哨兵），再插一条只会互相插队。
+    """
+    if scenario is None or not values:
+        return memory
+    answers = {sid: dict(rec) for sid, rec in memory.answers.items()}
+    rec = answers.setdefault(scenario, {})
+    rec[key] = tuple(values)
+    return SkillMemory(
+        last_city=memory.last_city,
+        by_scenario=memory.by_scenario,
+        answers=answers,
+    )
 
 
 # ─────────────────────────── SkillConfig ───────────────────────────
@@ -593,10 +691,10 @@ class SkillConfig:
     participant_levels: tuple[Option, ...]
     scales: tuple[Scale, ...]
     topic_dimensions: tuple[Option, ...]
-    topic_pool: tuple[Option, ...]  # Q4 话题题库（可选题库 / 随机 / 自定义）
-    scenarios: tuple[Scenario, ...]  # Q1 场地（圆桌 / 户外 / 三类博物馆）
-    cities: tuple[City, ...]  # Q2 城市（只有博物馆类场地才问）
-    venues: tuple[Venue, ...]  # Q3 场馆 → 题库文件名的三段输入
+    topic_pool: tuple[Option, ...]  # 话题题库（可选题库 / 随机 / 自定义）
+    scenarios: tuple[Scenario, ...]  # 场地（圆桌 / 户外 / 三类博物馆）
+    cities: tuple[City, ...]  # 城市（只有博物馆类场地才问）
+    venues: tuple[Venue, ...]  # 场馆 → 题库文件名的三段输入
     time_allocation: tuple[TimeSlot, ...]
     vocab_targets: dict
     exam: dict  # 本包的评分/等级体系（levels / rules / rubric），值由 assets 提供
@@ -618,14 +716,14 @@ class SkillConfig:
     # ─────────────── 选项查询 API ───────────────
 
     def primary_grammar_options(self) -> list[Option]:
-        """Q2：一级语法点选项（最多 max_grammar_primary 个）。"""
+        """一级语法点选项（`grammar_primary`，最多 max_grammar_primary 个）。"""
         return [Option(g.id, g.label) for g in self.grammar_points]
 
     def secondary_grammar_options(self, primary_ids: list[str]) -> list[Option]:
-        """Q3：依据 Q2 所选一级点，汇集其下二级条目（去重）。
+        """依据 `grammar_primary` 所选一级点，汇集其下二级条目（去重）。
 
-        全部命中失败时回退到**全部**二级条目，避免「Q2 全为自定义输入」导致
-        Q2 无选项，进而让 ask_next() 返回空与 is_intake_done() 互相矛盾的
+        全部命中失败时回退到**全部**二级条目，避免「一级点全为自定义输入」导致
+        这一题无选项，进而让 ask_next() 返回空与 is_intake_done() 互相矛盾的
         死锁（详见 build_ask_payload 与 skill 主体约束）。
         """
         valid = [pid for pid in (primary_ids or []) if pid in self._grammar_index]
@@ -660,17 +758,17 @@ class SkillConfig:
         - 作为选项来源：question_plan 中某题设 `source: "topic_dimensions"` 时，
           `_resolve_options` 会分派到本方法（已在 `_VALID_SOURCES` 登记）。
 
-        与 `topic_pool_options()` 互补：后者是 Q4 用的具体话题题库，前者是维度层。
+        与 `topic_pool_options()` 互补：后者是 `topics` 用的具体话题题库，前者是维度层。
         本包 assets 保留了 `topic_dimensions` 数据，故本方法恒可用。
         """
         return list(self.topic_dimensions)
 
     def topic_pool_options(self) -> list[Option]:
-        """Q4 题库选项（topic_pool）。随机哨兵项由 _resolve_options 按需追加。"""
+        """话题题库选项（topic_pool）。随机哨兵项由 _resolve_options 按需追加。"""
         return list(self.topic_pool)
 
     def scenario_options(self) -> list[Option]:
-        """Q1 场地选项；desc 末尾附该场地的推荐语法点摘要。首项为默认场地。"""
+        """场地选项；desc 末尾附该场地的推荐语法点摘要。首项为默认场地。"""
         out: list[Option] = []
         for s in self.scenarios:
             short = " · ".join(h.short for h in s.recommended if h.short)
@@ -736,22 +834,54 @@ class SkillConfig:
             return Place(known.id, known.label, True)
         return Place(vid, vid, False)
 
+    def key_of_source(self, source: str) -> str | None:
+        """按 `source` 找语义键 —— 题干措辞与 `key` 都可能改，来源不会。"""
+        for q in self.question_plan:
+            if q.source == source:
+                return q.key
+        return None
+
+    def scenario_of(self, state: dict) -> str:
+        """当前 state 里已选的场地 id；未答返回空串。
+
+        `cities` / `venues` 的选项要按场地过滤，而场地那一题的 key 是可改的
+        （配置作者给什么都行）—— 所以按 `source` 反查，不写死 `state["scenario"]`。
+        """
+        key = self.key_of_source("scenarios")
+        return str((state.get(key) or [""])[0]) if key else ""
+
     def remember_tag(self) -> str:
         """「上次」标注的文案，走 `style.i18n.remember_tag`；未配时用中性兜底。"""
         i18n = self.style.get("i18n", {}) or {}
         tag = i18n.get("remember_tag")
         return str(tag) if tag else "上次"
 
-    def city_options(
-        self, scenario: str | None = None, memory: LocationMemory | None = None
+    def _with_last_pick(
+        self, q: QuestionSpec, options: list[Option], state: dict
     ) -> list[Option]:
-        """Q2 城市选项。上次选过的城市置顶并标注「上次」，其余原序不动。
+        """静态选项题：把该场景上次选的那几项置顶并标「上次」。
+
+        只在 `level` / `scale` 上生效：它们每周重复、与场地无关，记住最省事。
+        语法点已有「★ 推荐」占着置顶位，话题在 state 里存的是标签而不是 id ——
+        两处都不掺和，免得两条置顶规则互相插队。
+        """
+        scenario = self.scenario_of(state)
+        if not scenario:
+            return options
+        memory = load_memory()
+        ids = memory.answers_for(scenario, q.key)
+        return _promote_ids(options, ids, self.remember_tag())
+
+    def city_options(
+        self, scenario: str | None = None, memory: SkillMemory | None = None
+    ) -> list[Option]:
+        """城市选项。上次选过的城市置顶并标注「上次」，其余原序不动。
 
         `memory=None` 时现场读记忆文件：让 `build_ask_payload()` / `preview_brief()`
         这些既有调用点不必各自穿一层参数，也让「重新开始一轮」自动拿到最新记忆。
         置顶只改顺序与备注，不改选项集合 —— 与「★ 推荐」同一条纪律。
         """
-        mem = memory if memory is not None else load_location_memory()
+        mem = memory if memory is not None else load_memory()
         out = [Option(c.id, c.label, c.note) for c in self.cities]
         return _promote(out, mem.city_for(scenario), self.remember_tag())
 
@@ -772,14 +902,14 @@ class SkillConfig:
         self,
         scenario: str,
         city: str | None = None,
-        memory: LocationMemory | None = None,
+        memory: SkillMemory | None = None,
     ) -> list[Option]:
-        """Q3 场馆选项；note 给城市，跨城回落时仍看得出归属。
+        """场馆选项；note 给城市，跨城回落时仍看得出归属。
 
         上次在同一城市选过的场馆置顶并标注「上次」；换了城市就不置顶
-        （巴黎的卢浮宫不该出现在北京那一屏，见 `LocationMemory.venue_for`）。
+        （巴黎的卢浮宫不该出现在北京那一屏，见 `SkillMemory.venue_for`）。
         """
-        mem = memory if memory is not None else load_location_memory()
+        mem = memory if memory is not None else load_memory()
         out = [
             Option(v.id, v.label, self.label_of_city(v.city))
             for v in self.venues_of(scenario, city)
@@ -822,21 +952,42 @@ class SkillConfig:
         return []
 
     def derive_scenario_answers(self, answers: dict) -> list[str]:
-        """把场地声明的默认话题写进 state，返回被写入的语义键。
+        """按当前场地校准派生话题，返回被改动的语义键（无改动即空列表）。
 
-        只填空位：用户已自己选过话题就不覆盖；圆桌等未声明的场地什么都不做。
-        写入后话题那一题在 `next_question()` 里自然跳过 —— 非圆桌场地的 intake 少问一题。
-        与 `submit()` 的「不替用户拍板」并不冲突：这是配置声明的派生默认值，
-        简报里会标出来源，用户显式 `submit("Q5", ...)` 仍可覆盖。
+        三种情况：
+
+        - 场地声明了默认话题，而 state 里空着 / 正好是上一次的派生值：写成本次默认值；
+        - 场地声明了默认话题，但话题是用户自己选的（不等于任何默认值）：不动；
+        - 场地没声明（圆桌）：若 state 里那组话题正好是别的场地的派生值，撤掉它，
+          让话题题重新问 —— 否则「先选历史博物馆、再改圆桌」会带着 Lecture 出稿。
+
+        换场地必须重新校准：只按「state 非空就不写」判断，话题会停在上一场的
+        默认值，而简报里 `topics_derived` 判否 —— 看起来像用户自己挑的。
+        与 `submit()` 的「不替用户拍板」不冲突：这里只填空位、只替换自己上次
+        派生的值，用户显式选过的永远不动。
         """
         chosen = answers.get("scenario") or []
-        if not chosen or answers.get("topics"):
+        if not chosen:
             return []
         defaults = self.scenario_topics(str(chosen[0]))
-        if not defaults:
+        current = list(answers.get("topics") or [])
+        if current == defaults:
             return []
-        answers["topics"] = defaults
+        if current and not self._is_derived_topics(current):
+            return []
+        if defaults:
+            answers["topics"] = defaults
+            return ["topics"]
+        answers.pop("topics", None)
         return ["topics"]
+
+    def _is_derived_topics(self, topics: list[str]) -> bool:
+        """这组话题是否正好等于某个场地声明的默认值（= 上一轮派生出来的）。
+
+        用户自己输入的话题是标签，配置里的默认值是 id —— 两者恰好相同只可能
+        是用户照着默认值填了一遍，此时按派生处理，结果一致。
+        """
+        return any(s.topics and list(s.topics) == list(topics) for s in self.scenarios)
 
     def field_scenario_ids(self) -> tuple[str, ...]:
         """实地场景 id（取自 `field_visit.applies_to`）；空元组表示未启用实地场景。"""
@@ -938,8 +1089,8 @@ class SkillConfig:
               "options": [{"label": str, "description": str}, ...]
             }
         注意：当选项数 > ask_options_per_question 时，按 ask_options_per_question
-        个一组拆成多个子问题，子问题共享同一父 key（父 id 形如 "Q1#1"、"Q1#2"），
-        由主体合并回 Q1 的 state 条目。
+        个一组拆成多个子问题，子问题共享同一父 key（父 id 形如 "<id>#1"、"<id>#2"），
+        由主体合并回父问题的 state 条目。
         """
         q = self.next_question(state)
         if q is None:
@@ -952,7 +1103,7 @@ class SkillConfig:
         if not options:
             raise ConfigError(
                 f"{q.id}（{q.title}）无可选项；"
-                "通常是 Q1/前置题选到了全自定义输入，或 question_plan.source 配置错误。"
+                "通常是场地 / 前置题选到了全自定义输入，或 question_plan.source 配置错误。"
             )
 
         chunks = self._chunk(options, self.constraints.ask_options_per_question)
@@ -1031,7 +1182,7 @@ class SkillConfig:
         """简报前置：必答题都答过、答案非空、且选项在配置里。
 
         `next_question` 只看 key 在不在，`submit(key, [])` 也会留下 key；
-        真正的「答过」要在这一层补验。Q3 依赖 Q2，允许留空。
+        真正的「答过」要在这一层补验。依赖题（如 `grammar_secondary`）允许留空。
         """
         pending = self.next_question(answers)
         if pending is not None:
@@ -1061,7 +1212,7 @@ class SkillConfig:
     def _resolve_answers(self, answers: dict) -> dict:
         """把原始 answers（{语义key: [choice_id]}）解析为可读标签字典。
 
-        先过 `_require_complete`：简报的每一行都必须来自用户的选择。缺 Q1 就
+        先过 `_require_complete`：简报的每一行都必须来自用户的选择。缺场地就
         取 `scenarios[0]`、`level` 非法就退成 `mixed`，都会让「没问」和「选了
         默认项」在简报里长得一模一样 —— 这正是「场地没问就出圆桌稿」的成因。
         """
@@ -1237,10 +1388,10 @@ class SkillConfig:
     # ─────────────── 内部工具 ───────────────
 
     def grammar_options_with_hint(self, state: dict) -> list[Option]:
-        """Q2 选项：场地已答时，把该场地推荐语法点的**所属一级点**置顶并标注。
+        """语法点选项：场地已答时，把该场地推荐语法点的**所属一级点**置顶并标注。
 
         配置里的推荐点多半是二级条目（«多重形容词排序»、«被动全时态» 才是真正
-        要练的东西），而 Q2 只列一级点。故按父级聚合：一个一级点下有几条被推荐，
+        要练的东西），而这一题只列一级点。故按父级聚合：一个一级点下有几条被推荐，
         描述里就并列几条短标签（«★ 推荐：形容词叠用 · 作品对比»）。
 
         只调顺序与描述，不删选项 —— 用户仍可选任何语法点；场地未答、未声明
@@ -1294,20 +1445,19 @@ class SkillConfig:
             chosen = state.get(dep, []) if dep else []
             return self.secondary_grammar_options(chosen)
         if q.source == "participant_levels":
-            return self.level_options()
+            return self._with_last_pick(q, self.level_options(), state)
         if q.source == "scales":
-            return self.scale_options()
+            return self._with_last_pick(q, self.scale_options(), state)
         if q.source == "topic_dimensions":
             return self.topic_options()
         if q.source == "scenarios":
             return self.scenario_options()
         if q.source == "cities":
-            sid = str((state.get("scenario") or [""])[0])
-            return self.city_options(sid or None)
+            return self.city_options(self.scenario_of(state) or None)
         if q.source == "venues":
-            sid = str((state.get("scenario") or [""])[0])
-            cid = str((state.get("city") or [""])[0])
-            return self.venue_options(sid, cid or None)
+            ckey = self.key_of_source("cities")
+            cid = str((state.get(ckey) or [""])[0]) if ckey else ""
+            return self.venue_options(self.scenario_of(state), cid or None)
         if q.source == "topic_pool":
             opts = self.topic_pool_options()
             if q.allow_random:
@@ -1390,7 +1540,7 @@ def _validate_consistency(config: SkillConfig) -> None:
 
 def _validate_required_data(config: SkillConfig) -> None:
     """必填集合非空校验：intake 依赖的数组若为空，收集流程会静默产出空选项
-    （如 Q4 话题在 topic_pool 为空时无题可选却仍视为「完成」）。"""
+    （如话题在 topic_pool 为空时无题可选却仍视为「完成」）。"""
     required = {
         "grammar_points": config.grammar_points,
         "participant_levels": config.participant_levels,
@@ -1408,7 +1558,7 @@ def _validate_venues(config: SkillConfig) -> None:
 
     要求：城市 id 唯一；场馆 id 全包唯一、`scenario` 与 `city` 都指向已声明项；
     若 question_plan 里有一题 `source: "venues"`，它 `ask_if` 里的每个场景都必须
-    至少有一个场馆 —— 否则那条分支的 Q3 会以「无可选项」在运行期炸掉。
+    至少有一个场馆 —— 否则那条分支的 `venue` 题会以「无可选项」在运行期炸掉。
     """
     seen: set[str] = set()
     for c in config.cities:
@@ -1489,7 +1639,7 @@ def _validate_field_visit(config: SkillConfig) -> None:
 def _validate_scenarios(config: SkillConfig) -> None:
     """场地推荐语法点校验：推荐只是排序提示，但必须指向真实存在的语法点。
 
-    id 拼错不会让任何闸门变红 —— 它只会让 Q2 的「★ 推荐」静默消失。故在此
+    id 拼错不会让任何闸门变红 —— 它只会让「★ 推荐」静默消失。故在此
     逐条反查 grammar_points（一级与二级皆可），并要求每个场地至少 2 条、同场地
     内不重复、short 非空（选项描述要用它）。
     """
@@ -1499,7 +1649,7 @@ def _validate_scenarios(config: SkillConfig) -> None:
         if len(s.recommended) < 2:
             raise ConfigError(
                 f"scenarios[{s.id}].recommended_grammar 少于 2 条，"
-                "Q2 无法体现该场地的语法侧重"
+                "语法点题无法体现该场地的语法侧重"
             )
         seen: list[str] = []
         for h in s.recommended:
@@ -1517,7 +1667,7 @@ def _validate_scenarios(config: SkillConfig) -> None:
                 )
             seen.append(h.id)
 
-    # 默认话题：拼错只会让 Q5 被跳过却填进一个不存在的话题，简报上看不出来。
+    # 默认话题：拼错只会让话题题被跳过却填进一个不存在的话题，简报上看不出来。
     pool = {o.id for o in config.topic_pool}
     field_ids = config.field_scenario_ids()
     for s in config.scenarios:
@@ -1527,7 +1677,7 @@ def _validate_scenarios(config: SkillConfig) -> None:
         if s.id not in field_ids:
             raise ConfigError(
                 f"scenarios[{s.id}].topics 只允许出现在实地场景上；"
-                "圆桌声明它会让 Q5 被静默跳过，用户失去选话题的机会"
+                "圆桌声明它会让话题题被静默跳过，用户失去选话题的机会"
             )
         if len(ids) > config.constraints.max_topics:
             raise ConfigError(
@@ -1587,6 +1737,11 @@ _VALID_SOURCES = frozenset(
 )
 
 
+# 简报渲染写死取这几题的值（见 `_resolve_answers`）：缺一个就是运行期裸 KeyError。
+# 加题随便加，但这几个语义键是契约 —— 改名必须同时改引擎。
+REQUIRED_KEYS = ("scenario", "level", "scale", "grammar_primary", "topics")
+
+
 def _parse_ask_if(raw: object) -> tuple[str, tuple[str, ...]] | None:
     """`ask_if` 归一化：`{"key": ..., "in": [...]}` → (key, values)；缺省 None。"""
     if not raw:
@@ -1614,13 +1769,20 @@ def _static_ids(config: SkillConfig, source: str) -> set[str]:
 
 
 def _validate_question_plan(config: SkillConfig) -> None:
-    """question_plan 校验：source 必须落在解析器支持的分派白名单内；
-    `ask` 与 `mode` 必须一致（ask=True ↔ mode=select；ask=False ↔ auto_recommend）。
+    """question_plan 校验：必需语义键齐备、source 在分派白名单内、ask 与 mode 一致。
 
-    未知 source 会让 _resolve_options 静默返回空选项，进而被误判为「intake 完成」，
-    最终导出缺字段的简报——属于必须拦截的静默失败。ask/mode 不一致则走错分支，
-    同样产出坏简报。载入期校验可让错误提前暴露。
+    前两条都是「静默失败」的来源：缺 `level` / `scale` 这类键时，`_resolve_answers`
+    会抛裸 `KeyError`（宿主按 `ConfigError` 捕获就漏接）；未知 source 会让
+    `_resolve_options` 返回空选项，进而被误判为「intake 完成」，导出缺字段的简报。
+    ask / mode 不一致则走错分支，同样产出坏简报。载入期校验让错误提前暴露。
     """
+    keys = {q.key for q in config.question_plan}
+    missing = [k for k in REQUIRED_KEYS if k not in keys]
+    if missing:
+        raise ConfigError(
+            f"question_plan 缺必需语义键 {missing}；简报按这些键取值，"
+            f"缺了会抛裸 KeyError。可加题，但改名要先同步引擎。"
+        )
     for q in config.question_plan:
         if q.source not in _VALID_SOURCES:
             raise ConfigError(
@@ -1758,7 +1920,7 @@ def _demo() -> None:
     print("词汇量 B2:", cfg.vocab_range("B2"))
     print("时间分配:", [(t.label, t.minutes) for t in cfg.time_slots()])
     print("每题提示词条数:", cfg.constraints.hint_words_range)
-    print("Q1 负载(≤分组):", [p["id"] for p in cfg.build_ask_payload({})])
+    print("首题负载(≤分组):", [p["id"] for p in cfg.build_ask_payload({})])
     print("题库话题:", [o.label for o in cfg.topic_pool_options()])
     print("场景选项:", [o.label for o in cfg.scenario_options()])
     print("话题维度(topic_options):", [o.label for o in cfg.topic_options()])

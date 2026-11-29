@@ -13,18 +13,22 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from corner_config import (
+    DEFAULT_CONFIG_NAME,
     SKILL_NAME,
     STATE_DIR_ENV,
     ConfigError,
-    LocationMemory,
     Place,
     QuestionSpec,
     SkillConfig,
+    SkillMemory,
+    assets_dir,
     load_config,
-    load_location_memory,
+    load_memory,
+    memory_path,
+    remember_answers,
     remember_location,
-    save_location_memory,
-    state_path,
+    save_memory,
+    skill_root,
 )
 
 __all__ = ["SkillSession", "init_skill"]
@@ -32,6 +36,10 @@ __all__ = ["SkillSession", "init_skill"]
 # submit 的合法来源：用户点选 / 用户消息里已给出。刻意不含「recommended」——
 # 置顶的「★ 推荐」只改选项顺序与描述，永远不写 state。
 SUBMIT_ORIGINS = frozenset({"user", "message"})
+
+# 可以记「上次选了什么」的选项题：每周重复、与场地无关、选项是静态列表。
+# 语法点已有「★ 推荐」占着置顶位，话题在 state 里存的是标签而不是 id —— 都不在这里。
+ANSWER_MEMORY_SOURCES = frozenset({"participant_levels", "scales"})
 
 # ─────────────────────────── Skill 主体 ───────────────────────────
 
@@ -68,15 +76,19 @@ class SkillSession:
 
     def submit(
         self,
-        question_id: str,
+        question_ref: str,
         choices: list[str],
         *,
         origin: str = "user",
         replace: bool = False,
     ) -> None:
-        """回填用户选择。question_id 形如 'Q1' 或 'Q1#2'（分组），统一归并到父 key。
+        """回填用户选择。
 
-        跨分组累计校验：超长题目（如 Q4 拆 3 组）若仅校验单组，单组选满 + 后续组
+        `question_ref` 可以是**语义键**（`scenario` / `topics`），也可以是题号
+        （`Q1` 或分组的 `Q1#2`），两者等价、统一归并到父 key。文档里一律写语义键：
+        题号是展示层编号，加一道题就整体顺延，语义键不会。
+
+        跨分组累计校验：超长题目（如话题题拆 3 组）若仅校验单组，单组选满 + 后续组
         再选会累计越过 max_choices。本方法按「existing + choices」合并去重后校验
         投影长度，任一组合越界立刻拒绝。
 
@@ -89,10 +101,17 @@ class SkillSession:
                 f"{sorted(SUBMIT_ORIGINS)}。「★ 推荐」只是选项排序提示，"
                 "不是用户的选择，不能作为答案来源。"
             )
-        parent = question_id.split("#", 1)[0] if "#" in question_id else question_id
+        parent = question_ref.split("#", 1)[0] if "#" in question_ref else question_ref
         spec = next((q for q in self.config.question_plan if q.id == parent), None)
         if spec is None:
-            raise ConfigError(f"未知的 question_id: {question_id}")
+            spec = next(
+                (q for q in self.config.question_plan if q.key == parent), None
+            )
+        if spec is None:
+            raise ConfigError(
+                f"未知的题目 {question_ref!r}；可用语义键 "
+                f"{sorted(q.key for q in self.config.question_plan)}，或题号 Q1…Qn"
+            )
         # 不接受配置里没有的选项：非法 id 会一路静默退化（level 变 mixed、
         # 场地回落圆桌），简报上看不出「没问」与「选了默认项」的区别。
         if not spec.allow_custom:
@@ -114,9 +133,9 @@ class SkillSession:
         if spec.allow_random:
             projected = self.config.expand_choices(projected)
         self.answers[spec.key] = projected
-        self._remember_location(spec)
+        self._remember_choice(spec)
 
-    # ---------- 运行期记忆（城市 / 场馆） ----------
+    # ---------- 运行期记忆（地点 + 常用选项） ----------
 
     def _scalar(self, key: str | None) -> str | None:
         """取某题的单项答案；未答、或该题不是单选时返回 None。"""
@@ -125,42 +144,47 @@ class SkillSession:
         values = self.answers.get(key) or []
         return str(values[0]) if values else None
 
-    def _key_of_source(self, source: str) -> str | None:
-        """按 `source` 找语义键 —— 题干措辞与 key 都可能改，来源不会。"""
-        for q in self.config.question_plan:
-            if q.source == source:
-                return q.key
-        return None
-
-    def _remember_location(self, spec: QuestionSpec) -> None:
-        """把刚提交的城市 / 场馆写进记忆，供下次置顶并标「上次」。
+    def _remember_choice(self, spec: QuestionSpec) -> None:
+        """把这次提交写进运行期记忆：地点两级 + `level` / `scale` 这类静态选项题。
 
         记为运行产物：写盘失败只当没记，绝不打断 intake —— 记忆是加速器，
         不是流程的一环；用户把记忆目录删了、设成只读，流程也照常走完。
+
+        记忆按场景分桶：不知道属于哪类场地就不写，否则「上次在博物馆选混合、
+        这次圆桌也置顶混合」会替用户记下一个他没选过的值。
         """
-        if spec.source not in {"cities", "venues"}:
+        scenario = self._scalar(self.config.key_of_source("scenarios"))
+        if not scenario:
             return
-        scenario = self._scalar(self._key_of_source("scenarios"))
-        chosen = self._scalar(spec.key)
-        if not scenario or not chosen:
-            return
-        memory = load_location_memory()
-        if spec.source == "cities":
-            memory = remember_location(
-                memory, scenario=scenario, city=self.config.place_of_city(chosen)
-            )
-        else:
-            known = self.config.venue_by_id(chosen)
-            city_id = (
-                known.city if known else self._scalar(self._key_of_source("cities"))
-            )
-            memory = remember_location(
+        memory = load_memory()
+        if spec.source in {"cities", "venues"}:
+            chosen = self._scalar(spec.key)
+            if not chosen:
+                return
+            if spec.source == "cities":
+                memory = remember_location(
+                    memory, scenario=scenario, city=self.config.place_of_city(chosen)
+                )
+            else:
+                known = self.config.venue_by_id(chosen)
+                city_key = self.config.key_of_source("cities")
+                city_id = known.city if known else self._scalar(city_key)
+                memory = remember_location(
+                    memory,
+                    scenario=scenario,
+                    city=self.config.place_of_city(city_id) if city_id else None,
+                    venue=self.config.place_of_venue(chosen),
+                )
+        elif spec.source in ANSWER_MEMORY_SOURCES:
+            memory = remember_answers(
                 memory,
                 scenario=scenario,
-                city=self.config.place_of_city(city_id) if city_id else None,
-                venue=self.config.place_of_venue(chosen),
+                key=spec.key,
+                values=list(self.answers.get(spec.key) or []),
             )
-        save_location_memory(memory)
+        else:
+            return
+        save_memory(memory)
 
     def is_intake_done(self) -> bool:
         return self.config.next_question(self.answers) is None
@@ -169,8 +193,8 @@ class SkillSession:
 
     def preview_brief(self) -> str:
         """返回将写入简报的 Markdown 字符串（不落盘），供宿主检查。"""
-        # 与 ask_next() 同样先派生默认值：宿主若在 submit("Q1") 后直接出简报，
-        # 不补这一步会因 Q5 未答而抛「intake 未完成」。
+        # 与 ask_next() 同样先派生默认值：宿主若在 submit("scenario") 后直接出简报，
+        # 不补这一步会因话题题未答而抛「intake 未完成」。
         self.config.derive_scenario_answers(self.answers)
         return self.config.build_markdown_brief(self.answers)
 
@@ -180,8 +204,10 @@ class SkillSession:
         该文件交给 skill 主体读取并产出主持脚本，不依赖任何 LLM / openai ——
         「参数收集」与「内容生成」经此文件彻底解耦。
 
-        `path=None` 时落盘到**当前工作目录**的 `meta.brief_filename`：技能包目录
-        保持只读（它会被整体同步到 `~/.workbuddy/skills/`），运行产物不写回包内。
+        `path=None` 时落盘到**记忆目录**（`$CORNER_STATE_DIR`，默认
+        `~/.workbuddy/anchor-state/`）里的 `meta.brief_filename`。技能包会被整体
+        同步到宿主的技能目录，包内只读 —— 写进 `cwd` 等于「在包根目录执行就写进包」，
+        所以默认落点直接放包外；显式给包内路径会报错，不悄悄写进去。
         """
         if not self.is_intake_done():
             raise ConfigError(
@@ -193,9 +219,15 @@ class SkillSession:
                 "brief_filename",
                 f"{self.config.meta.get('skill_name', 'corner')}-brief.md",
             )
-            out_path = Path.cwd() / brief_name
+            out_path = memory_path().parent / brief_name
         else:
             out_path = Path(path)
+            if out_path.resolve().is_relative_to(skill_root().resolve()):
+                raise ConfigError(
+                    f"简报不能写进技能包（{out_path}）：包内只读，"
+                    "整包会被同步到宿主的技能目录；换到包外路径，或直接省略 path。"
+                )
+        out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(md, encoding="utf-8")
         return str(out_path)
 
@@ -291,7 +323,7 @@ if __name__ == "__main__":
 
         base_plan = session.config.question_plan
 
-        # 1) topic 源（Q4 topics）→ auto_recommend
+        # 1) topic 源（`topics`）→ auto_recommend
         plan_a = tuple(
             _dc.replace(q, ask=False, mode="auto_recommend") if q.key == "topics" else q
             for q in base_plan
@@ -302,7 +334,7 @@ if __name__ == "__main__":
         _check(s_a.answers.get("topics"), "auto_recommend 未自动填值 topics")
         print("  ✓ topic 源 auto_recommend：topics =", s_a.answers["topics"])
 
-        # 2) 非 topic 源（level）→ auto_recommend，验证走 _resolve_options 前 N 分支
+        # 2) 非 topic 源（`level`）→ auto_recommend，验证走 _resolve_options 前 N 分支
         plan_b = tuple(
             _dc.replace(q, ask=False, mode="auto_recommend") if q.key == "level" else q
             for q in base_plan
@@ -340,7 +372,7 @@ if __name__ == "__main__":
         else:
             _check(False, "非法场地被 submit 接受")
         _check("scenario" not in s_c.answers, "非法提交污染了 state")
-        print("  ✓ 未答 Q1：拒绝出稿；非法选项：submit 拒绝")
+        print("  ✓ 未答场地：拒绝出稿；非法选项：submit 拒绝")
 
         s_d = SkillSession(session.config)
         s_d.ask_next()
@@ -392,7 +424,7 @@ if __name__ == "__main__":
                 session.config.derive_scenario_answers(s_f.answers) == [],
                 "用户已选话题后仍在派生",
             )
-            print("  ✓ 非圆桌：Q5 跳过、默认话题落 state、简报标来源、可被显式覆盖")
+            print("  ✓ 非圆桌：话题题跳过、默认话题落 state、简报标来源、可被显式覆盖")
         else:
             print("  · 本包未声明 scenarios[].topics，跳过")
 
@@ -462,24 +494,24 @@ if __name__ == "__main__":
 
             # 1) 缺文件 / 坏 JSON → 空记忆且不抛：记忆坏了不能拦 intake
             _check(
-                load_location_memory(probe).last_city is None, "缺失文件应读成空记忆"
+                load_memory(probe).last_city is None, "缺失文件应读成空记忆"
             )
             probe.write_text("{ 这不是 json", encoding="utf-8")
             _check(
-                load_location_memory(probe).last_city is None, "坏 JSON 应读成空记忆"
+                load_memory(probe).last_city is None, "坏 JSON 应读成空记忆"
             )
 
             # 2) 往返：城市与场馆都能落盘再读回
             sid_m = mem_scen[0]
             v = mcfg.venues_of(sid_m)[0]
             mem = remember_location(
-                LocationMemory(),
+                SkillMemory(),
                 scenario=sid_m,
                 city=mcfg.place_of_city(v.city),
                 venue=mcfg.place_of_venue(v.id),
             )
-            _check(save_location_memory(mem, probe), f"记忆写盘失败: {probe}")
-            back = load_location_memory(probe)
+            _check(save_memory(mem, probe), f"记忆写盘失败: {probe}")
+            back = load_memory(probe)
             _check(
                 back.last_city is not None and back.last_city.id == v.city,
                 "城市没写进记忆",
@@ -498,13 +530,13 @@ if __name__ == "__main__":
             _check(venues[0].id == v.id, f"记住的场馆未置顶: {[o.id for o in venues]}")
             _check(tag in (venues[0].note or ""), "置顶的场馆没标「上次」")
             # 记忆指向已从配置删掉的 id：不能造出提交即报错的幽灵选项
-            ghost = LocationMemory(last_city=Place("__gone__", "已删城市", True))
+            ghost = SkillMemory(last_city=Place("__gone__", "已删城市", True))
             _check(
                 all(o.id != "__gone__" for o in mcfg.city_options(sid_m, memory=ghost)),
                 "已从配置删掉的城市仍被置顶",
             )
             # 自填值：合成选项置顶（id 就是标签），题库文件名届时走 slug 化
-            custom = LocationMemory(last_city=Place("Vienne", "Vienne", False))
+            custom = SkillMemory(last_city=Place("Vienne", "Vienne", False))
             first_city = mcfg.city_options(sid_m, memory=custom)[0]
             _check(
                 first_city.id == "Vienne" and tag in (first_city.note or ""),
@@ -527,7 +559,7 @@ if __name__ == "__main__":
             s_m.submit(_qid("city"), [v.city])
             s_m.ask_next()
             s_m.submit(_qid("venue"), [v.id])
-            live = load_location_memory()
+            live = load_memory()
             _check(
                 live.last_city is not None and live.last_city.id == v.city,
                 "submit 之后没写记忆（城市）",
@@ -537,10 +569,72 @@ if __name__ == "__main__":
                 got_live is not None and got_live.id == v.id,
                 "submit 之后没写记忆（场馆）",
             )
+            lv_key_live = mcfg.key_of_source("participant_levels")
+            if lv_key_live:
+                lv_choice = mcfg.participant_levels[-1].id
+                s_m.submit(_qid(lv_key_live), [lv_choice])
+                _check(
+                    load_memory().answers_for(sid_m, lv_key_live) == (lv_choice,),
+                    "submit 之后没写记忆（水平）",
+                )
             print(
-                f"  ✓ 记录 → 置顶 → 换城市作废；目标文件 {state_path().name}",
+                f"  ✓ 记录 → 置顶 → 换城市作废；目标文件 {memory_path().name}",
                 "（自检写入临时目录）",
             )
+
+            # 5) level / scale 也记：只在该场景下置顶，换场地不串味
+            lv_key = mcfg.key_of_source("participant_levels")
+            sc_key = mcfg.key_of_source("scales")
+            if lv_key and sc_key:
+                lv_spec = next(q for q in mcfg.question_plan if q.key == lv_key)
+                sc_spec = next(q for q in mcfg.question_plan if q.key == sc_key)
+                lv_pick = mcfg.participant_levels[-1].id
+                sc_pick = mcfg.scales[-1].id
+                mem_a = remember_answers(
+                    back, scenario=sid_m, key=lv_key, values=[lv_pick]
+                )
+                mem_a = remember_answers(
+                    mem_a, scenario=sid_m, key=sc_key, values=[sc_pick]
+                )
+                _check(save_memory(mem_a), "选项记忆写盘失败")
+                got_lv = mcfg.options_for(lv_spec, {"scenario": [sid_m]})
+                got_sc = mcfg.options_for(sc_spec, {"scenario": [sid_m]})
+                _check(got_lv[0].id == lv_pick, "记住的水平未置顶")
+                _check(tag in (got_lv[0].note or ""), "置顶的水平没标「上次」")
+                _check(got_sc[0].id == sc_pick, "记住的规模未置顶")
+                other = next((s.id for s in mcfg.scenarios if s.id != sid_m), None)
+                if other:
+                    _check(
+                        mcfg.options_for(lv_spec, {"scenario": [other]})[0].id
+                        != lv_pick,
+                        "别的场景也置顶了上一个场景的水平",
+                    )
+                print("  ✓ level / scale：同场景置顶，跨场景不串味")
+
+            # 6) 版本门：更高版本读成空记忆，旧版本（无 answers）照常读
+            probe.write_text(
+                '{"version": 99, "last_city": {"id": "paris"}}', encoding="utf-8"
+            )
+            _check(load_memory(probe).last_city is None, "更高版本的记忆应读成空")
+            probe.write_text(
+                '{"version": 1, "last_city": {"id": "paris", "label": "Paris"}}',
+                encoding="utf-8",
+            )
+            _check(load_memory(probe).last_city is not None, "旧版本记忆应能读")
+
+            # 7) 旧文件名迁移：只换名字不能把已记的地点丢掉
+            saved_dir = os.environ[STATE_DIR_ENV]
+            legacy = Path(tempfile.mkdtemp(prefix="corner-legacy-"))
+            os.environ[STATE_DIR_ENV] = str(legacy)
+            try:
+                (legacy / f"{SKILL_NAME}-location.json").write_text(
+                    '{"version": 1, "last_city": {"id": "paris", "known": true}}',
+                    encoding="utf-8",
+                )
+                _check(load_memory().last_city is not None, "旧文件名没被读到")
+            finally:
+                os.environ[STATE_DIR_ENV] = saved_dir
+            print("  ✓ 更高版本读成空、旧版本与旧文件名都能读")
         else:
             print("  · 本包未声明 cities / venues，跳过")
 
@@ -561,6 +655,85 @@ if __name__ == "__main__":
         else:
             _check(False, "必答题为空仍生成了简报")
         print("  ✓ 必答题为空：拒绝出稿")
+
+        print("=== 提交与派生自检 ===")
+        cfg_s = session.config
+        s_key = SkillSession(cfg_s)
+        s_key.ask_next()
+        s_key.submit("scenario", ["table"])  # 语义键，不用题号
+        _check(s_key.answers.get("scenario") == ["table"], "按语义键提交没有落 state")
+        try:
+            s_key.submit("__nope__", ["table"])
+        except ConfigError:
+            pass
+        else:
+            _check(False, "未知语义键被 submit 接受")
+        print("  ✓ submit 认语义键；未知键报 ConfigError")
+
+        scen_with_topics = [s for s in cfg_s.scenarios if s.topics]
+        scen_plain = [s for s in cfg_s.scenarios if not s.topics]
+        if scen_with_topics and scen_plain:
+            a, b = scen_with_topics[0], scen_plain[0]
+            s_sw = SkillSession(cfg_s)
+            s_sw.ask_next()
+            s_sw.submit("scenario", [a.id])
+            s_sw.ask_next()
+            _check(
+                s_sw.answers.get("topics") == list(a.topics),
+                "首次派生没写进 state",
+            )
+            s_sw.submit("scenario", [b.id], replace=True)
+            s_sw.ask_next()
+            _check(
+                "topics" not in s_sw.answers,
+                f"换成 {b.id} 后仍带着上一个场地的派生话题",
+            )
+            s_sw.submit("scenario", [a.id], replace=True)
+            s_sw.ask_next()
+            _check(
+                s_sw.answers.get("topics") == list(a.topics),
+                "换回原场地后没重新派生",
+            )
+            print("  ✓ 换场地：派生话题跟着换 / 撤回")
+
+        s_br = SkillSession(cfg_s)
+        drive(s_br)
+        out = Path(s_br.export_brief())
+        _check(out.is_file(), f"简报没落盘: {out}")
+        _check(
+            not out.resolve().is_relative_to(skill_root().resolve()),
+            f"简报写进了技能包: {out}",
+        )
+        try:
+            s_br.export_brief(str(skill_root() / "should-not-exist-brief.md"))
+        except ConfigError:
+            pass
+        else:
+            _check(False, "简报允许写进技能包")
+        _check(
+            not (skill_root() / "should-not-exist-brief.md").exists(),
+            "被拒的简报仍然落盘了",
+        )
+        print(f"  ✓ 简报默认落包外：{out.name}")
+
+        print("=== 题单契约自检 ===")
+        import json as _json
+
+        raw_cfg = _json.loads(
+            (assets_dir() / DEFAULT_CONFIG_NAME).read_text(encoding="utf-8")
+        )
+        raw_cfg["question_plan"] = [
+            q for q in raw_cfg["question_plan"] if q["key"] != "level"
+        ]
+        tmp_cfg = Path(tempfile.mkdtemp(prefix="corner-cfg-")) / "no-level.json"
+        tmp_cfg.write_text(_json.dumps(raw_cfg, ensure_ascii=False), encoding="utf-8")
+        try:
+            load_config(tmp_cfg)
+        except ConfigError as exc:
+            _check("level" in str(exc), f"缺 level 的报错应点名语义键：{exc}")
+        else:
+            _check(False, "缺必需语义键的题单被接受")
+        print("  ✓ 缺必需语义键：load_config 抛 ConfigError 并点名")
 
         print("auto_recommend 配对自检全部通过 ✓")
         raise SystemExit(0)

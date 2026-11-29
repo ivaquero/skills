@@ -6,6 +6,7 @@
 子命令（`python scripts/corner_bank.py ...`）：
 
 - `check [PATH ...]`：校验题库结构、取值、与话题池对齐；缺省校验全部题库。
+- `new SLUG [--kind K] [--stations N] [--force]`：从配置生成题库骨架（meta + phases + parts）。
 - `dump BANK [--part N]`：按 md 语法输出题目块（题文 + 等级 + 提示词）。
 - `verify BANK MD`：回查 md 的题目与题库逐条一致（题文 / 等级 / 提示词 / 顺序）。
 
@@ -17,11 +18,19 @@ from __future__ import annotations
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 from corner_config import LANG, SKILL_NAME, assets_dir, load_config
 
-__all__ = ["BankError", "dump_questions", "load_bank", "validate_bank", "verify_md"]
+__all__ = [
+    "BankError",
+    "build_skeleton",
+    "dump_questions",
+    "load_bank",
+    "validate_bank",
+    "verify_md",
+]
 
 QUESTIONS_DIRNAME = "questions"
 
@@ -364,10 +373,13 @@ def _validate_questions(bank: dict, path: Path, fails: list[str]) -> None:
 
 
 def _validate_field_stations(bank: dict, path: Path, fails: list[str], cfg) -> None:
-    """`field_script`：站点数与每站题数须与配置一致。
+    """`field_script`：站点数不超过配置、每站题数落在区间内。
 
-    实地场景的题量不是「3 部分 × 10 题」——站点少一个、某站多塞两题，现场节奏
-    就散了；而这类偏移结构上完全合法，只有对着配置比对才拦得住。
+    实地场景的题量不是「3 部分 × 10 题」——某站多塞两题，现场节奏就散了；而这类
+    偏移结构上完全合法，只有对着配置比对才拦得住。
+
+    站点数**只卡上限**：正文写明「雨天可缩到四站」，少一站是许可的现场调整；
+    多一站则超出 90 分钟的时间分配，必须拦。
     """
     if bank.get("meta", {}).get("kind") != "field_script":
         return
@@ -378,10 +390,10 @@ def _validate_field_stations(bank: dict, path: Path, fails: list[str], cfg) -> N
         return
     spec = _field_spec(cfg)
     want = spec.get("stations")
-    if isinstance(want, int) and len(parts) != want:
+    if isinstance(want, int) and len(parts) > want:
         fails.append(
-            f"{tag} field_script 有 {len(parts)} 个站点，"
-            f"配置 field_visit.stations={want}"
+            f"{tag} field_script 有 {len(parts)} 个站点，超过配置 "
+            f"field_visit.stations={want}（可缩站，不可加站）"
         )
     rng = spec.get("questions_per_station")
     if isinstance(rng, list) and len(rng) == 2 and all(isinstance(x, int) for x in rng):
@@ -414,6 +426,132 @@ def validate_bank(path: str | Path, cfg=None) -> list[str]:
     if meta.get("part_count") != len(bank["parts"]):
         fails.append(f"{p.name} meta.part_count 与 parts 数不符")
     return fails
+
+
+# ─────────────────────────── 生成骨架 ───────────────────────────
+
+
+def _primary_phase(cfg, kind: str) -> tuple[str, str]:
+    """骨架用的主阶段：取该场景时间分配里最长的一环。
+
+    阶段 id 各语言不同（`station` / `estacion` / `discussion` / `discusion`），
+    所以不写死名字 —— 按配置里分钟数最长的那一环反查，标签取自 `style.phase_labels`，
+    这样骨架天然是本包语言的写法。
+    """
+    labels = cfg.style.get("phase_labels", {}) or {}
+    if kind == "field_script":
+        slots = [
+            (str(s["phase"]), str(s.get("label") or s["phase"]), int(s.get("minutes") or 0))
+            for s in (cfg.field_visit.get("time_allocation") or [])
+        ]
+    else:
+        slots = [(s.phase, s.label, s.minutes) for s in cfg.time_allocation]
+    if not slots:
+        return ("discussion", labels.get("discussion", "discussion"))
+    phase_id, fallback, _ = max(slots, key=lambda t: t[2])
+    return (phase_id, labels.get(phase_id, fallback))
+
+
+def build_skeleton(
+    slug: str, cfg, *, kind: str | None = None, stations: int | None = None
+) -> dict:
+    """按配置生成题库骨架：`meta` + `phases` + `parts` 齐备，`questions` 留空。
+
+    手工写这二十来行时最容易错的三处 —— `slug` 与场馆三段对不上、`levels` 的
+    家族前缀写错、`hint_count_range` 与 `constraints` 不一致 —— 全部从配置推出，
+    作者只需要填 `questions[]` 与每站的题号。
+
+    `kind=None` 时按 slug 判定：能对上某个场馆的题库名 → `field_script`；
+    能对上话题池 id → `corner_script`；都不是 → `field_script`。
+    """
+    if not re.fullmatch(r"[0-9a-z\u4e00-\u9fff][0-9a-z\u4e00-\u9fff-]*", slug):
+        raise BankError(
+            f"slug {slug!r} 只能由小写字母 / 数字 / 连字符 / 中日韩字符组成"
+        )
+    venue = next(
+        (v for v in cfg.venues if cfg.venue_bank_slug(v.scenario, v.city, v.id) == slug),
+        None,
+    )
+    pool = {o.id: o.label for o in cfg.topic_pool}
+    if kind is None:
+        kind = "corner_script" if (venue is None and slug in pool) else "field_script"
+    if kind not in KINDS:
+        raise BankError(f"kind={kind!r} 不在 {sorted(KINDS)}")
+    if venue is not None:
+        topic_id, label = None, venue.label
+    elif slug in pool:
+        topic_id, label = slug, pool[slug]
+    else:
+        topic_id, label = None, slug
+
+    levels = [
+        str(lv) for lv in cfg.exam.get("levels", []) if "→" not in str(lv) and "->" not in str(lv)
+    ]
+    bands = [LEVEL_BANDS.findall(lv) for lv in levels]
+    flat = [b[0] for b in bands if b]
+    span = f"{flat[0]}–{flat[-1]}" if flat else ""
+    families = list(dict.fromkeys(lv.split()[0] for lv in levels if " " in lv))
+    phase_id, phase_label = _primary_phase(cfg, kind)
+
+    if kind == "field_script":
+        want = stations or int(cfg.field_visit.get("stations") or 3)
+        parts = [
+            {
+                "index": i,
+                "label": f"{phase_label} {i}",
+                "heading": f"### {phase_label} {i} — ",
+                "question_ids": [],
+            }
+            for i in range(1, max(1, want) + 1)
+        ]
+    elif kind == "corner_script":
+        parts = [
+            {
+                "index": i,
+                "label": f"{phase_label} {i}",
+                "heading": f"## {phase_label} {i}",
+                "question_ids": [],
+            }
+            for i in range(1, 4)
+        ]
+    else:  # drill：没有分段
+        parts = []
+
+    return {
+        "$schema": "./question-bank.schema.v1.json",
+        "meta": {
+            "skill_name": SKILL_NAME,
+            "lang": LANG,
+            "kind": kind,
+            "slug": slug,
+            "topic_id": topic_id,
+            "topic_in_pool": topic_id is not None,
+            "topic_label": label,
+            "title": label,
+            "source_doc": f"docs/{LANG}-{slug}.md",
+            "source_title": f"{SKILL_NAME} — {label}",
+            "extracted_on": date.today().isoformat(),
+            "exam_family": "/".join(families),
+            "levels": levels,
+            "level_span": span,
+            "cefr_span": span,
+            "grammar": [],
+            "hint_label": "",
+            "hint_count_range": list(cfg.constraints.hint_words_range),
+            "question_count": 0,
+            "part_count": len(parts),
+            **(
+                {"scenario": venue.scenario, "city": venue.city, "venue": venue.id}
+                if venue is not None
+                else {}
+            ),
+        },
+        "phases": [
+            {"id": phase_id, "label": phase_label, "order": 1, "question_count": 0}
+        ],
+        "parts": parts,
+        "questions": [],
+    }
 
 
 # ─────────────────────────── 输出题目块 ───────────────────────────
@@ -629,6 +767,41 @@ def main(argv: list[str] | None = None) -> int:
         for t in targets:
             fails.extend(validate_bank(t, cfg))
         return _report(fails, f"题库 {len(targets)} 份全部通过")
+
+    if cmd == "new":
+        if not rest:
+            return _report(
+                ["用法: new SLUG [--kind K] [--stations N] [--force]"], "", code=2
+            )
+        slug = rest[0]
+        kind = None
+        stations = None
+        if "--kind" in rest:
+            idx = rest.index("--kind")
+            kind = rest[idx + 1] if idx + 1 < len(rest) else ""
+        if "--stations" in rest:
+            idx = rest.index("--stations")
+            raw = rest[idx + 1] if idx + 1 < len(rest) else ""
+            try:
+                stations = int(raw)
+            except ValueError:
+                return _report(["--stations 需要一个整数"], "", code=2)
+        try:
+            bank = build_skeleton(slug, cfg, kind=kind, stations=stations)
+        except BankError as exc:
+            return _report([str(exc)], "", code=2)
+        target = assets_dir() / QUESTIONS_DIRNAME / f"{slug}.json"
+        if target.exists() and "--force" not in rest:
+            return _report(
+                [f"{target.name} 已存在；确认覆盖就加 --force"], "", code=2
+            )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(bank, ensure_ascii=False, indent=2).replace("\n", "\r\n")
+        target.write_bytes((payload + "\r\n").encode("utf-8"))
+        print(f"[{SKILL_NAME}/{LANG}] 已生成 {target.as_posix()}")
+        print("  下一步：写 questions[]（每题的 part 指向对应站点），再跑 check。")
+        print("  提醒：meta.levels 先给全档，按实际用到的裁剪；hint_label 按本语言补。")
+        return 0
 
     if cmd == "dump":
         if not rest:

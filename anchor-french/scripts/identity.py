@@ -26,16 +26,9 @@ LANG = "fr"
 # 本包资产的唯一配置文件名；审计会拦下引用了其它语言配置的文件。
 DEFAULT_CONFIG_NAME = "fr-corner-config.json"
 
-# PDF 页眉小字，按语言键取。本包默认认这几种文件名前缀 —— 历史沿用，
-# 让同一份排版脚本也能排其它语言角产出的 md。
-PDF_KICKER = {
-    "fr": "CERCLE DE CONVERSATION FRANÇAISE",
-    "es": "TERCÍO DE CONVERSACIÓN ESPAÑOLA",
-    "en": "ENGLISH CONVERSATION CIRCLE",
-    "de": "DEUTSCHER GESPRÄCHSKREIS",
-    "ru": "КРУЖОК РУССКОГО ЯЗЫКА",
-    "uk": "ГУРТОК УКРАЇНСЬКОЇ МОВИ",
-}
+# PDF 页眉小字，按语言键取。本包只保留自己这一支：别的语言角由各自的包持有
+# 同名脚本，互不交叉；留着别人的页眉只会让「本包只服务法语」变成一句空话。
+PDF_KICKER = {"fr": "CERCLE DE CONVERSATION FRANÇAISE"}
 # 文件名推断不出语言时的回落语言，以及表里查不到时的页眉兜底文案。
-PDF_DEFAULT_LANG = "en"
-PDF_KICKER_FALLBACK = "CONVERSATION CIRCLE"
+PDF_DEFAULT_LANG = "fr"
+PDF_KICKER_FALLBACK = "CERCLE DE CONVERSATION FRANÇAISE"

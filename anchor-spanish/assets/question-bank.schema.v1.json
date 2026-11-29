@@ -209,7 +209,7 @@
     },
     "parts": {
       "type": "array",
-      "description": "Discussion parts. A corner_script normally has 3 parts of 10 questions; drill has an empty array; field_script has one part per route station (label = station name), with 2-3 questions each.",
+      "description": "Discussion parts. A corner_script normally has 3 parts of 10 questions; drill has an empty array; field_script has one part per route station (label = station name), with 2-3 questions each; fewer stations than the config's field_visit.stations are allowed (a rain plan may drop one), more are not.",
       "items": {
         "type": "object",
         "required": [

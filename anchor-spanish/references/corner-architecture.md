@@ -108,16 +108,16 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `$schema`            | string                            | 本目录内 JSON Schema（`corner-config.schema.v1.json`）的相对路径，供编辑器做补全与实时校验；审计会校验它能解析到真实文件                                               |
 | `meta`               | object                            | 元信息：`skill_name` / `version` / `display_name` / `config_owner` / `source_of_truth` / `brief_filename` / `note`                                                     |
 | `constraints`        | object                            | 全局硬约束（见下）                                                                                                                                                     |
-| `grammar_points`     | object{id: {id,label,children[]}} | **Q2 一级语法点 → Q3 二级条目** 的嵌套映射，是依赖解析的核心                                                                                                           |
-| `participant_levels` | array[Option]                     | Q4 水平选项（B1/B2/C1/C2/混合）                                                                                                                                        |
-| `scales`             | array[Option]                     | Q6 规模选项（含 people_min/max/minutes）                                                                                                                               |
+| `grammar_points`     | object{id: {id,label,children[]}} | **`grammar_primary` → `grammar_secondary`（一级 → 二级）** 的嵌套映射，是依赖解析的核心                                                                                                           |
+| `participant_levels` | array[Option]                     | `level` 水平选项（B1/B2/C1/C2/混合）                                                                                                                                        |
+| `scales`             | array[Option]                     | `scale` 规模选项（含 people_min/max/minutes）                                                                                                                               |
 | `topic_dimensions`   | array[Option]                     | 话题生成维度（方法论参考），含 `desc`                                                                                                                                  |
-| `topic_pool`         | array[Option]                     | Q5 话题题库（选题库 / 🎲 随机 / 自定义来源），含 `desc`                                                                                                                |
-| `scenarios`          | array[Scenario]                   | Q1 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆），含 `desc`、`recommended_grammar` 与非圆桌场地的 `topics`；首项为默认场地                                        |
-| `cities`             | array[City]                       | **Q2 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                         |
-| `venues`             | array[Venue]                      | **Q3 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                     |
-| `cities`             | array[City]                       | **Q2 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                         |
-| `venues`             | array[Venue]                      | **Q3 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                     |
+| `topic_pool`         | array[Option]                     | `topics` 话题题库（选题库 / 🎲 随机 / 自定义来源），含 `desc`                                                                                                                |
+| `scenarios`          | array[Scenario]                   | `scenario` 场地选项（圆桌 / 户外 / 历史博物馆 / 艺术博物馆 / 科技博物馆），含 `desc`、`recommended_grammar` 与非圆桌场地的 `topics`；首项为默认场地                                        |
+| `cities`             | array[City]                       | **`city` 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                         |
+| `venues`             | array[Venue]                      | **`venue` 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                     |
+| `cities`             | array[City]                       | **`city` 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                         |
+| `venues`             | array[Venue]                      | **`venue` 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                     |
 | `field_visit`        | object                            | 实地场景参数：`applies_to` / `stations` / `minutes_per_station` / `questions_per_station` / `station_rhythm[]` / `time_allocation[]`；整键缺省即未启用                 |
 | `time_allocation`    | array[TimeSlot]                   | 固定 90 分钟环节分配（phase/label/pct/minutes）                                                                                                                        |
 | `vocab_targets`      | object{level:[min,max]}           | 各水平生词量区间                                                                                                                                                       |
@@ -125,7 +125,7 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `question_plan`      | array[QuestionSpec]               | **交互问题编排**（驱动 intake 状态机）                                                                                                                                 |
 | `style`              | object                            | 风格约定：`pure_spanish` / `no_hr` / `no_full_line_bold` / `meta_as_list` / `output_path_template` / `pos_groups[]` / `phase_labels{}` / `section_labels{}` / `i18n{}` |
 
-> `brief_filename`（meta 内）：简报落盘文件名（`es-corner-brief.md`）；`export_brief()` 据此决定输出名，不硬编码。
+> `brief_filename`（meta 内）：简报文件名（`<lang>-corner-brief.md`）；`export_brief()` 据此决定名字，默认落在记忆目录（包外），不硬编码。
 
 ### `constraints`
 
@@ -161,7 +161,7 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 }
 ```
 
-- 一级 `id` 即 Q1 的答案值；其 `children[].id` 即 Q2 的答案值。
+- 一级 `id` 即 `scenario` 的答案值；其 `children[].id` 即 `grammar_secondary` 的答案值。
 - `secondary_grammar_options(primary_ids)` 用这些 id 做 O(1) 查找并去重。
 
 #### 二级条目的粒度约定
@@ -182,7 +182,7 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `id`               | 问题编号（Q1–Q6），仅用于展示与日志                                                                                                       |
 | `key`              | **语义键**，写入 `SkillSession.answers` 的索引（如 `grammar_primary`）                                                                    |
 | `order`            | 提问顺序                                                                                                                                  |
-| `ask`              | 是否向用户提问（`false`=自动产出，如 auto_recommend 的 Q4）                                                                               |
+| `ask`              | 是否向用户提问（`false`=自动产出，如 auto_recommend 的话题题）                                                                               |
 | `type`             | `multi` / `single`                                                                                                                        |
 | `title` / `header` | 展示标题 / 工具分组标签                                                                                                                   |
 | `source`           | 选项来源表达式：`scenarios` / `grammar_points(keys)` / `grammar_points[chosen].children` / `participant_levels` / `scales` / `topic_pool` |
@@ -200,7 +200,7 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 > Q7 话题（`ask:true, mode:"select"`，选项来自 `topic_pool`，同时开启 `allow_custom` 与 `allow_random`）→ Q8 规模。
 >
 > 场地排第一位是有意的：语法点、水平、话题、规模在两种场景下都要用，先问不会白问；而它一旦选定，
-> 城市与场馆是否出现、Q4 的推荐顺序、产出结构（30 题圆桌 / 五站路线）随之切换，简报里的阶段与结构行也跟着换。
+> 城市与场馆是否出现、语法点题（Q4）的推荐顺序、产出结构（30 题圆桌 / 五站路线）随之切换，简报里的阶段与结构行也跟着换。
 >
 > `ask_if` 与 `depends_on` 分工不同：`depends_on` 说「这题的选项依赖谁」，`ask_if` 说「这题问不问」。
 > 少了 `ask_if`，圆桌与户外也会被追问城市 —— 而它们根本没有场馆题库。
@@ -209,7 +209,7 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 > 自填的退化为 slug 化标签。简报里给出完整路径，宿主据此复用或新建题库。
 >
 > 非圆桌场地本来就不问话题：`scenarios[].topics` 声明默认话题，`ask_next()` 先用
-> `derive_scenario_answers()` 写进 state，Q7 随之跳过 —— 圆桌不受影响。
+> `derive_scenario_answers()` 写进 state，话题题（Q7）随之跳过 —— 圆桌不受影响。
 
 ### `style.i18n`（文案外置的关键）
 
@@ -257,14 +257,14 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | -------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | `meta`               | 技能名、版本、简报文件名                                                              | `scripts/corner_skill.py` 落盘命名                     |
 | `constraints`        | 人数、时长、选项上限、分组大小、提示词条数                                            | 校验 / SKILL.md「交互契约」的选项分组规则              |
-| `grammar_points`     | 一级章节 → 二级条目树                                                                 | Q2、Q3                                                 |
-| `participant_levels` | 水平档位（含「混合」）                                                                | Q4                                                     |
-| `scales`             | 规模（人数区间 + 总时长）                                                             | Q6、时间分配校验                                       |
+| `grammar_points`     | 一级章节 → 二级条目树                                                                 | `grammar_primary`、`grammar_secondary`                                                 |
+| `participant_levels` | 水平档位（含「混合」）                                                                | `level`                                                     |
+| `scales`             | 规模（人数区间 + 总时长）                                                             | `scale`、时间分配校验                                       |
 | `topic_dimensions`   | 三个通用生活维度                                                                      | SKILL.md「话题生成方法」                               |
-| `topic_pool`         | 话题题库（可选题库 / 🎲 随机一个 / 自定义输入）                                       | Q5                                                     |
-| `scenarios`          | 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）+ 推荐语法点 / 默认话题             | Q1、Q2 排序、Q5 跳过、简报「场景」「推荐」「话题」三行 |
-| `cities`             | 城市列表（两级定位第一级）                                                            | Q2、简报「城市」行、题库文件名中段                     |
-| `venues`             | 场馆列表（类型 × 城市）                                                               | Q3、`venue_bank_slug()`、题库 `meta` 核对              |
+| `topic_pool`         | 话题题库（可选题库 / 🎲 随机一个 / 自定义输入）                                       | `topics`                                                     |
+| `scenarios`          | 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）+ 推荐语法点 / 默认话题             | `scenario`、语法点题排序、话题题跳过、简报「场景」「推荐」「话题」三行 |
+| `cities`             | 城市列表（两级定位第一级）                                                            | `city`、简报「城市」行、题库文件名中段                     |
+| `venues`             | 场馆列表（类型 × 城市）                                                               | `venue`、`venue_bank_slug()`、题库 `meta` 核对              |
 | `field_visit`        | 站点数、单站时长、每站题量、站内节奏、环节分配                                        | 实地场景的时间表与题库校验                             |
 | `time_allocation`    | 环节占比与分钟数                                                                      | 简报、SKILL.md「环节时间分配与规模备注」               |
 | `vocab_targets`      | 各水平词汇量区间                                                                      | 简报、SKILL.md「生成生词表」                           |
@@ -297,70 +297,78 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 
 | API                                                                       | 返回                                                                         |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `primary_grammar_options()`                                               | `list[Option]` —— Q2 选项                                                    |
-| `secondary_grammar_options(primary_ids)`                                  | `list[Option]` —— Q3（依赖 Q2，去重）                                        |
+| `primary_grammar_options()`                                               | `list[Option]` —— 语法点选项（`grammar_primary`）                                                    |
+| `secondary_grammar_options(primary_ids)`                                  | `list[Option]` —— 二级条目（依赖 `grammar_primary`，去重）                                        |
 | `level_options()` / `scale_options()` / `topic_options()`                 | `list[Option]`；`topic_options()` 亦可作为 `source: "topic_dimensions"` 使用 |
-| `city_options(scenario, memory=None)` / `venue_options(..., memory=None)` | `list[Option]` —— Q2 / Q3 选项（场馆按城市过滤，无同城项时回落到该类型全部） |
+| `city_options(scenario, memory=None)` / `venue_options(..., memory=None)` | `list[Option]` —— 城市 / 场馆选项（场馆按城市过滤，无同城项时回落到该类型全部） |
 | `venue_bank_slug(scenario, city, venue)`                                  | 题库文件名（类型-城市-场馆）；自填值 slug 化                                 |
 | `question_applies(q, state)`                                              | `ask_if` 判据：这题在当前 state 下问不问                                     |
 | `label_of_city(id)` / `label_of_venue(id)`                                | id → 展示标签                                                                |
-| `load_location_memory(path=None)`                                         | 读记忆文件；缺失 / 坏 JSON / 旧版本一律返回空记忆，不抛异常                  |
-| `save_location_memory(mem, path=None)`                                    | 原子写入 `state_path()`；返回是否成功，失败不抛                              |
+| `load_memory(path=None)`                                         | 读记忆文件；缺失 / 坏 JSON / 旧版本一律返回空记忆，不抛异常                  |
+| `save_memory(mem, path=None)`                                    | 原子写入 `memory_path()`；返回是否成功，失败不抛                              |
 | `remember_location(mem, *, scenario, city, venue)`                        | 并入一次选择（换城市则清掉该场景旧场馆），返回新实例                         |
-| `state_path()` / `state_dir()`                                            | 记忆文件与目录（`$CORNER_STATE_DIR` 可改道）                                 |
+| `memory_path()` / `state_dir()`                                            | 记忆文件与目录（`$CORNER_STATE_DIR` 可改道）                                 |
 | `auto_recommend_choices(q, state) -> list[str]`                           | 为 `ask=false` 节点生成自动推荐值（topic 源走随机推荐，其它源取前 N 个候选） |
 | `vocab_range(level) -> (min,max)`                                         | 生词量区间                                                                   |
 | `time_slots() -> list[TimeSlot]`                                          | 环节时间分配                                                                 |
 | `next_question(state) -> QuestionSpec \| None`                            | intake 下一题（含 auto_recommend 节点）                                      |
 | `build_ask_payload(state) -> list[dict]`                                  | AskUserQuestion 兼容负载（含 ≤5 分组）                                       |
-| `topic_pool_options() -> list[Option]`                                    | Q5 题库选项（不含随机哨兵）                                                  |
+| `topic_pool_options() -> list[Option]`                                    | `topics` 题库选项（不含随机哨兵）                                                  |
 | `random_topics(count=1, exclude=None) -> list[str]`                       | 从题库随机抽取话题标签（避开 exclude）                                       |
 | `expand_choices(choices) -> list[str]`                                    | 哨兵→随机话题、题库 id→label、自定义文本原样保留                             |
 | `build_markdown_brief(answers) -> str`                                    | **Markdown 简报（交给 skill 主体读取）**，文案全部取自 `style.i18n`          |
 | `label_of_level(id)` / `label_of_scale(id)`                               | id → 展示标签                                                                |
-| `scenario_topics(sid)` / `derive_scenario_answers()`                      | 场地默认话题；派生值只填空位，state 里写过 Q5 即跳过                         |
+| `scenario_topics(sid)` / `derive_scenario_answers()`                      | 场地默认话题；派生值只填空位，state 里写过话题即跳过                         |
 
 > 上面是 `SkillConfig`（corner_config.py）的查询 API。
 > 下方 `SkillSession`（corner_skill.py）的公开方法见「交互收集」与「导出简报」。其中 `preview_brief()` 返回与
 > `export_brief()` 相同的 Markdown 简报字符串但**不落盘**，供调试预览。
 
 `build_markdown_brief` 输出一份清晰的 Markdown 简报（含「基础约束 / 已收集参数 / 产出要求」三节）。
-由 `SkillSession.export_brief()` 落盘为 `meta.brief_filename`，供 skill 主体读取后生成主持脚本。
+由 `SkillSession.export_brief()` 落盘到记忆目录（包外）的 `meta.brief_filename`，供 skill 主体读取后生成主持脚本。
 
 ## 运行期记忆（包外状态）
 
-城市与场馆的「上次选择」记在包外的一个 JSON 里，下次把那一项置顶并标「上次」。
+城市 / 场馆与「上次选的选项」记在包外的一个 JSON 里，下次把那一项置顶并标「上次」。
 
-| 项       | 值                                                                       |
-| -------- | ------------------------------------------------------------------------ |
-| 目录     | `$CORNER_STATE_DIR`；未设时 `~/.workbuddy/anchor-state/`                 |
-| 文件     | `<SKILL_NAME>-location.json`，一个包一份，同族语言包互不覆盖             |
-| 写入方   | `SkillSession.submit()`，只对来源为 `cities` / `venues` 的题             |
-| 读取方   | `city_options()` / `venue_options()`（`memory=None` 时现场读盘）         |
+| 项     | 值                                                                              |
+| ------ | ------------------------------------------------------------------------------- |
+| 目录   | `$CORNER_STATE_DIR`；未设时 `~/.workbuddy/anchor-state/`                        |
+| 文件   | `<SKILL_NAME>-memory.json`，一个包一份，同族语言包互不覆盖                      |
+| 写入方 | `SkillSession.submit()`：来源为 `cities` / `venues` 的题，以及 `level` / `scale` |
+| 读取方 | `city_options()` / `venue_options()` / `_with_last_pick()`（`memory=None` 时读盘） |
 
-结构（`known: false` 表示用户当时自填、配置里没有这个 id）：
+结构（`known: false` 表示用户当时自填、配置里没有这个 id；`answers` 只存配置 id）：
 
 ```json
 {
-  "version": 1,
-  "skill": "anchor-spanish",
-  "last_city": { "id": "paris", "label": "巴黎", "known": true },
+  "version": 2,
+  "skill": "anchor-french",
+  "last_city": { "id": "paris", "label": "…", "known": true },
   "by_scenario": {
     "museum": {
-      "city": { "id": "paris", "label": "巴黎", "known": true },
-      "venue": { "id": "louvre", "label": "卢浮宫", "known": true }
+      "city": { "id": "paris", "label": "…", "known": true },
+      "venue": { "id": "louvre", "label": "…", "known": true }
     }
-  }
+  },
+  "answers": { "museum": { "level": ["B2"], "scale": ["s_2_4"] } }
 }
 ```
 
-四条纪律：
+几条纪律：
 
 - **包内只读**：`assets/` 里不出现状态文件 —— 整包会被同步到宿主技能目录，把某台机器的偏好当资产
-  带走不合适。`corner_audit.py` 两头都拦：正文没写落点、包内多出 `*-location.json`。
+  带走不合适。`corner_audit.py` 两头都拦：正文没写落点、包内多出 `*-location.json` / `*-memory.json` /
+  `*-brief.md`。
 - **只影响排序**：置顶 + 备注，不改选项集合，也不代答（与「★ 推荐」同一条纪律）。
 - **换城市就作废**：旧场馆属于上一个城市，不跨城置顶。
-- **坏文件当没记**：缺失 / 截断 / 旧版本一律读成空记忆；写盘失败只返回 `False`，不打断 intake。
+- **按场景分桶**：`level` / `scale` 只在同一场地类型下置顶；换了场地就不掺和 —— 语法点已有「★ 推荐」
+  占着置顶位、话题在 state 里存的是标签而不是 id，这两处刻意不记。
+- **坏文件当没记**：缺失 / 截断 / 未来版本一律读成空记忆（`version` 大于 `STATE_VERSION` 就整份丢弃）；
+  旧名 `-location.json` 仍会读，读到就随下次写盘迁到新名；写盘失败只返回 `False`，不打断 intake。
+
+简报也落在同一目录：`export_brief()` 默认写到记忆目录，显式给包内路径直接抛 `ConfigError` ——
+包内只读，而「在技能包根目录执行」正是最自然的 cwd。
 
 ## JSON ↔ skill 主体数据接口与调用约定
 
@@ -390,15 +398,15 @@ loop:
         session.submit(chunk["id"], chosen_values)   # chosen = 选中项的 value(id)
 ```
 
-- `ask_next()` 一次返回**当前问题所有分组**（`Q1` 超 5 选项 → `[Q1#1, Q1#2]`）。
+- `ask_next()` 一次返回**当前问题所有分组**（如话题题超 5 选项 → `[Q7#1, Q7#2]`）。
   宿主须对**全部分组**作答后再调用下一次 `ask_next()`。
-- `submit(question_id, choices, origin="user", replace=False)`：`question_id` 形如 `Q1` 或 `Q1#2`，自动归并到父 `key`。
+- `submit(question_ref, choices, origin="user", replace=False)`：`question_ref` 可以是语义键（`topics`）或题号（`Q7` / `Q7#2`），统一归并到父 `key`。
   `choices` 是选中项的 **`value`（id）** 列表；多分组去重合并；超 `max_choices` 抛 `ConfigError`。
   `origin` 只收 `user` / `message`：置顶的「★ 推荐」是排序提示，不能当答案来源。
   `replace=True` 是「换掉已有答案」而非追加 —— 场地派生的默认话题要靠它覆盖；
-  不带它再 `submit(\"Q5\", ...)` 会追加成两个话题（`max_choices=2` 正好容得下，不报错）。
+  不带它再 `submit("topics", ...)` 会追加成两个话题（`max_choices=2` 正好容得下，不报错）。
   不接受配置里没有的 id（`allow_custom=true` 的题除外）——非法取值会静默退化成默认项。
-- `allow_random` 的 Q4：选项首位是「🎲 随机选一个」哨兵。
+- `allow_random` 的话题题：选项首位是「🎲 随机选一个」哨兵。
   `submit()` 调用 `expand_choices()` 把哨兵展开为题库随机话题、把题库 id 转为可读标签，
   用户自定义输入原样保留。
 - `auto_recommend` 的节点（`ask=false`）：由 `ask_next()` 内部调用 `auto_recommend_choices()` 填值，不向用户提问。

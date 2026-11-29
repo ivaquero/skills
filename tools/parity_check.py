@@ -97,6 +97,18 @@ BYTE_IDENTICAL_GROUPS = [
             "config filename, PDF header table)."
         ),
     },
+    {
+        "name": "anchor editor schemas (both *.schema.v1.json)",
+        "files": [
+            "assets/corner-config.schema.v1.json",
+            "assets/question-bank.schema.v1.json",
+        ],
+        "note": (
+            "byte-identical by construction: tools/sync_core.py copies them out of "
+            "anchor_core/assets/. The question-bank schema's own description promises "
+            "a repository-level guard for this; this tier is that guard."
+        ),
+    },
 ]
 
 
@@ -106,13 +118,21 @@ def check_byte_identical(forks: list[str]) -> list[str]:
     for group in BYTE_IDENTICAL_GROUPS:
         for rel in group["files"]:
             hashes = {}
-            present: list[str] = []
             for fork in forks:
-                full = ROOT / fork / rel
-                if not full.is_file():
+                if not (ROOT / fork / rel).is_file():
                     continue
-                present.append(fork)
                 hashes[fork] = _sha(_read(f"{fork}/{rel}"))
+            missing = [
+                f"{fork}/{rel}"
+                for fork in forks
+                if any((ROOT / fork / other).is_file() for other in group["files"])
+                and not (ROOT / fork / rel).is_file()
+            ]
+            if missing:
+                failures.append(
+                    f"[byte-identical] {group['name']}: {rel} missing in "
+                    f"{', '.join(missing)} — every fork in the group must carry it."
+                )
             distinct = set(hashes.values())
             if len(distinct) > 1:
                 odd = ", ".join(sorted(hashes))

@@ -1,0 +1,764 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "语言角配置 v1（corner-config）",
+  "description": "语言角技能包 assets/ 内配置文件的 JSON Schema。只描述结构与取值域，不含任何语言的具体取值：选项文案、标签、阶段名、语法点名等一概由各语言包自身的数据提供。本文件在各语言包之间逐字节一致（由仓库级守卫核对）。未列出的键被允许，以便向后兼容地扩展。",
+  "type": "object",
+  "required": [
+    "meta",
+    "constraints",
+    "grammar_points",
+    "participant_levels",
+    "scales",
+    "topic_dimensions",
+    "topic_pool",
+    "time_allocation",
+    "vocab_targets",
+    "exam",
+    "question_plan",
+    "style"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "本目录内该 schema 文件的相对路径，供编辑器做补全与实时校验。"
+    },
+    "meta": {
+      "type": "object",
+      "required": [
+        "skill_name",
+        "version",
+        "display_name",
+        "display_name_en",
+        "config_owner",
+        "source_of_truth",
+        "brief_filename",
+        "note"
+      ],
+      "properties": {
+        "skill_name": {
+          "type": "string",
+          "description": "技能名，须等于技能包目录名，也须等于脚本内的 SKILL_NAME。"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "语义化版本，须与 SKILL.md frontmatter 的 version 一致。"
+        },
+        "display_name": {
+          "type": "string",
+          "description": "面向人的技能名（产出语言）。"
+        },
+        "display_name_en": {
+          "type": "string",
+          "description": "面向人的技能名（英文）。"
+        },
+        "config_owner": {
+          "type": "string",
+          "description": "本配置的文档归属：以仓库根为基准的 SKILL.md 路径。"
+        },
+        "source_of_truth": {
+          "type": "string",
+          "description": "本配置自身以仓库根为基准的路径，声明它是唯一数据源。"
+        },
+        "brief_filename": {
+          "type": "string",
+          "pattern": "\\.md$",
+          "description": "export_brief() 落盘的简报文件名。"
+        },
+        "note": {
+          "type": "string",
+          "description": "自由说明。"
+        }
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "required": [
+        "max_participants",
+        "duration_minutes",
+        "max_grammar_primary",
+        "max_topics",
+        "level_range",
+        "level_mixed_label",
+        "ask_options_per_question",
+        "questions_max_per_call",
+        "hint_words_range"
+      ],
+      "properties": {
+        "max_participants": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "单场参与人数上限。"
+        },
+        "duration_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "单场时长（分钟），须等于 time_allocation 的分钟合计。"
+        },
+        "max_grammar_primary": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "一级语法点最多可选数。"
+        },
+        "max_topics": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "话题最多可选数。"
+        },
+        "level_range": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "允许的水平档位（产出语言的等级标签体系）。"
+        },
+        "level_mixed_label": {
+          "type": "string",
+          "description": "混合水平选项的展示标签。"
+        },
+        "ask_options_per_question": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "单个提问的选项上限；超出则按此数分组，子问题 id 形如 Q1#1。"
+        },
+        "questions_max_per_call": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "单次提问调用最多包含的问题数。"
+        },
+        "hint_words_range": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "每题提示词条数区间 [下限, 上限]；产出中每题下方另起一行给出的提示词个数须落在此区间。"
+        }
+      }
+    },
+    "grammar_points": {
+      "type": "object",
+      "description": "一级语法点 id → 节点；children 为其二级条目。Q1 取键，Q2 取依赖项的 children。",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "children"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "一级语法点 id，须与所在的键名相同。"
+          },
+          "label": {
+            "type": "string",
+            "description": "展示标签（产出语言）。"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "label"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "二级条目 id。"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "展示标签（产出语言）。"
+                }
+              }
+            },
+            "description": "二级语法条目列表。"
+          }
+        }
+      }
+    },
+    "participant_levels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/option"
+      },
+      "description": "参与者水平选项（含混合档）。"
+    },
+    "scales": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/scale"
+      },
+      "description": "规模选项。"
+    },
+    "topic_dimensions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/option"
+      },
+      "description": "话题生成维度（方法论参考），每项须带 desc。"
+    },
+    "topic_pool": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/option"
+      },
+      "description": "话题题库：选题库、随机抽取与自定义输入的共同来源，每项须带 desc。"
+    },
+    "scenarios": {
+      "type": "array",
+      "description": "Q1 场地（圆桌 / 户外 / 历史博物馆 / 艺术博物馆 / 科技博物馆）；解析层不限定取值，由各包 assets 提供。首项为默认场地。",
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    },
+    "cities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/city"
+      },
+      "description": "Q2 城市（场馆两级定位的第一级）。缺省即本包不做两级定位，问题计划里也不应出现 source='cities'。"
+    },
+    "venues": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/venue"
+      },
+      "description": "Q3 场馆：绑定「场地类型 + 城市」，并决定题库文件名（类型-城市-场馆）。缺省即本包不做两级定位。"
+    },
+    "field_visit": {
+      "type": "object",
+      "description": "实地场景（户外 / 三类博物馆）的站点参数与环节分配；整键缺省表示本包未启用实地场景，解析层与审计据此跳过，不做任何假定。",
+      "required": [
+        "applies_to",
+        "stations",
+        "minutes_per_station",
+        "questions_per_station",
+        "time_allocation"
+      ],
+      "properties": {
+        "applies_to": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "使用实地结构的场景 id；每项须在 scenarios 中已声明。"
+        },
+        "stations": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "停留站数；题库 kind=field_script 的 parts 项数须与之一致。"
+        },
+        "minutes_per_station": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "单站时长（分钟）；station_rhythm 各段合计须等于它。"
+        },
+        "questions_per_station": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "每站题数区间 [下限, 上限]；题库逐个站点核对。"
+        },
+        "station_rhythm": {
+          "type": "array",
+          "description": "单站内部的节奏（观察 / 解说 / 讨论）；各段 minutes 合计须等于 minutes_per_station，正文须逐段写出。",
+          "items": {
+            "type": "object",
+            "required": [
+              "phase",
+              "label",
+              "minutes"
+            ],
+            "properties": {
+              "phase": {
+                "type": "string",
+                "pattern": "^[a-z_]+$",
+                "description": "段标识，仅用于题库与日志。"
+              },
+              "label": {
+                "type": "string",
+                "description": "段的展示名（产出语言）。"
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "该段分钟数。"
+              }
+            }
+          }
+        },
+        "time_allocation": {
+          "type": "array",
+          "description": "实地场景的环节分配；分钟合计须等于 constraints.duration_minutes，占比合计约 1.0。",
+          "items": {
+            "$ref": "#/$defs/timeSlot"
+          }
+        }
+      }
+    },
+    "time_allocation": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/timeSlot"
+      },
+      "description": "固定时长的环节分配；分钟合计须等于 constraints.duration_minutes。"
+    },
+    "vocab_targets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "description": "水平键 → [下限, 上限] 生词量区间；键须与 participant_levels / level_range 对应。"
+    },
+    "exam": {
+      "type": "object",
+      "required": [
+        "levels",
+        "rules",
+        "rubric"
+      ],
+      "properties": {
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "本包评分体系的等级标签（产出语言的考试体系）。"
+        },
+        "rules": {
+          "type": "string",
+          "description": "等级标注规则散文，写入简报。"
+        },
+        "rubric": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rubricItem"
+          },
+          "description": "各等级的能力描述。"
+        }
+      },
+      "description": "本包的评分体系对照。"
+    },
+    "question_plan": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/questionSpec"
+      },
+      "description": "交互问题编排，驱动 intake 状态机。"
+    },
+    "style": {
+      "type": "object",
+      "required": [
+        "no_hr",
+        "no_full_line_bold",
+        "meta_as_list",
+        "output_path_template",
+        "pos_groups",
+        "phase_labels",
+        "section_labels",
+        "i18n"
+      ],
+      "properties": {
+        "no_hr": {
+          "type": "boolean",
+          "description": "为 true 时产出不得含正文 --- 分隔线。"
+        },
+        "no_full_line_bold": {
+          "type": "boolean",
+          "description": "为 true 时禁止整行加粗的伪标题。"
+        },
+        "meta_as_list": {
+          "type": "boolean",
+          "description": "为 true 时产出文档开头的基本信息（水平 / 语法点 / 话题 / 规模）写成无序列表，不用引用块。"
+        },
+        "output_path_template": {
+          "type": "string",
+          "description": "最终主持脚本的落盘路径模板，含 {topic} 占位符。"
+        },
+        "pos_groups": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "词汇表的词性分组展示名（产出语言）。"
+        },
+        "phase_labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "阶段键 → 展示名；键须与 time_allocation[].phase 一一对应。"
+        },
+        "section_labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "章节展示名。"
+        },
+        "i18n": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "简报的全部面向人文案：解析层不硬编码任何文案，占位符形如 {v} / {lo} / {hi} / {level}。"
+        }
+      },
+      "patternProperties": {
+        "^pure_[a-z]+$": {
+          "type": "boolean",
+          "description": "产出语言标志键（键名随语言包而异），仅供 SKILL.md 与人工阅读，解析层不读取。"
+        }
+      },
+      "description": "风格约定与文案。"
+    }
+  },
+  "$defs": {
+    "option": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "选项值：提交给 submit() 的 value。"
+        },
+        "label": {
+          "type": "string",
+          "description": "展示文案（产出语言）。"
+        },
+        "desc": {
+          "type": "string",
+          "description": "选项描述 / 备注，作为 AskUserQuestion 的 description。"
+        }
+      }
+    },
+    "grammarHint": {
+      "type": "object",
+      "required": [
+        "id",
+        "short"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "grammar_points 中某项或其子项的 id（一级、二级皆可）。"
+        },
+        "short": {
+          "type": "string",
+          "minLength": 1,
+          "description": "短标签（进 Q1 选项描述与 Q2 的「★ 推荐」行），不是语法点全称。"
+        }
+      },
+      "description": "场地推荐语法点：只影响 Q2 的排序与标注，不改变可选项集合。"
+    },
+    "scenario": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "选项值：提交给 submit() 的 value。"
+        },
+        "label": {
+          "type": "string",
+          "description": "展示文案（产出语言）。"
+        },
+        "desc": {
+          "type": "string",
+          "description": "场地描述；推荐摘要由解析层追加在其后。"
+        },
+        "recommended_grammar": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/grammarHint"
+          },
+          "description": "该场地的推荐语法点，按侧重排序；Q2 据此置顶并标注。缺省即不推荐。"
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "该场地的默认话题（topic_pool 的 id）；非圆桌场地据此派生并跳过 Q5。缺省即照常询问。"
+        }
+      },
+      "description": "Q1 场地：值 / 标签 / 描述 / 推荐语法点 / 默认话题。"
+    },
+    "city": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "城市值：提交给 submit() 的 value，也是题库文件名中段。"
+        },
+        "label": {
+          "type": "string",
+          "description": "展示文案（产出语言）。"
+        },
+        "note": {
+          "type": "string",
+          "description": "选项备注（如所在地区）；只进选项列表，不进简报。"
+        }
+      },
+      "description": "城市：两级定位的第一级；未收录的城市由 allow_custom 兜底。"
+    },
+    "venue": {
+      "type": "object",
+      "required": [
+        "id",
+        "scenario",
+        "city",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "场馆值：全包唯一，同时是题库文件名末段。"
+        },
+        "scenario": {
+          "type": "string",
+          "description": "所属场地类型（scenarios 的 id），决定 Q3 只在哪些场地下提问。"
+        },
+        "city": {
+          "type": "string",
+          "description": "所属城市（cities 的 id），Q3 据此过滤同城场馆。"
+        },
+        "label": {
+          "type": "string",
+          "description": "展示文案（产出语言）。"
+        },
+        "note": {
+          "type": "string",
+          "description": "选项备注（如馆藏侧重）；只进选项列表，不进简报。"
+        }
+      },
+      "description": "具体场馆：题库文件名 = 场地类型-城市-场馆，三段都取自这里（自填时 slug 化标签）。"
+    },
+    "scale": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "description": "展示文案（产出语言）。"
+        },
+        "people_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "该规模的人数下限。"
+        },
+        "people_max": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "该规模的人数上限，不得超过 constraints.max_participants。"
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "该规模的时长（分钟）。"
+        },
+        "note": {
+          "type": "string",
+          "description": "规模说明（产出语言）。"
+        }
+      }
+    },
+    "timeSlot": {
+      "type": "object",
+      "required": [
+        "phase",
+        "label",
+        "pct",
+        "minutes"
+      ],
+      "properties": {
+        "phase": {
+          "type": "string",
+          "description": "阶段键，须在 style.phase_labels 中有对应展示名。"
+        },
+        "label": {
+          "type": "string",
+          "description": "环节名（产出语言）。"
+        },
+        "pct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "占整场的比例；全部 pct 合计应约为 1.0。"
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "该环节分钟数；合计须等于 constraints.duration_minutes。"
+        }
+      }
+    },
+    "rubricItem": {
+      "type": "object",
+      "required": [
+        "level",
+        "abilities",
+        "feature"
+      ],
+      "properties": {
+        "level": {
+          "type": "string",
+          "description": "等级标签，须出现在 exam.levels 中。"
+        },
+        "abilities": {
+          "type": "string",
+          "description": "该等级可覆盖的语法能力。"
+        },
+        "feature": {
+          "type": "string",
+          "description": "该等级的典型表达特征。"
+        }
+      }
+    },
+    "questionSpec": {
+      "type": "object",
+      "required": [
+        "id",
+        "key",
+        "order",
+        "ask",
+        "type",
+        "title",
+        "header",
+        "source",
+        "max_choices",
+        "depends_on",
+        "allow_custom",
+        "mode"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^Q\\d+(#\\d+)?$",
+          "description": "问题编号（Q1–Q8），仅用于展示与日志；题量随场地加减，编号连续。"
+        },
+        "key": {
+          "type": "string",
+          "description": "语义键：写入 SkillSession.answers 的索引。"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "提问顺序。"
+        },
+        "ask": {
+          "type": "boolean",
+          "description": "是否向用户提问；false 时由 auto_recommend_choices() 自动填值。"
+        },
+        "type": {
+          "enum": [
+            "multi",
+            "single"
+          ],
+          "description": "单选 / 多选。"
+        },
+        "title": {
+          "type": "string",
+          "description": "展示标题（产出语言）。"
+        },
+        "header": {
+          "type": "string",
+          "maxLength": 12,
+          "description": "提问工具的分组标签（HEADER_MAX_LEN = 12）。"
+        },
+        "source": {
+          "type": "string",
+          "description": "选项来源表达式：grammar_points(keys) / grammar_points[chosen].children / participant_levels / scales / topic_pool / topic_dimensions / scenarios / cities / venues。"
+        },
+        "max_choices": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "最多可选数；null 表示不限。"
+        },
+        "depends_on": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "依赖的语义键，用于动态选项与跳过判断。"
+        },
+        "ask_if": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "key",
+            "in"
+          ],
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "更靠前的问题的语义键（必须是 order 更小的一题）。"
+            },
+            "in": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "description": "命中其中任一取值时才提问；未命中即整题跳过。"
+            }
+          },
+          "description": "条件提问：与 depends_on 分工不同 —— depends_on 说「选项依赖谁」，ask_if 说「问不问」。"
+        },
+        "allow_custom": {
+          "type": "boolean",
+          "description": "是否允许自定义输入。"
+        },
+        "allow_random": {
+          "type": "boolean",
+          "description": "为 true 时在选项首位追加随机哨兵项（__random__），由 expand_choices() 展开。"
+        },
+        "mode": {
+          "enum": [
+            "select",
+            "auto_recommend"
+          ],
+          "description": "select = 询问；auto_recommend = 自动推荐。"
+        }
+      }
+    }
+  }
+}

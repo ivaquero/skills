@@ -8,8 +8,9 @@
    frontmatter 只写 `name` / `description`（外加平台键 `agent_created` /
    `disable-model-invocation`）——展示字段与 `version` 都是启动时的冗余注入；
 2. 编辑器 schema：`$schema` 指向包内真实存在的 JSON Schema，且配置满足其 `required`；
-3. 文档 ↔ 配置：`SKILL.md` 中出现的取值必须与 JSON 一致（约束 / 时间
-   分配 / 词性分组 / 词汇量 / 等级标签 / 提问编排 / 话题机制 / 场景与实地参数）；
+3. 文档 ↔ 配置：`SKILL.md` 与 `references/*.md` 中出现的取值必须与 JSON 一致
+   （约束 / 时间分配 / 词性分组 / 词汇量 / 等级标签 / 提问编排 / 题号 / 场馆清单 /
+   话题机制 / 场景与实地参数）；
    版本号反过来——唯一真源是配置 `meta.version`，`SKILL.md` 不许再写一份；
 4. 内容纯度：包内不得出现其它语言的配置文件名（防止误拷他语言资产）。
 
@@ -312,33 +313,72 @@ def audit_venues(cfg: dict, md: str) -> list[str]:
 
 
 def audit_memory(cfg: dict, md: str) -> list[str]:
-    """运行期记忆：正文要写明它落在包外，且包内不许出现状态文件。
+    """运行期产物（记忆 + 简报）落包外：正文写明落点，包内不许出现它们。
 
-    记忆只是「上次选了哪个城市 / 哪个馆」，属于运行产物。它一旦写进 `assets/`，
-    整包同步到宿主技能目录时会把「某台机器上某人上次的偏好」当资产一起带走；
-    两头都拦：正文缺说明、包内多出状态文件，都算违约。
+    记忆只是「上次选了哪个城市 / 哪个馆 / 哪个水平」，简报只是这一次的参数清单，
+    都属于运行产物。写进 `assets/` 后，整包同步到宿主技能目录时会被当资产带走；
+    两头都拦：正文缺说明、包内多出这些文件，都算违约。
+
+    简报也在这里：`export_brief()` 原先把文件写进 `cwd`，而正文让你「在技能包
+    根目录执行」—— 默认路径正好落在包内。
     """
     tag = f"[{SKILL_NAME}/{LANG}]"
     fails: list[str] = []
-    if not (cfg.get("venues") or []):
-        return fails
-    name = f"{SKILL_NAME}-location.json"
-    if name not in md:
-        fails.append(
-            f'{tag} 正文缺记忆文件名 "{name}"（城市 / 场馆的「上次选择」落点）'
-        )
-    if "CORNER_STATE_DIR" not in md:
-        fails.append(f"{tag} 正文缺 CORNER_STATE_DIR（记忆目录改道用的环境变量）")
-    stray = sorted(p.name for p in assets_dir().glob("*-location.json") if p.is_file())
+    if cfg.get("venues"):
+        name = f"{SKILL_NAME}-memory.json"
+        if name not in md:
+            fails.append(f'{tag} 正文缺记忆文件名 "{name}"（上次选择的落点）')
+        if "CORNER_STATE_DIR" not in md:
+            fails.append(f"{tag} 正文缺 CORNER_STATE_DIR（记忆目录改道用的环境变量）")
+    patterns = ("*-location.json", "*-memory.json", "*-brief.md")
+    stray = sorted(
+        p.name
+        for pattern in patterns
+        for p in assets_dir().glob(pattern)
+        if p.is_file()
+    )
     if stray:
-        fails.append(f"{tag} 包内出现运行期状态文件 {stray}；记忆应落在包外")
+        fails.append(f"{tag} 包内出现运行期文件 {stray}；记忆与简报都应落在包外")
+    return fails
+
+
+def audit_reference_refs(cfg: dict, docs: dict[str, str]) -> list[str]:
+    """`references/*.md` ↔ 配置：题号必须存在，场馆清单必须齐。
+
+    `SKILL.md` 有逐项审计，参考文档原先无人看守：上一轮「六问变八问」之后，
+    题号在 `corner-architecture.md` 里整体过期、场馆名还停在改名之前，而所有闸门
+    照样是绿的。两条便宜但有效的规则：
+
+    - 出现的 `Qn` 必须是 `question_plan` 里真有的题号（`Q1#2` 归到 `Q1`）；
+    - `field-visit.md` 必须列全配置里的每个场馆 —— 它是场馆清单的落点，加了一个
+      馆而正文没加，宿主就会对着缺失的清单自造路线。
+    """
+    tag = f"[{SKILL_NAME}/{LANG}]"
+    fails: list[str] = []
+    ids = sorted(str(q.get("id")) for q in (cfg.get("question_plan") or []))
+    known = [str(v.get("label") or "") for v in (cfg.get("venues") or [])]
+    for name, text in sorted(docs.items()):
+        body = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+        for m in sorted(set(re.findall(r"\bQ(\d+)\b", body)), key=int):
+            if f"Q{m}" not in ids:
+                fails.append(
+                    f"{tag} references/{name} 引用了不存在的题号 Q{m}；"
+                    f"现有 {ids}。题号会随加题顺延，正文请改用语义键。"
+                )
+        if name == "field-visit.md" and known:
+            missing = [label for label in known if label not in body]
+            if missing:
+                fails.append(
+                    f"{tag} references/{name} 缺场馆 {missing}；"
+                    "配置加馆后这张清单也要跟着加"
+                )
     return fails
 
 
 def audit_grammar_hints(cfg: dict, md: str) -> list[str]:
     """场地推荐语法点：正文必须有按场地分行的表，行内逐条兑现配置的 short。
 
-    推荐只是排序提示，拼错不会让任何脚本报错 —— 只会让 Q2 的「★ 推荐」静默
+    推荐只是排序提示，拼错不会让任何脚本报错 —— 只会让「★ 推荐」静默
     消失。故在此把「配置里的 short」与「正文表格同一行的文字」对上：写漏一个
     标签、漏掉一个场地，都在这里变红。
 
@@ -531,7 +571,7 @@ def audit(cfg: dict, md: str) -> list[str]:
     # 9) 话题机制：题库 + 随机 + 自定义
     pool = cfg.get("topic_pool", [])
     if not pool:
-        fails.append(f"{tag} topic_pool 为空，Q4 无题可选")
+        fails.append(f"{tag} topic_pool 为空，话题题无题可选")
     else:
         if "topic_pool" not in md:
             fails.append(f"{tag} 配置了 topic_pool，但 {SKILL_MD_NAME} 未提及该键")
@@ -654,9 +694,17 @@ def main() -> int:
     if err:
         return _report([f"[{SKILL_NAME}] {err}"], code=2)
     fails: list[str] = []
+    refs: dict[str, str] = {}
+    for path in sorted((skill_root() / "references").glob("*.md")):
+        text, ref_err = _read(path, "参考文档")
+        if ref_err:
+            fails.append(f"[{SKILL_NAME}] {ref_err}")
+        else:
+            refs[path.name] = text
     fails.extend(audit_schema(cfg))
     fails.extend(audit_identity(cfg, md))
     fails.extend(audit(cfg, md))
+    fails.extend(audit_reference_refs(cfg, refs))
     fails.extend(audit_banks(cfg))
     notes: list[str] = []
     remote = _remote_schema_ref(cfg)
