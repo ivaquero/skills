@@ -14,6 +14,7 @@
 | 调味料的钠含量、占每日上限多少                         | `data/sodium.json` 的 `items[]`        |
 | 单包基准价、渠道 / 地区 / 季节 / 天气系数、损耗率      | `data/market.json`                     |
 | 热量怎么算、盐钠怎么换、一餐基准是多少                 | `scripts/rules.py`，运行即打印全部数值 |
+| 保鲜期怎么折成处理时限、哪些项必须分装                 | `scripts/shelf.py`，运行即自检         |
 
 ## 关联关系
 
@@ -38,6 +39,10 @@ overseas.seasonings[].id         ←  sodium.items[].overseasId
 - **区间一律写成 `[min, max]`**，等值也写 `[2, 2]`，便于脚本统一解析。
 - `schemaVersion` 为单调整数，结构有破坏性改动时 +1。
 - `_notes` 字段自描述枚举含义（`storage.method`、`line`、`portability`、`role`）。
+- `storage` 是嵌套对象：`method` 为买回后的第一处置，`shelfLife` 给 `room` / `fridge` /
+  `freezer` 三个温区的天数（`null` 表示该温区不适用或不推荐），`afterOpen` 给开封后的
+  同温区天数（可省），`risk` 取 `high` / `medium` / `low`。折价系数在 `storageBasis`。
+  **`shelfLife` 里主温区那一档与原 `maxDays` 由 `gen.py` 强制一致**，改一处不改另一处会直接报错。
 - `generatedFrom` 指回 `references/` 里的文件，说明数据从哪来。
 - **派生值不手写**：`nutrition.kcalPerMeal`、`sodiumMg`、`percentOfDailyLimit`、菜谱的 `role`
   与 `proteinAdequate` 都由脚本从上游字段折算，改上游就自动跟着变。
@@ -52,6 +57,7 @@ overseas.seasonings[].id         ←  sodium.items[].overseasId
 | `scripts/query.py`      | `ingredients` / `recipes` / `plan`             | 不写文件，筛菜                         | 要按约束找菜                 |
 | `scripts/compose.py`    | `ingredients` / `recipes` / `plan`             | 不写文件，组一餐                       | 要「今晚吃什么」             |
 | `scripts/price.py`      | `market.json`、`ingredients.json`、`plan.json` | 不写文件，折价与自检                   | 要金额、要判断这周换什么     |
+| `scripts/shelf.py`      | `ingredients.json`、`plan.json`                | 不写文件，时限与分装清单               | 要处理时限、要分装清单       |
 | `scripts/selfcheck.py`  | 全部                                           | 不写文件，自检                         | 改完数据或脚本               |
 
 全部只用标准库，路径都从 `Path(__file__)` 推出来，换机器不用改。
@@ -84,6 +90,12 @@ python scripts/price.py quote --item leafy-greens --month 12 --weather coldwave
 
 # 7 月高温，哪个品类该换、哪个该囤
 python scripts/price.py rank --month 7 --weather heat
+
+# 第 5 周采购按处理时限排，先吃哪几样
+python scripts/shelf.py week --week 5
+
+# 第 5 周哪些必须拆袋冷冻、大致分几袋
+python scripts/shelf.py split --week 5
 ```
 
 ```python
@@ -103,5 +115,6 @@ rules.meal_anchor({...})         # 一餐锚点，传每 100 g 热量表
 2. 跑 `gen.py`，再跑 `build_plan.py`。
 3. 跑 `selfcheck.py`，它会校验 id 闭合、计划不变式与钠的折算。
    动过价格表的话，再跑 `python scripts/price.py --check` 核价格表与采购表是否闭合。
+   动过保鲜期的话，再跑 `python scripts/shelf.py` 核温区天数与采购项是否闭合。
 
 反过来（先改 JSON 再补 gen.py）下次重跑就被覆盖了——JSON 是产物，不是源。

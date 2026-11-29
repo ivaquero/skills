@@ -25,10 +25,10 @@ rec = json.loads((DATA / "recipes.json").read_text(encoding="utf-8"))
 # ---------------------------------------------------------------- 规则常量
 # 来源：references/constraints.md 餐盘模型与热量锚点、references/seasoning.md 盐预算、
 # references/semi.md 半成品时点
-KCAL_PER_MEAL = ing["servingBasis"]["kcalPerMealExample"]          # 565
-PROTEIN_PER_MEAL_G = ing["servingBasis"]["protein_g"]              # [100, 150] 生重
-SALT_PER_DAY_G = ing["servingBasis"]["salt_g_perDay"]              # 5
-SODIUM_PER_DAY_MG = rules.salt_to_sodium(SALT_PER_DAY_G)           # 2000
+KCAL_PER_MEAL = ing["servingBasis"]["kcalPerMealExample"]  # 565
+PROTEIN_PER_MEAL_G = ing["servingBasis"]["protein_g"]  # [100, 150] 生重
+SALT_PER_DAY_G = ing["servingBasis"]["salt_g_perDay"]  # 5
+SODIUM_PER_DAY_MG = rules.salt_to_sodium(SALT_PER_DAY_G)  # 2000
 # 一餐两到三道菜分摊全天钠预算 → 单菜上限 800 mg（≈ 2 g 盐）
 SODIUM_MAX_PER_DISH_MG = 800
 # 100 g 生蛋白 ≈ 20 g 蛋白，故 20 g 是一道菜算「主菜」的下限
@@ -39,10 +39,17 @@ MAX_RECIPES_PER_WEEK = 7
 SEMI_FROM_WEEK = 7
 
 GROUP_LABEL = {
-    "egg": "鸡蛋", "poultry": "禽肉", "red-meat": "红肉", "fish": "鱼与水产",
-    "vegetable": "蔬菜", "staple": "主食",
-    "semi-B": "装配类", "semi-C": "拆包类", "semi-A": "即热类",
+    "egg": "鸡蛋",
+    "poultry": "禽肉",
+    "red-meat": "红肉",
+    "fish": "鱼与水产",
+    "vegetable": "蔬菜",
+    "staple": "主食",
+    "semi-B": "装配类",
+    "semi-C": "拆包类",
+    "semi-A": "即热类",
 }
+
 
 # ---------------------------------------------------------------- 训练块
 class Block(TypedDict):
@@ -86,9 +93,17 @@ BLOCKS: list[Block] = [
         "skills": ["干式盐渍", "肉末炒散", "皮朝下煎"],
         "acceptance": "三文鱼皮完整、酥脆、能整片掀起；猪排切开略带粉色但不渗血水",
         "diagnostics": [
-            ("猪排发硬", "火太大外表焦内部生，或没静置", "中火慢煎，静置时间为煎的一半"),
+            (
+                "猪排发硬",
+                "火太大外表焦内部生，或没静置",
+                "中火慢煎，静置时间为煎的一半",
+            ),
             ("肉末结块", "下锅就翻", "摊平不动 1 分钟再划散"),
-            ("鱼皮粘锅破皮", "皮有水 / 锅温不够 / 翻太早", "擦干 + 充分预热 + 等 4 分钟"),
+            (
+                "鱼皮粘锅破皮",
+                "皮有水 / 锅温不够 / 翻太早",
+                "擦干 + 充分预热 + 等 4 分钟",
+            ),
             ("番茄酱发酸", "番茄没炒透", "番茄膏与油同炒 30 秒再加番茄"),
         ],
     },
@@ -130,10 +145,26 @@ BLOCKS: list[Block] = [
 ]
 
 SAUCES = [
-    {"name": "油醋汁", "ratio": "橄榄油 10 ml + 醋 5 ml + 芥末 2 g + 盐 0.5 g", "pair": "所有生菜、焯蔬菜"},
-    {"name": "柠檬胡椒", "ratio": "柠檬汁 10 ml + 橄榄油 10 ml + 黑胡椒", "pair": "鱼、鸡胸"},
-    {"name": "蒜香酸奶", "ratio": "无糖酸奶 50 g + 蒜泥 + 柠檬 + 盐 0.3 g", "pair": "烤肉、烤蔬菜"},
-    {"name": "番茄底", "ratio": "番茄膏 5 g + 橄榄油 + 蒜 + 煮面水", "pair": "意面、炖菜"},
+    {
+        "name": "油醋汁",
+        "ratio": "橄榄油 10 ml + 醋 5 ml + 芥末 2 g + 盐 0.5 g",
+        "pair": "所有生菜、焯蔬菜",
+    },
+    {
+        "name": "柠檬胡椒",
+        "ratio": "柠檬汁 10 ml + 橄榄油 10 ml + 黑胡椒",
+        "pair": "鱼、鸡胸",
+    },
+    {
+        "name": "蒜香酸奶",
+        "ratio": "无糖酸奶 50 g + 蒜泥 + 柠檬 + 盐 0.3 g",
+        "pair": "烤肉、烤蔬菜",
+    },
+    {
+        "name": "番茄底",
+        "ratio": "番茄膏 5 g + 橄榄油 + 蒜 + 煮面水",
+        "pair": "意面、炖菜",
+    },
 ]
 
 # 第 0 周还没有菜可做，采购是为后面两周铺料；这项无法从菜谱推导，故固定
@@ -160,7 +191,10 @@ def fmt(o, ind=0):
             return "{}"
         if len(o) <= 3 and all(_flat(v) for v in o.values()):
             return json.dumps(o, ensure_ascii=False)
-        parts = [f'{sp}  {json.dumps(k, ensure_ascii=False)}: {fmt(v, ind + 1).lstrip()}' for k, v in o.items()]
+        parts = [
+            f"{sp}  {json.dumps(k, ensure_ascii=False)}: {fmt(v, ind + 1).lstrip()}"
+            for k, v in o.items()
+        ]
         return "{\n" + ",\n".join(parts) + f"\n{sp}}}"
     if isinstance(o, list):
         if not o:
@@ -190,14 +224,13 @@ class Week(TypedDict, total=False):
 
 def sorter(block):
     """块内排序：先按块里声明的组顺序，再按做法时长，最后按 id。"""
+
     def key(rid):
         r = RECIPE[rid]
         g = r["group"]
-        if g in block["groups"]:
-            rank = block["groups"].index(g)
-        else:
-            rank = 99
+        rank = block["groups"].index(g) if g in block["groups"] else 99
         return (rank, r["minutes"], r["id"])
+
     return key
 
 
@@ -207,22 +240,24 @@ def chunk(seq, n):
     out, i = [], 0
     for k in range(n):
         step = size + (1 if k < extra else 0)
-        out.append(seq[i:i + step])
+        out.append(seq[i : i + step])
         i += step
     return out
 
 
-weeks: list[Week] = [{
-    "week": 0,
-    "theme": "基础设施",
-    "skills": ["分装冷冻", "定量取盐", "冰箱分区"],
-    "recipes": [],
-    "purchase": [{"item": i, "units": 1, "note": "铺料"} for i in INFRA_PURCHASE],
-    "equipmentBatches": ["batch-1"],
-    "acceptance": "冷冻室有 ≥ 6 袋标注日期的分装，且能不看标签说出每袋是什么",
-    "diagnostics": [],
-    "stats": None,
-}]
+weeks: list[Week] = [
+    {
+        "week": 0,
+        "theme": "基础设施",
+        "skills": ["分装冷冻", "定量取盐", "冰箱分区"],
+        "recipes": [],
+        "purchase": [{"item": i, "units": 1, "note": "铺料"} for i in INFRA_PURCHASE],
+        "equipmentBatches": ["batch-1"],
+        "acceptance": "冷冻室有 ≥ 6 袋标注日期的分装，且能不看标签说出每袋是什么",
+        "diagnostics": [],
+        "stats": None,
+    }
+]
 
 week_no = 0
 for b in BLOCKS:
@@ -235,19 +270,35 @@ for b in BLOCKS:
         week_no += 1
         groups = [RECIPE[x]["group"] for x in part]
         dominant = max(set(groups), key=groups.count)
-        theme = b["theme"] if len(set(b["groups"])) == 1 else f'{b["theme"]}（{GROUP_LABEL[dominant]}）'
-        weeks.append({
-            "week": week_no,
-            "theme": theme,
-            "skills": b["skills"],
-            "recipes": part,
-            "equipmentBatches": [],
-            "acceptance": b["acceptance"],
-            "diagnostics": [{"symptom": s, "cause": c, "fix": f} for (s, c, f) in b["diagnostics"]],
-        })
+        theme = (
+            b["theme"]
+            if len(set(b["groups"])) == 1
+            else f"{b['theme']}（{GROUP_LABEL[dominant]}）"
+        )
+        weeks.append(
+            {
+                "week": week_no,
+                "theme": theme,
+                "skills": b["skills"],
+                "recipes": part,
+                "equipmentBatches": [],
+                "acceptance": b["acceptance"],
+                "diagnostics": [
+                    {"symptom": s, "cause": c, "fix": f}
+                    for (s, c, f) in b["diagnostics"]
+                ],
+            }
+        )
 
 # 半成品不得早于规则周次
-first_semi = min((w["week"] for w in weeks if any(RECIPE[r]["line"] == "semi" for r in w["recipes"])), default=None)
+first_semi = min(
+    (
+        w["week"]
+        for w in weeks
+        if any(RECIPE[r]["line"] == "semi" for r in w["recipes"])
+    ),
+    default=None,
+)
 assert first_semi is None or first_semi >= SEMI_FROM_WEEK, first_semi
 
 
@@ -265,13 +316,15 @@ def purchase_of(ids):
     for iid, g in sorted(need.items(), key=lambda kv: (-kv[1], kv[0])):
         pack = ITEM[iid]["pack"]
         mid = sum(pack["netG"]) / 2
-        rows.append({
-            "item": iid,
-            "needG": round(g),
-            "units": max(1, math.ceil(g / mid)),
-            "packUnit": pack["unit"],
-            "packNetG": pack["netG"],
-        })
+        rows.append(
+            {
+                "item": iid,
+                "needG": round(g),
+                "units": max(1, math.ceil(g / mid)),
+                "packUnit": pack["unit"],
+                "packNetG": pack["netG"],
+            }
+        )
     return rows
 
 
@@ -279,7 +332,11 @@ def stats_of(ids):
     if not ids:
         return None
     nuts = [RECIPE[x]["nutrition"] for x in ids]
-    weak = [x for x in ids if RECIPE[x]["role"] == "main" and not RECIPE[x]["proteinAdequate"]]
+    weak = [
+        x
+        for x in ids
+        if RECIPE[x]["role"] == "main" and not RECIPE[x]["proteinAdequate"]
+    ]
     return {
         "dishes": len(ids),
         "main": sum(1 for x in ids if RECIPE[x]["role"] == "main"),
@@ -300,7 +357,8 @@ for w in weeks:
         w["purchase"] = purchase_of(w["recipes"])
     w["stats"] = stats_of(w["recipes"])
     w["checks"] = {
-        "sodiumWithinBudget": (w["stats"] or {}).get("sodiumAvg", 0) <= SODIUM_MAX_PER_DISH_MG,
+        "sodiumWithinBudget": (w["stats"] or {}).get("sodiumAvg", 0)
+        <= SODIUM_MAX_PER_DISH_MG,
         "weakMains": (w["stats"] or {}).get("weakMains", 0),
         "semiAllowed": w["week"] >= SEMI_FROM_WEEK
         or not any(RECIPE[x]["line"] == "semi" for x in w["recipes"]),
@@ -308,7 +366,12 @@ for w in weeks:
 
 plan = {
     "schemaVersion": 2,
-    "generatedFrom": ["references/constraints.md", "references/menu.md", "ingredients.json", "recipes.json"],
+    "generatedFrom": [
+        "references/constraints.md",
+        "references/menu.md",
+        "ingredients.json",
+        "recipes.json",
+    ],
     "standards": {
         "kcalPerMeal": KCAL_PER_MEAL,
         "proteinPerMealG": PROTEIN_PER_MEAL_G,
@@ -335,5 +398,6 @@ plan = {
     ],
 }
 (DATA / "plan.json").write_text(fmt(plan) + "\n", encoding="utf-8")
-print(f"wrote plan.json: {(DATA / 'plan.json').stat().st_size} bytes, {len(weeks)} weeks")
-
+print(
+    f"wrote plan.json: {(DATA / 'plan.json').stat().st_size} bytes, {len(weeks)} weeks"
+)

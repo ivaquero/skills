@@ -104,7 +104,13 @@ def compose(
                     continue
                 if t["proteinG"] < protein_min:
                     continue
-                key = (abs(t["kcal"] - target_kcal), t["sodiumMg"], p["id"], v1["id"], v2["id"])
+                key = (
+                    abs(t["kcal"] - target_kcal),
+                    t["sodiumMg"],
+                    p["id"],
+                    v1["id"],
+                    v2["id"],
+                )
                 if best is None or key < best[0]:
                     best = (key, [p, v1, v2, s], t, relax)
             if best is not None:
@@ -147,12 +153,12 @@ def render(dishes, t, target_kcal, protein_min, sodium_per_dish, sodium_meal_cap
             f"  蛋白 {n['proteinG']:>4.1f} g  钠 {n['sodiumMg']:>4} mg"
         )
     sauce = pick_sauce(dishes)
-    lines.append(f'  酱汁  {sauce["name"]}：{sauce["ratio"]}')
+    lines.append(f"  酱汁  {sauce['name']}：{sauce['ratio']}")
     lines.append("")
     lines.append(
-        f'  合计 {t["servingG"]} g · {t["kcal"]} kcal · 蛋白 {t["proteinG"]} g'
-        f' · 钠 {t["sodiumMg"]} mg（日上限 {round(t["sodiumMg"] / sodium_meal_cap * 100)}%）'
-        f' · 最长一道 {t["minutes"]} 分钟'
+        f"  合计 {t['servingG']} g · {t['kcal']} kcal · 蛋白 {t['proteinG']} g"
+        f" · 钠 {t['sodiumMg']} mg（日上限 {round(t['sodiumMg'] / sodium_meal_cap * 100)}%）"
+        f" · 最长一道 {t['minutes']} 分钟"
     )
     lines.append(
         f"  {judge(t, dishes, target_kcal, protein_min, sodium_per_dish, sodium_meal_cap)}"
@@ -169,15 +175,17 @@ def judge(t, dishes, target_kcal, protein_min, sodium_per_dish, sodium_meal_cap)
     if abs(dev) > 15:
         top = max(dishes, key=lambda r: r["nutrition"]["kcal"])
         n = top["nutrition"]
-        why = f'其中油 {n["oilMl"]:g} ml' if n["oilMl"] >= 10 else "问题在主料不在油"
+        why = f"其中油 {n['oilMl']:g} ml" if n["oilMl"] >= 10 else "问题在主料不在油"
         parts.append(
-            f'热量偏{dev:+d}%（{t["kcal"]} vs 锚点 {target_kcal}），最大一项是'
-            f'{top["name"]} {n["kcal"]} kcal，{why}',
+            f"热量偏{dev:+d}%（{t['kcal']} vs 锚点 {target_kcal}），最大一项是"
+            f"{top['name']} {n['kcal']} kcal，{why}",
         )
     if t["proteinG"] < protein_min:
-        parts.append(f'蛋白差 {protein_min - t["proteinG"]:.1f} g，补一枚蛋而不是补饭')
+        parts.append(f"蛋白差 {protein_min - t['proteinG']:.1f} g，补一枚蛋而不是补饭")
     if t["maxDishSodium"] > sodium_per_dish:
-        parts.append(f'单菜钠 {t["maxDishSodium"]} mg 超上限，按减油 → 换主食 → 减芝士调')
+        parts.append(
+            f"单菜钠 {t['maxDishSodium']} mg 超上限，按减油 → 换主食 → 减芝士调"
+        )
     if not parts:
         parts.append("热量在锚点 15% 内、蛋白达标、单菜钠未超")
     share = round(t["sodiumMg"] / sodium_meal_cap * 100)
@@ -217,7 +225,9 @@ def main(argv=None):
     meal_cap = standards["sodiumMgPerDay"]
     have = [i.strip() for i in a.have.split(",")] if a.have else None
 
-    dishes, relax, t = compose(a.kcal, a.protein, per_dish, meal_cap, a.minutes, have, a.allow_semi)
+    dishes, relax, t = compose(
+        a.kcal, a.protein, per_dish, meal_cap, a.minutes, have, a.allow_semi
+    )
     if not dishes:
         print(f"凑不出一餐：{diagnose(have, a.allow_semi)}")
         return 1
@@ -227,9 +237,13 @@ def main(argv=None):
         "sodium": "库里的组合都超过单餐钠额度，已放宽钠——这一餐只吃一半，或配无盐蔬菜",
     }[relax]
     if a.json:
-        import json
-
-        print(json.dumps({"dishes": dishes, "totals": t, "relax": relax}, ensure_ascii=False, indent=1))
+        print(
+            json.dumps(
+                {"dishes": dishes, "totals": t, "relax": relax},
+                ensure_ascii=False,
+                indent=1,
+            )
+        )
     else:
         print(render(dishes, t, a.kcal, a.protein, per_dish, meal_cap, note))
     return 0

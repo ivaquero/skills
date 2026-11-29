@@ -30,10 +30,10 @@ KJ_PER_KCAL = 4.184
 CONVECTION_DELTA_C = 20
 
 # ---------------------------------------------------------------- 盐的预算
-DAILY_SALT_G = 5            # WHO 上限，克/天
-DISH_SALT_G = 1.0           # 常规每道菜的额度
-DISH_SALT_G_HEAVY = 1.2     # 全天唯一一次「重味」可以用到这个数
-SALT_SPOON_G = 2.0          # 2 g 平勺，一平勺 = 2 g 盐
+DAILY_SALT_G = 5  # WHO 上限，克/天
+DISH_SALT_G = 1.0  # 常规每道菜的额度
+DISH_SALT_G_HEAVY = 1.2  # 全天唯一一次「重味」可以用到这个数
+SALT_SPOON_G = 2.0  # 2 g 平勺，一平勺 = 2 g 盐
 
 # ---------------------------------------------------------------- 餐盘模型
 # 一餐的标准配置：蛋白 125 g、蔬菜 200 g、生米 70 g、油 10 ml
@@ -101,7 +101,12 @@ def meal_anchor(kcal_by_id):
         parts.append({"id": iid, "role": role, "grams": grams, "kcal": round(k)})
     oil = oil_kcal(PLATE_OIL_ML)
     total += oil
-    return {"kcal": round(total), "parts": parts, "oilMl": PLATE_OIL_ML, "oilKcal": round(oil)}
+    return {
+        "kcal": round(total),
+        "parts": parts,
+        "oilMl": PLATE_OIL_ML,
+        "oilKcal": round(oil),
+    }
 
 
 def knobs(kcal_by_id):
@@ -144,10 +149,15 @@ def pizza_account(grams=300, na_per_100g=(500, 700)):
     return {
         "grams": grams,
         "sodiumMg": [round(total[0]), round(total[1])],
-        "saltG": [round(sodium_to_salt(total[0]), 1), round(sodium_to_salt(total[1]), 1)],
+        "saltG": [
+            round(sodium_to_salt(total[0]), 1),
+            round(sodium_to_salt(total[1]), 1),
+        ],
         "halfSodiumMg": [round(total[0] / 2), round(total[1] / 2)],
-        "shareOfDailyLimit": [round(total[0] / salt_to_sodium(DAILY_SALT_G) * 100),
-                              round(total[1] / salt_to_sodium(DAILY_SALT_G) * 100)],
+        "shareOfDailyLimit": [
+            round(total[0] / salt_to_sodium(DAILY_SALT_G) * 100),
+            round(total[1] / salt_to_sodium(DAILY_SALT_G) * 100),
+        ],
     }
 
 
@@ -187,12 +197,14 @@ def asian_dependency():
         ("semiProducts", "半成品", 0),
     ):
         rows = ov[key]
-        out.append({
-            "layer": label,
-            "total": len(rows),
-            "asianStore": sum(1 for r in rows if r["asianStore"]),
-            "dropped": drop,
-        })
+        out.append(
+            {
+                "layer": label,
+                "total": len(rows),
+                "asianStore": sum(1 for r in rows if r["asianStore"]),
+                "dropped": drop,
+            }
+        )
     return out
 
 
@@ -200,35 +212,53 @@ def asian_dependency():
 def report():
     ing = _load("ingredients.json")
     kcal = {i["id"]: i["nutrition"]["kcalPer100g"] for i in ing["items"]}
-    kcal |= {p["id"]: p["nutrition"]["kcalPer100g"] for p in ing["pantry"] if p["edible"]}
+    kcal |= {
+        p["id"]: p["nutrition"]["kcalPer100g"] for p in ing["pantry"] if p["edible"]
+    }
 
     a = meal_anchor(kcal)
-    print(f"一餐基准 {a['kcal']} kcal —— " + " + ".join(
-        f"{p['role']} {p['grams']} g（{p['kcal']}）" for p in a["parts"]
-    ) + f" + 油 {a['oilMl']} ml（{a['oilKcal']}）")
-    print("三个旋钮：" + "，".join(
-        f"{k['action']} {k['deltaKcal']:+d}" for k in knobs(kcal)
-    ))
+    print(
+        f"一餐基准 {a['kcal']} kcal —— "
+        + " + ".join(f"{p['role']} {p['grams']} g（{p['kcal']}）" for p in a["parts"])
+        + f" + 油 {a['oilMl']} ml（{a['oilKcal']}）"
+    )
+    print(
+        "三个旋钮："
+        + "，".join(f"{k['action']} {k['deltaKcal']:+d}" for k in knobs(kcal))
+    )
 
     b = salt_budget()
-    print(f"盐预算：每天 {b['dailyG']} g（{b['dailyMg']} mg），"
-          f"常规每道菜 {b['dishG']} g，重味 {b['heavyDishG']} g（{b['heavyDishMg']} mg）")
+    print(
+        f"盐预算：每天 {b['dailyG']} g（{b['dailyMg']} mg），"
+        f"常规每道菜 {b['dishG']} g，重味 {b['heavyDishG']} g（{b['heavyDishMg']} mg）"
+    )
 
     p = pizza_account()
-    print(f"披萨钠账：{p['grams']} g 整张 {p['sodiumMg'][0]}–{p['sodiumMg'][1]} mg 钠"
-          f"（{p['saltG'][0]}–{p['saltG'][1]} g 盐，日上限的 {p['shareOfDailyLimit'][0]}–{p['shareOfDailyLimit'][1]}%），"
-          f"切半后 {p['halfSodiumMg'][0]}–{p['halfSodiumMg'][1]} mg")
+    print(
+        f"披萨钠账：{p['grams']} g 整张 {p['sodiumMg'][0]}–{p['sodiumMg'][1]} mg 钠"
+        f"（{p['saltG'][0]}–{p['saltG'][1]} g 盐，日上限的 {p['shareOfDailyLimit'][0]}–{p['shareOfDailyLimit'][1]}%），"
+        f"切半后 {p['halfSodiumMg'][0]}–{p['halfSodiumMg'][1]} mg"
+    )
 
     for row in asian_dependency():
-        print(f"亚超依赖 · {row['layer']}：{row['asianStore']}/{row['total']}"
-              + (f"，弃用 {row['dropped']} 项" if row["dropped"] else "，不弃用任何一项"))
+        print(
+            f"亚超依赖 · {row['layer']}：{row['asianStore']}/{row['total']}"
+            + (f"，弃用 {row['dropped']} 项" if row["dropped"] else "，不弃用任何一项")
+        )
 
     top = sodium_rank()
-    print("钠密度（mg/100 g）：" + " > ".join(f"{x['name']} {x['sodiumMgPer100g'][1]}" for x in top[:4]))
+    print(
+        "钠密度（mg/100 g）："
+        + " > ".join(f"{x['name']} {x['sodiumMgPer100g'][1]}" for x in top[:4])
+    )
 
-    print(f"温度：200 ℃ 上下火在风扇烤箱上设 {oven_setting(200)} ℃；对照 "
-          + "；".join(f"{r['use']} {r['conventionalC']}/{r['fanC']} ℃（{r['fahrenheit']} ℉）"
-                      for r in oven_table()))
+    print(
+        f"温度：200 ℃ 上下火在风扇烤箱上设 {oven_setting(200)} ℃；对照 "
+        + "；".join(
+            f"{r['use']} {r['conventionalC']}/{r['fanC']} ℃（{r['fahrenheit']} ℉）"
+            for r in oven_table()
+        )
+    )
 
 
 if __name__ == "__main__":

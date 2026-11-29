@@ -73,9 +73,7 @@ def select(
             need = {i["id"] for i in r["ingredients"]} - skip
             if not need <= stock:
                 return False
-        if text is not None and text not in (r["name"] + r["key"] + r["method"]):
-            return False
-        return True
+        return text is None or text in (r["name"] + r["key"] + r["method"])
 
     rows = [r for r in items if keep(r)]
     return sorted(rows, key=lambda r: (r["minutes"], -r["portability"], r["id"]))
@@ -100,21 +98,21 @@ def main_table(rows):
     cells = [head]
     for r in rows:
         n = r["nutrition"]
-        cells.append([
-            r["name"],
-            r["group"],
-            str(r["minutes"]),
-            str(r["portability"]),
-            str(n["kcal"]),
-            f'{n["proteinG"]:g}',
-            str(n["sodiumMg"]),
-        ])
+        cells.append(
+            [
+                r["name"],
+                r["group"],
+                str(r["minutes"]),
+                str(r["portability"]),
+                str(n["kcal"]),
+                f"{n['proteinG']:g}",
+                str(n["sodiumMg"]),
+            ]
+        )
     widths = [max(width(c[i]) for c in cells) for i in range(len(head))]
     out = []
     for k, c in enumerate(cells):
-        line = "  ".join(
-            pad(x, widths[i], right=i > 1) for i, x in enumerate(c)
-        )
+        line = "  ".join(pad(x, widths[i], right=i > 1) for i, x in enumerate(c))
         out.append(line)
         if k == 0:
             out.append("  ".join("-" * w for w in widths))
