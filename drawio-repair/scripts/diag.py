@@ -1,0 +1,134 @@
+"""一次诊断：这个 .drawio 有哪些病、数量多少、最坏在哪。
+
+输出五组指标，对应五种修法：
+
+| 指标 | 含义 | 对应修法 |
+| --- | --- | --- |
+| bare edges | 没有 source/target 的悬空折线 | ``fix_bare_edges.py`` |
+| perimeter flags | 残留的 ``exitPerimeter/entryPerimeter`` | ``fix_anchors.py`` |
+| slanted edges | 斜段超过 ``--min-diag`` 的边 | ``fix_ortho.py`` |
+| oversize boxes | 比文字宽出 ``--min-slack`` 且超过 ``--min-ratio`` 倍的框 | ``fix_width.py`` |
+| align=left labels | 继承自 svg2drawio 的左对齐标签 | ``fix_labels.py`` |
+
+只读不写；退出码 0 表示读成功（有病也返回 0），2 表示输入不可读。
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import xml.etree.ElementTree as ET
+from collections import Counter
+from pathlib import Path
+
+from fix_ortho import box_points, longest_slanted
+from fix_width import legend_ids, measure, parse_style
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--src", required=True)
+    ap.add_argument("--font-dir", default=None)
+    ap.add_argument("--min-diag", type=float, default=20.0)
+    ap.add_argument("--min-slack", type=float, default=35.0)
+    ap.add_argument("--min-ratio", type=float, default=1.30)
+    ap.add_argument("--right", type=float, default=None, help="右半区起点 x，单独统计")
+    ap.add_argument("--top", type=int, default=5)
+    args = ap.parse_args()
+
+    path = Path(args.src)
+    raw = path.read_bytes()
+    try:
+        tree = ET.fromstring(raw)
+    except ET.ParseError as exc:
+        print(f"{path}: XML 解析失败 {exc}", file=sys.stderr)
+        return 2
+    cells = list(tree.iter("mxCell"))
+    vertices = [c for c in cells if c.get("vertex") == "1"]
+    edges = [c for c in cells if c.get("edge") == "1"]
+    boxes = {}
+    for cell in vertices:
+        geom = cell.find("mxGeometry")
+        if geom is None:
+            continue
+        boxes[cell.get("id")] = tuple(
+            float(geom.get(k, 0)) for k in ("x", "y", "width", "height")
+        )
+    print(
+        f"file {path.name}  cells {len(cells)}  vertices {len(vertices)}  edges {len(edges)}"
+    )
+
+    styles = Counter(
+        parse_style(c.get("style") or "").get("edgeStyle", "(none)") for c in edges
+    )
+    print("edgeStyle " + "  ".join(f"{k}={v}" for k, v in styles.most_common(6)))
+
+    bare = [c for c in edges if not c.get("source") or not c.get("target")]
+    print(f"bare edges (no source/target)   {len(bare)}")
+
+    flags = [
+        c.get("id")
+        for c in edges
+        if "exitPerimeter" in (c.get("style") or "")
+        or "entryPerimeter" in (c.get("style") or "")
+    ]
+    print(f"perimeter flags left            {len(flags)}")
+
+    slanted, right_slanted, worst = [], 0, []
+    for cell in edges:
+        start, end, waypoints = box_points(cell, boxes)
+        if start is None or end is None:
+            continue
+        route = [start, *waypoints, end]
+        span = longest_slanted(route)
+        if span <= args.min_diag:
+            continue
+        slanted.append(cell.get("id"))
+        worst.append((span, cell.get("id")))
+        if args.right is not None and (route[0][0] + route[-1][0]) / 2 >= args.right:
+            right_slanted += 1
+    tail = f"  (x>={args.right:.0f}: {right_slanted})" if args.right is not None else ""
+    print(f"slanted edges >{args.min_diag:.0f}px      {len(slanted)}{tail}")
+    for span, cid in sorted(worst, reverse=True)[: args.top]:
+        print(f"    {cid:<9} {span:6.0f}px")
+
+    skip = legend_ids(cells)
+    font_dir = Path(args.font_dir) if args.font_dir else None
+    if font_dir is None:
+        import os
+
+        font_dir = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    oversize, unmeasured = [], 0
+    for cell in vertices:
+        if cell.get("id") in skip:
+            continue
+        style = parse_style(cell.get("style") or "")
+        if (style.get("fillColor") or "none").lower() in ("", "none"):
+            continue
+        got = measure(cell, font_dir)
+        if got is None:
+            unmeasured += 1
+            continue
+        need, w, _h = got
+        if need <= 0:
+            continue
+        if w - need >= args.min_slack and w / need >= args.min_ratio:
+            oversize.append((w - need, cell.get("id"), w, need))
+    print(
+        f"filled boxes {len(vertices) - sum(1 for c in vertices if 'none' in (c.get('style') or ''))}"
+        f"  legend rows {len(skip)}  oversize {len(oversize)}  unmeasured {unmeasured}"
+    )
+    for slack, cid, w, need in sorted(oversize, reverse=True)[: args.top]:
+        print(f"    {cid:<9} w={w:6.1f} need={need:6.1f} slack={slack:5.1f}")
+
+    left = [
+        c.get("id")
+        for c in vertices
+        if parse_style(c.get("style") or "").get("align") == "left"
+    ]
+    print(f"align=left labels               {len(left)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

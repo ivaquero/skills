@@ -1,0 +1,172 @@
+---
+name: drawio-repair
+description: 修 svg2drawio 反推出的 .drawio 文件——连线断开或斜穿框、折线不是直角弯、节点框比文字宽太多、标签贴在左边看得见留白。先诊断有哪几种病，再按「结构→锚点→走向→版式」修，最后用自渲染图与幂等跑法验收。触发词：修复 drawio、drawio 连线不对、连线不是直角、斜着穿框、节点太宽、文字没居中、drawio 排版、svg2drawio 后遗症。
+agent_created: true
+---
+
+# draw.io 文件修复
+
+**技能类型**：流程型 —— 管「按什么顺序修、怎么验」，不管画什么。
+
+## 先确认适用
+
+适用：文件是从 SVG/PDF 反推来的（`svg2drawio`、亿图导出、旧图迁移），症状是**画得出来但不对**——
+线断成几十段、斜着穿框、该拐直角的地方是斜线、框比字宽出两三倍、文字挤在框左边。
+
+不适用：要新增/删除节点、改配色、重排版式。那是创作，不是修复。也不要拿它去「美化」一个本来就
+手绘得很随意的图——下面每条修法都假定原图有明确的几何意图，只是被转换过程弄坏了。
+
+判据：文件里存在 `edgeStyle=none`、`exitPerimeter=1`、或大量 7 个折点的边（圆角采样），基本可确诊。
+
+## 1 先诊断
+
+```bash
+python <skill>/scripts/diag.py --src <file.drawio> --right 8700
+```
+
+一次输出五组指标，对应五种修法：
+
+| 指标 | 含义 | 修法 |
+| :--- | :--- | :--- |
+| `bare edges` | 没有 `source`/`target` 的悬空折线 | `fix_bare_edges.py` |
+| `perimeter flags` | 残留的 `exitPerimeter` / `entryPerimeter` | `fix_anchors.py` |
+| `slanted edges` | 斜段超过 20px 的边 | `fix_ortho.py` |
+| `oversize boxes` | 比文字宽 35px 且超 1.3 倍的框 | `fix_width.py` |
+| `align=left labels` | 继承自 svg2drawio 的左对齐标签 | `fix_labels.py` |
+
+完成标志：能说出「这个文件有哪几种病、各多少条、最坏的一条是哪条」。
+
+`--right <x>` 只影响统计口径（右半区单独计数），不改修法范围。用户说「右边部分不对」时，
+先用它确认问题是否真的集中在右侧，再决定修全图还是一段。
+
+## 2 修的顺序
+
+**结构 → 锚点 → 走向 → 版式**。这个顺序不能换，原因只有一个：**改框宽会移动锚点**，
+所以宽度放到最后，否则刚修好的直角会被下一次收窄重新拉斜。
+
+每步都是 `--src` 进、`--out` 出（`--dry-run` 只看不写），修完立刻用下一步的输入接上。
+
+### 2.1 悬空折线
+
+```bash
+python <skill>/scripts/fix_bare_edges.py --src a.drawio --out b.drawio
+```
+
+把互不相接的短段按几何串回路径：端点 4px 内聚成 junction，度数 ≥3 处建 1×1 透明顶点，
+12px 内最近的节点吸成 `source`/`target` 并写锚点分数。
+
+完成标志：`端点归属` 里 `free` 为 0，或剩下的 free 端点确实不该连任何框（装饰线）。
+输出里 `端点漂移上界` 应为 0——本步只合并断口，不移动任何原始点。
+
+### 2.2 锚点投影
+
+```bash
+python <skill>/scripts/fix_anchors.py --src b.drawio --out c.drawio
+```
+
+去掉 `exitPerimeter`/`entryPerimeter`，把端点钉成精确分数；端点若落在实心框**内部**，
+沿线段自身方向裁到框边。这是「线斜穿框」「框里多出一根刺」的唯一成因，细节见
+`references/quirks.md` 第 1 条。
+
+完成标志：`perimeter flags` 归零，再跑一次 `styles rewritten 0`。
+
+### 2.3 走向改直角
+
+```bash
+python <skill>/scripts/fix_ortho.py --src c.drawio --out d.drawio --xmin 8700
+```
+
+只处理**真斜段**（短边 > `--min-diag`，默认 20px）。短边 ≤6px 的段不插拐点，改把相邻折点
+吸附对齐——插一个 5px 台阶比原来的微斜更丑。原有折返一律保留，只保证直角。
+
+完成标志：`to rewrite` 归零；`residual slanted` 只剩「无折点可调、偏差 1~5px」的直连边。
+
+范围参数 `--xmin/--xmax/--ymin/--ymax` 按**两端点中点的位置**筛选。用户只抱怨某一片时，
+先小范围修、渲染确认，再决定要不要扩。
+
+### 2.4 框宽收敛
+
+```bash
+python <skill>/scripts/fix_width.py --src d.drawio --out e.drawio
+```
+
+按框内文字的实际渲染宽度算贴合值，**居中**收窄（中心不动，所以顶/底边中点的连线不移位）。
+
+三个必须保留的默认值：
+
+- `--pad 6`：新宽 = 最长行宽 + 2×spacing + 6 = 文字宽 + 10。这个 10 不是拍脑袋，
+  是全图 `w − 文字宽` 的中位数（draw.io 双击自动尺寸就留这么多）；
+- `--min-slack 35` 与 `--min-ratio 1.30`：只动明显过宽的，放过正常留白；
+- `--floor 0.9`：新宽至少为高度的 0.9 倍，否则会收成竖条，直接跳过。
+
+表格式图例（同宽同 x 等距纵排）自动跳过——那里的统一宽度是排版意图。
+
+完成标志：`candidates` 归零（幂等）；抽查 `Δ width` 的中位数与最大值，确认没有把框压到贴字。
+
+### 2.5 标签居中
+
+```bash
+python <skill>/scripts/fix_labels.py --src e.drawio --out f.drawio --svg <原图.svg>
+```
+
+`--svg` 用原 SVG 做证据：某块每行 tspan 的 x 相同才是真的左对齐，否则改 `align=center`
+并删掉 `spacingLeft`/`spacingRight`。没有 SVG 时只能 `--all` 盲改，风险自负。
+
+完成标志：`centred` 有值、`genuinely-left` 里留下的确实该左对齐。
+
+## 3 验收
+
+```bash
+python <skill>/scripts/render.py --src before.drawio --compare after.drawio \
+    --region 9700,900,10630,1460 --scale 1.5 --out cmp.png
+```
+
+左旧右新并排。灰色虚线小框是「文字实际占的宽度」，框与它的差就是过宽的判据；
+斜段和断头在放大图上直接能看出来。
+
+四查，缺一不可：
+
+1. **结构**：cell 数与 id 集合不变，除目标属性外无差异（脚本内置的写回都是字节级的，
+   只改命中 cell 的那一个属性或折点数组）；
+2. **几何守恒**：`端点漂移上界`、`residual slanted`、`candidates` 三个数都要能解释；
+3. **幂等**：同一脚本对输出再跑一次，应为 0 改动；
+4. **穿框**：新路径不得穿过无关框（`references/verification.md` 有采样检测的写法）。
+
+人工检查点：整图缩略 + 至少两处 1.5 倍局部。用户抱怨的位置必须包含在内。
+
+## 踩坑点
+
+每条都是「现象 → 原因 → 对策」，全部来自实机返工。新增发现直接往这里加。
+
+1. **线斜穿一个框，框里还多出一根刺** → `exitPerimeter=1` 时 draw.io 把端点沿「形状中心→
+   锚点分数」的射线投到 bbox 边界，锚点靠近中心就会投到**对侧边**。对策：去掉标记、
+   写精确分数；落在框内的端点沿线自身方向裁边。
+2. **解析出的折点总是空的** → `<Array as="points">` 里的 `<mxPoint>` **没有 `as` 属性**，
+   用 `[as='points']` 过滤点会全部漏掉。对策：`arr.findall("mxPoint")` 全取。
+3. **改 A 的折点却改坏了 B** → 用 `id="X"` 定位后，`<mxGeometry>`/`<Array>` 的搜索会越过
+   `</mxCell>` 落到下一个 cell。对策：所有定位都先取 `text.find("</mxCell>", mark)` 当右界。
+4. **一条边 7 个折点、相邻只差 2~4px** → 原图是圆角折线，导出时被采样成密集短段。
+   这不是病，不要当斜段拆，也别当噪声删。对策：只处理短边 >20px 的段。
+5. **收窄后文字突然换行变三行** → 新宽压到了折行临界点。对策：新宽至少留 `文字宽 + 10`，
+   并在写回后用同样度量复算折行数，应和原来一致。
+6. **图例被逐个收窄，表格散架** → 图例是「同宽 + 同 x + 等距纵排」，有排版意图。
+   对策：按 `(width, x)` 分组、组内 ≥5 个且 y 间距稳定就整组跳过。
+7. **`align=center` 后文字还是偏右** → `spacingLeft` 在居中模式下照样生效。对策：改居中时
+   一并删 `spacingLeft`/`spacingRight`。
+8. **无填充的单行 text cell 被居中后整体右移** → 那种 cell 的框就是文字本身，居中等于加缩进。
+   对策：只有**有填充**的单行标签才居中。
+9. **居中收窄把水平连线拉歪** → 左对齐收窄会整体偏移；居中收窄时顶/底边中点不动，
+   左右边中点只缩短不歪斜。对策：`x` 与 `width` 一起改，中心保持。
+10. **改完 diff 爆成整文件** → `ElementTree` 重排 + universal newline 把 CRLF 变 LF。
+    对策：字节读入、只替换目标片段、原样写回；行尾与缩进都别动。
+11. **短斜段插拐点后出现 5px 的小台阶** → 比原来的微斜更难看。对策：短边 ≤6px 改吸附
+    （把相邻折点的对应坐标对齐），不插点。
+12. **`edgeStyle=none` 的边加上 `orthogonalEdgeStyle` 后走向全变** → draw.io 会重排整条路径，
+    且没有本机 CLI 可以预览。对策：不换 style，只改折点，结果完全可控。
+
+## 交付
+
+改完把「改了哪几条、依据是什么、验了什么、哪些没动及原因」写清楚。没动的那部分要能说出
+判据（比如「偏差 1~5px 且无折点可调，强行拉直会偏离锚点中心」），不要只说「剩下的没问题」。
+
+references：行为细节与实测数字见 `quirks.md`，验收命令与阈值见 `verification.md`。
