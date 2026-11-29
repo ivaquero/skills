@@ -348,6 +348,17 @@ def check_repo(check: Checker, repo: Path) -> None:
     check.expect(_reverted == updated, "inserting the same row twice is idempotent")
 
 
+# Error-level findings in the live bucket that predate this package and are not
+# ours to fix: the bucket is external data. Keyed "app: RULE"; see check_lint_baseline.
+KNOWN_BUCKET_FINDINGS = frozenset(
+    {
+        "feishu: E011",
+        "mpv.net-cm: E003",
+        "mpv.net-cm: E009",
+    }
+)
+
+
 def check_lint_baseline(check: Checker, repo: Path) -> None:
     print("\n[7] full lint baseline")
     readme = (
@@ -359,12 +370,14 @@ def check_lint_baseline(check: Checker, repo: Path) -> None:
     errors = 0
     warnings = 0
     error_detail: list[str] = []
+    error_keys: set[str] = set()
     for path in files:
         raw = path.read_bytes().decode("utf-8", "replace")
         findings = L.lint_manifest_text(raw, path.stem, readme_text=readme)
         for finding in findings:
             if finding.severity == "error":
                 errors += 1
+                error_keys.add(f"{path.stem}: {finding.rule}")
                 error_detail.append(f"{path.stem}: {finding.rule} {finding.message}")
             else:
                 warnings += 1
@@ -384,6 +397,23 @@ def check_lint_baseline(check: Checker, repo: Path) -> None:
         )
     else:
         check.ok("the existing bucket has no error-level findings")
+
+    # The count alone cannot tell a stale bucket from a worse one, so each known
+    # finding is recorded by "app: RULE". New keys mean the bucket decayed further;
+    # keys that disappeared mean the watermark is stale. Neither fails the run --
+    # the bucket is external data -- but both are said out loud.
+    new_keys = sorted(error_keys - KNOWN_BUCKET_FINDINGS)
+    gone_keys = sorted(KNOWN_BUCKET_FINDINGS - error_keys)
+    if new_keys:
+        check.warn(
+            f"{len(new_keys)} new error-level finding(s) in the live bucket",
+            "; ".join(new_keys),
+        )
+    if gone_keys:
+        check.warn(
+            "recorded bucket findings are gone — lower the watermark",
+            "; ".join(gone_keys),
+        )
 
 
 def check_docs(check: Checker) -> None:

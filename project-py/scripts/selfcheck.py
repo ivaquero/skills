@@ -60,8 +60,10 @@ COMMAND_RULES: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         "rumdl",
         "startswith",
         ("<this skill dir>",),
-        "the path must be limited to this package, written as the placeholder "
-        "so a copied package still resolves it",
+        (
+            "the path must be limited to this package, written as the placeholder "
+            "so a copied package still resolves it"
+        ),
     ),
 )
 

@@ -1,6 +1,6 @@
 ---
 name: project-typ
-description: 编写与修改Typst 课件时使用。规定代码/图片/数据三类外部文件的存放位置与引入方式，并要求在自定义函数前先检索 qooklet 与 touying-quick 的已有实现。触发词：Typst、typ、讲义、课件、幻灯片、touying、qooklet、.typ、figure、tableq、read()。
+description: 编写与修改 Typst 课件时使用。规定代码/图片/数据三类外部文件的存放位置与引入方式，并要求在自定义函数前先检索 qooklet 与 touying-quick 的已有实现。触发词：Typst、typ、讲义、课件、幻灯片、touying、qooklet、.typ、figure、tableq、read()。
 agent_created: true
 ---
 
@@ -448,7 +448,7 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
 ## 参考文件
 
 - `references/packages.md` —— qooklet / touying-quick / theorion 的完整导出符号与配置项
-- `references/phonokit.md` —— phonokit 0.8.0 画语音图表：四张图各用哪个函数、`vot()` 的四条硬约束、
+- `references/phonokit.md` —— phonokit 画语音图表：四张图各用哪个函数、`vot()` 的四条硬约束、
   元音图为什么必须自绘、`sound-shift()` 的三个坑、图的落位与校验手法
 - `references/syntax.md` —— 高频 Typst 写法、单页容量控制与排雷清单
 - `scripts/comment_runs.py` —— 批量规整被 `read()` 引用代码的注释：`scan`（找连续单行注释块并出 map 骨架）、

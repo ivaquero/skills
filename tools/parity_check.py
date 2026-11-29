@@ -28,6 +28,13 @@ DESIGN
                            drift fails; a recorded divergence is a loud warning;
                            a recorded divergence that has since been unified is
                            reported so you can retire the allowance.
+      4. doc-parity      : the forks' SKILL.md skeletons. Section levels and
+                           the indexed `references/*.md` set must match across a
+                           family, so a section cannot be added to one copy and
+                           forgotten in the others. Heading wording is not
+                           compared (the anchor forks name their language in a
+                           heading); absences that are deliberate are recorded in
+                           DOC_DIVERGENCES and reported, never silent.
 
     Run from the repo root:  python tools/parity_check.py
     Exit 0 clean, 1 on any hard failure. Exit 0 with warnings still means the
@@ -248,6 +255,106 @@ def check_value_parity(forks: list[str]) -> tuple[list[str], list[str], list[str
     return failures, warnings, info
 
 
+# --------------------------------------------------------------------------- #
+# Tier 4 — document parity: the forks' skeletons must not drift
+# --------------------------------------------------------------------------- #
+DOC_PARITY_FAMILIES = {"scoop": ("scoop-", 3), "anchor": ("anchor-", 2)}
+
+# Headings a fork may legitimately lack, family -> heading text -> why. Everything
+# else in the skeleton is compared; an entry here is reported on every run so it
+# cannot become a silent hole.
+DOC_DIVERGENCES: dict[str, dict[str, str]] = {}
+
+# Reference files one fork is allowed to index beyond what the others index.
+# (family, fork) -> (paths, why). The comparison subtracts these before diffing,
+# so the entry cannot quietly excuse a different file going missing.
+REF_DIVERGENCES: dict[tuple[str, str], tuple[tuple[str, ...], str]] = {
+    ("scoop", "scoop-extras-cn"): (
+        ("references/cli.md",),
+        (
+            "extras-cn keeps the three commands' flags in references/cli.md; the "
+            "other two document them inline in SKILL.md"
+        ),
+    ),
+}
+
+HEADING_RE = re.compile(r"^(#{2,3})\s+(.+?)\s*$")
+REF_MENTION_RE = re.compile(r"references/[A-Za-z0-9._-]+\.md")
+
+
+def _skeleton(text: str, drop: set[str]) -> list[str]:
+    """Heading levels in document order, minus any heading recorded as divergent."""
+    levels: list[str] = []
+    for line in text.splitlines():
+        match = HEADING_RE.match(line)
+        if match and match.group(2) not in drop:
+            levels.append(match.group(1))
+    return levels
+
+
+def check_doc_parity(forks: list[str]) -> tuple[list[str], list[str], list[str]]:
+    """Compare each family's section skeleton and indexed reference set.
+
+    Heading wording is deliberately out of scope: the anchor forks name their own
+    language in a heading, and the scoop forks word bucket-specific sections
+    differently. What must not drift is the shape -- a fork that gains or loses a
+    section changes the level sequence -- and the set of `references/*.md` each
+    SKILL.md indexes, which is what keeps a sunk section reachable in every copy.
+    """
+    failures: list[str] = []
+    warnings: list[str] = []
+    info: list[str] = []
+    for family, (prefix, expected) in DOC_PARITY_FAMILIES.items():
+        members = [f for f in forks if f.startswith(prefix)]
+        if len(members) != expected:
+            failures.append(
+                f"[doc-parity] {family}: expected {expected} forks, found "
+                f"{len(members)} ({', '.join(members) or 'none'}) -- a fork that "
+                f"disappeared is drift too"
+            )
+            continue
+        recorded = DOC_DIVERGENCES.get(family, {})
+        drop = set(recorded)
+        info.extend(
+            f"[doc-parity] {family}: '{heading}' may be absent ({reason})"
+            for heading, reason in recorded.items()
+        )
+        baseline = members[0]
+        base_levels = _skeleton(_read(f"{baseline}/SKILL.md"), drop)
+        base_refs = set(REF_MENTION_RE.findall(_read(f"{baseline}/SKILL.md")))
+        base_extra, base_why = REF_DIVERGENCES.get((family, baseline), ((), ""))
+        if base_extra:
+            base_refs -= set(base_extra)
+            info.append(
+                f"[doc-parity] {family}: {baseline} may index "
+                f"{', '.join(base_extra)} ({base_why})"
+            )
+        for fork in members[1:]:
+            levels = _skeleton(_read(f"{fork}/SKILL.md"), drop)
+            if levels != base_levels:
+                failures.append(
+                    f"[doc-parity] {family}: {fork} has a different section skeleton "
+                    f"from {baseline} ({len(levels)} vs {len(base_levels)} headings: "
+                    f"{','.join(levels)} vs {','.join(base_levels)}) -- a section was "
+                    f"added, dropped or re-levelled in one copy only"
+                )
+            refs = set(REF_MENTION_RE.findall(_read(f"{fork}/SKILL.md")))
+            extra, why = REF_DIVERGENCES.get((family, fork), ((), ""))
+            if extra:
+                refs -= set(extra)
+                info.append(
+                    f"[doc-parity] {family}: {fork} may index "
+                    f"{', '.join(extra)} ({why})"
+                )
+            if refs != base_refs:
+                failures.append(
+                    f"[doc-parity] {family}: {fork} indexes a different reference set "
+                    f"than {baseline} (only in {fork}: {sorted(refs - base_refs)}; "
+                    f"only in {baseline}: {sorted(base_refs - refs)})"
+                )
+    return failures, warnings, info
+
+
 def main() -> int:
     forks = _scoop_forks() + _anchor_forks()
     if not forks:
@@ -264,6 +371,10 @@ def main() -> int:
     failures += f3
     warnings += w3
     info += i3
+    f4, w4, i4 = check_doc_parity(forks)
+    failures += f4
+    warnings += w4
+    info += i4
 
     # files present on disk but covered by no tier -> nudge (not a failure)
     uncovered = []

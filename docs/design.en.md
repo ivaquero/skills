@@ -521,7 +521,7 @@ The self-checks are not decoration. They enforce recipe ↔ builder coverage bot
 
 When the gate is aimed at a whole package or the whole repo, `package-selfcheck` runs the checks above along with it; a single-file gate does not. Column widths in `docs/*.md` are the only hard rule for tables; those in a package's `references/` are diagnosed but never reflowed — the three Scoop self-checks require byte-identical README round trips, and a blanket reformat would break them.
 
-For a read-only check: `python skill-draft/scripts/verify.py --list` prints the gate's rules table, and `python tools/parity_check.py` checks that the shared scripts in the Scoop and anchor forks have not drifted. A full gate writes to disk during repair, so it is not a read-only check.
+For a read-only check: `python skill-draft/scripts/verify.py --list` prints the gate's rules table, and `python tools/parity_check.py` checks that the shared scripts in the Scoop and anchor forks have not drifted, and that each family's `SKILL.md` keeps the same section skeleton and `references/` index: wording may differ, a missing section or a dropped index entry may not. A full gate writes to disk during repair, so it is not a read-only check.
 
 ### Three conventions worth knowing before you edit
 

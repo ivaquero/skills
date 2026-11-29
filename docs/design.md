@@ -525,7 +525,7 @@ python scripts/verify.py .                 # skill-draft：逐文件门禁 + 包
 
 门禁指向整包或整个仓库时，`package-selfcheck` 会把上列自检一起跑掉；单文件门禁不触发它。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排——Scoop 三包的自检要求 README 汇总表逐字节往返，盲目统一列宽会把它改坏。
 
-想只读核对：`python skill-draft/scripts/verify.py --list` 列门禁规则表，`python tools/parity_check.py` 核对外发 fork（Scoop 与 anchor 姊妹包）的同源脚本有没有漂移。完整门禁的修复阶段会写盘，别把它当只读检查。
+想只读核对：`python skill-draft/scripts/verify.py --list` 列门禁规则表，`python tools/parity_check.py` 核对外发 fork（Scoop 与 anchor 姊妹包）的同源脚本有没有漂移，外加一层文档层比对：同一族 `SKILL.md` 的节骨架与 `references/` 索引必须一致，只差措辞不算漂移，少一节或漏索引一段就算。完整门禁的修复阶段会写盘，别把它当只读检查。
 
 ### 动手编辑前值得知道的三条约定
 
