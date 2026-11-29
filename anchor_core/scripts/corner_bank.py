@@ -170,6 +170,29 @@ def _level_tag(meta: dict, cefr: str | None) -> str:
     return str(cefr)
 
 
+def _family_by_band(cfg) -> dict[str, str]:
+    """档位 → 家族前缀，取自配置 `exam.levels`（权威，不硬编码）。
+
+    法语 B1/B2 属 DELF、C1/C2 属 DALF；西语全档 DELE。写死任何一套都会让
+    另一个包误报，所以只认配置那一份。区间项（`DELF B1 → B2`）首档不唯一，跳过。
+    """
+    if cfg is None:
+        return {}
+    exam = getattr(cfg, "exam", None)
+    if not isinstance(exam, dict):
+        exam = cfg.get("exam") if isinstance(cfg, dict) else None
+    out: dict[str, str] = {}
+    for lv in (exam or {}).get("levels") or []:
+        text = str(lv)
+        if "→" in text or "->" in text:
+            continue
+        words = text.split()
+        bands = LEVEL_BANDS.findall(text)
+        if len(words) >= 2 and bands:
+            out.setdefault(bands[0], words[0])
+    return out
+
+
 def _validate_meta(meta: dict, path: Path, doc: dict, cfg, fails: list[str]) -> None:
     tag = path.name
     missing = [k for k in META_KEYS if k not in meta]
@@ -206,6 +229,23 @@ def _validate_meta(meta: dict, path: Path, doc: dict, cfg, fails: list[str]) -> 
             fails.append(
                 f"{tag} meta.levels 的 {lv!r} 家族不在 "
                 f"meta.exam_family={meta.get('exam_family')!r} 内"
+            )
+    # 档位 ↔ 家族：exam_family 只是集合（DELF/DALF），分不出 C1 该写 DALF。
+    # 逐项对照配置 exam.levels 里同档那一项的家族前缀，C 档写成 DELF 才拦得住。
+    family_of = _family_by_band(cfg)
+    for lv in meta.get("levels") or []:
+        text = str(lv)
+        if "→" in text or "->" in text:
+            continue
+        bands = LEVEL_BANDS.findall(text)
+        words = text.split()
+        if not bands or len(words) < 2:
+            continue
+        want = family_of.get(bands[0])
+        if want and words[0] != want:
+            fails.append(
+                f"{tag} meta.levels 的 {lv!r}：{bands[0]} 档应属 {want}，"
+                f"实际写 {words[0]}"
             )
     # 话题池对齐：入池话题的 id 必须在配置里，label 也应能对上配置那一项的文案。
     tid = meta.get("topic_id")

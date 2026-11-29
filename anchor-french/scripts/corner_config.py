@@ -127,6 +127,8 @@ class Option:
     label: str
     note: str | None = None
     desc: str | None = None
+    # 只是排序提示（「★ 推荐」），不是预选：payload 里单独一列，state 里没有。
+    recommended: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> Option:
@@ -552,6 +554,7 @@ class SkillConfig:
                             "value": o.id,
                             "label": o.label,
                             "description": o.desc or o.note or "",
+                            "recommended": o.recommended,
                         }
                         for o in chunk
                     ],
@@ -595,18 +598,51 @@ class SkillConfig:
                     return child.label
         return oid
 
+    def _require_complete(self, answers: dict) -> None:
+        """简报前置：必答题都答过、答案非空、且选项在配置里。
+
+        `next_question` 只看 key 在不在，`submit(key, [])` 也会留下 key；
+        真正的「答过」要在这一层补验。Q3 依赖 Q2，允许留空。
+        """
+        pending = self.next_question(answers)
+        if pending is not None:
+            raise ConfigError(
+                f"intake 未完成：{pending.id}（{pending.title}）尚未作答，"
+                "不能生成简报。"
+            )
+        for q in self.question_plan:
+            if q.ask is False or q.depends_on:
+                continue
+            chosen = answers.get(q.key) or []
+            if not chosen:
+                raise ConfigError(
+                    f"{q.id}（{q.title}）答案为空，不能生成简报；先让用户选择。"
+                )
+            if q.allow_custom:
+                continue
+            legal = {o.id for o in self._resolve_options(q, answers)}
+            illegal = [c for c in chosen if c not in legal]
+            if illegal:
+                raise ConfigError(
+                    f"{q.id}（{q.title}）含非法选项 {illegal}；可选 {sorted(legal)}"
+                )
+
     def _resolve_answers(self, answers: dict) -> dict:
-        """把原始 answers（{语义key: [choice_id]}）解析为可读标签字典，供简报渲染。"""
-        levels = answers.get("level", [])
-        level = levels[0] if levels else "mixed"
-        grammar_primary = answers.get("grammar_primary", [])
+        """把原始 answers（{语义key: [choice_id]}）解析为可读标签字典。
+
+        先过 `_require_complete`：简报的每一行都必须来自用户的选择。缺 Q1 就
+        取 `scenarios[0]`、`level` 非法就退成 `mixed`，都会让「没问」和「选了
+        默认项」在简报里长得一模一样 —— 这正是「场地没问就出圆桌稿」的成因。
+        """
+        self._require_complete(answers)
+        level = answers["level"][0]
+        scenario_id = answers["scenario"][0]
+        scale_id = answers["scale"][0]
+        grammar_primary = answers["grammar_primary"]
         grammar_secondary = answers.get("grammar_secondary", [])
-        topics = [self._label_of_topic(t) for t in answers.get("topics", [])]
-        scale = answers.get("scale", [])
-        scenario_ids = answers.get("scenario", [])
-        scenario_id = scenario_ids[0] if scenario_ids else self.scenarios[0].id
+        topics = [self._label_of_topic(t) for t in answers["topics"]]
         is_field = self.is_field_scenario(scenario_id)
-        vocab = self.vocab_range(level if level in self.vocab_targets else "mixed")
+        vocab = self.vocab_range(level)
         field = self.field_visit
         lo, hi = field.get("questions_per_station", [0, 0])
         field_summary = (
@@ -630,7 +666,7 @@ class SkillConfig:
                 self._label_of_option_id(g) for g in grammar_secondary
             ],
             "topics": topics,
-            "scale_label": self.label_of_scale(scale[0]) if scale else "—",
+            "scale_label": self.label_of_scale(scale_id),
             "vocab": vocab,
             "phases": [
                 self.style.get("phase_labels", {}).get(s.phase, s.phase)
@@ -782,6 +818,7 @@ class SkillConfig:
                 desc=tag.format(v=" · ".join(grouped[o.id]))
                 if o.id in grouped
                 else o.desc,
+                recommended=o.id in grouped,
             )
             for o in opts
         ]

@@ -16,6 +16,10 @@ from corner_config import SKILL_NAME, ConfigError, SkillConfig, load_config
 
 __all__ = ["SkillSession", "init_skill"]
 
+# submit 的合法来源：用户点选 / 用户消息里已给出。刻意不含「recommended」——
+# 置顶的「★ 推荐」只改选项顺序与描述，永远不写 state。
+SUBMIT_ORIGINS = frozenset({"user", "message"})
+
 # ─────────────────────────── Skill 主体 ───────────────────────────
 
 
@@ -46,17 +50,34 @@ class SkillSession:
             return self.ask_next()
         return self.config.build_ask_payload(self.answers)
 
-    def submit(self, question_id: str, choices: list[str]) -> None:
+    def submit(
+        self, question_id: str, choices: list[str], *, origin: str = "user"
+    ) -> None:
         """回填用户选择。question_id 形如 'Q1' 或 'Q1#2'（分组），统一归并到父 key。
 
         跨分组累计校验：超长题目（如 Q4 拆 3 组）若仅校验单组，单组选满 + 后续组
         再选会累计越过 max_choices。本方法按「existing + choices」合并去重后校验
         投影长度，任一组合越界立刻拒绝。
         """
+        if origin not in SUBMIT_ORIGINS:
+            raise ConfigError(
+                f"submit 的 origin={origin!r} 不受支持；只接受 "
+                f"{sorted(SUBMIT_ORIGINS)}。「★ 推荐」只是选项排序提示，"
+                "不是用户的选择，不能作为答案来源。"
+            )
         parent = question_id.split("#", 1)[0] if "#" in question_id else question_id
         spec = next((q for q in self.config.question_plan if q.id == parent), None)
         if spec is None:
             raise ConfigError(f"未知的 question_id: {question_id}")
+        # 不接受配置里没有的选项：非法 id 会一路静默退化（level 变 mixed、
+        # 场地回落圆桌），简报上看不出「没问」与「选了默认项」的区别。
+        if not spec.allow_custom:
+            legal = {o.id for o in self.config._resolve_options(spec, self.answers)}
+            illegal = [c for c in choices if c not in legal]
+            if illegal:
+                raise ConfigError(
+                    f"{spec.title} 收到非法选项 {illegal}；可选 {sorted(legal)}"
+                )
         existing = self.answers.get(spec.key, [])
         projected = list(dict.fromkeys(list(existing) + list(choices)))
         if spec.max_choices and len(projected) > spec.max_choices:
@@ -213,6 +234,56 @@ if __name__ == "__main__":
             "  ✓ topic_options() 公共 API：",
             [o.label for o in session.config.topic_options()],
         )
+
+        # 4) 流程纪律：未答不出稿、★ 推荐不写 state、必答题为空不出稿
+        print("=== intake 纪律自检 ===")
+        s_c = SkillSession(session.config)
+        payload = s_c.ask_next()
+        _check(payload and payload[0]["id"] == "Q1", "首题应为 Q1")
+        try:
+            s_c.preview_brief()
+        except ConfigError as exc:
+            _check("Q1" in str(exc), f"未答 Q1 的报错应点名 Q1：{exc}")
+        else:
+            _check(False, "场地未答却生成了简报（静默取 scénarios[0]）")
+        try:
+            s_c.submit("Q1", ["__nope__"])
+        except ConfigError:
+            pass
+        else:
+            _check(False, "非法场地被 submit 接受")
+        _check("scenario" not in s_c.answers, "非法提交污染了 state")
+        print("  ✓ 未答 Q1：拒绝出稿；非法选项：submit 拒绝")
+
+        s_d = SkillSession(session.config)
+        s_d.ask_next()
+        s_d.submit("Q1", ["museum"])
+        q2 = s_d.ask_next()
+        first = q2[0]["options"][0]
+        _check(first.get("recommended") is True, "场地推荐项未打 recommended 标记")
+        _check("grammar_primary" not in s_d.answers, "★ 推荐被写进了 state")
+        try:
+            s_d.submit("Q2", [first["value"]], origin="recommended")
+        except ConfigError:
+            pass
+        else:
+            _check(False, "origin='recommended' 被 submit 接受")
+        print("  ✓ ★ 推荐：只打标记，不写 state，不能当来源")
+
+        s_e = SkillSession(session.config)
+        s_e.submit("Q1", ["table"])
+        s_e.submit("Q2", [session.config.grammar_points[0].id])
+        s_e.submit("Q3", [])
+        s_e.submit("Q4", ["B1"])
+        s_e.submit("Q5", [])
+        s_e.submit("Q6", [session.config.scales[0].id])
+        try:
+            s_e.preview_brief()
+        except ConfigError as exc:
+            _check("Q5" in str(exc), f"空话题应点名 Q5：{exc}")
+        else:
+            _check(False, "必答题为空仍生成了简报")
+        print("  ✓ 必答题为空：拒绝出稿")
 
         print("auto_recommend 配对自检全部通过 ✓")
         raise SystemExit(0)
