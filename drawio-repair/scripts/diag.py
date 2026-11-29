@@ -4,7 +4,7 @@
 # 理由与实测见 SKILL.md「踩坑点」第 13 条。
 """一次诊断：这个 .drawio 有哪些病、数量多少、最坏在哪。
 
-输出五组指标，对应五种修法：
+输出各一组指标，对应各种修法：
 
 | 指标 | 含义 | 对应修法 |
 | --- | --- | --- |
@@ -12,6 +12,7 @@
 | perimeter flags | 残留的 ``exitPerimeter/entryPerimeter`` | ``fix_anchors.py`` |
 | slanted edges | 斜段超过 ``--min-diag`` 的边 | ``fix_ortho.py`` |
 | oversize boxes | 比文字宽出 ``--min-slack`` 且超过 ``--min-ratio`` 倍的框 | ``fix_width.py`` |
+| text overflow | ``nowrap`` 框里文字块比框高（行数×字号×1.2） | ``fix_height.py`` |
 | align=left labels | 继承自 svg2drawio 的左对齐标签 | ``fix_labels.py`` |
 
 只读不写；退出码 0 表示读成功（有病也返回 0），2 表示输入不可读。
@@ -26,7 +27,7 @@ from collections import Counter
 from pathlib import Path
 
 from fix_ortho import box_points, longest_slanted
-from fix_width import legend_ids, measure, parse_style
+from fix_width import legend_ids, measure, parse_style, text_lines
 from fix_zorder import (
     build_grid,
     inside_endpoints,
@@ -156,6 +157,29 @@ def main() -> int:
     )
     for slack, cid, w, need in sorted(oversize, reverse=True)[: args.top]:
         print(f"    {cid:<9} w={w:6.1f} need={need:6.1f} slack={slack:5.1f}")
+
+    over_text = []
+    for cell in vertices:
+        style = parse_style(cell.get("style") or "")
+        if (style.get("whiteSpace") or "wrap").lower() != "nowrap":
+            continue
+        nlines = len(text_lines(cell.get("value")))
+        if not nlines:
+            continue
+        geom = cell.find("mxGeometry")
+        if geom is None:
+            continue
+        try:
+            size = float(style.get("fontSize", 13))
+        except ValueError:
+            continue
+        need = nlines * size * 1.2
+        h = float(geom.get("height") or 0)
+        if need > h + 2:
+            over_text.append((need - h, cell.get("id"), nlines, h))
+    print(f"text overflow (nowrap)          {len(over_text)}")
+    for over, cid, nlines, h in sorted(over_text, reverse=True)[: args.top]:
+        print(f"    {cid:<9} lines={nlines}  h={h:5.1f}  over={over:5.1f}px")
 
     left = [
         c.get("id")

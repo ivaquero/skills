@@ -34,6 +34,9 @@
         <mxCell id="label" value="Line one&lt;br&gt;Line two" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontFamily=Arial;fontSize=13;align=left;spacingLeft=4;verticalAlign=top;" vertex="1" parent="1">
           <mxGeometry x="420" y="100" width="200" height="60" as="geometry" />
         </mxCell>
+        <mxCell id="talltext" value="House of&lt;br&gt;Example&lt;br&gt;(1000-1100)" style="rounded=1;whiteSpace=nowrap;html=1;fillColor=#FAFBFD;strokeColor=#385D8A;fontFamily=Arial;fontSize=13.33;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="700" y="520" width="90" height="32" as="geometry" />
+        </mxCell>
         <mxCell id="zorder" edge="1" parent="1" source="wide" target="zbox" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#6d6d6d;exitX=0.5000;exitY=1.0000;entryX=0.7000;entryY=0.5000;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">

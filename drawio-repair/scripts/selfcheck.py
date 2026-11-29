@@ -2,7 +2,7 @@
 # 门控内联抑制：解析对象是本包自己修的本地 .drawio / .svg（svg2drawio 的产物），
 # 不是不可信网络输入；包内只用标准库、不能引入 defusedxml，故 S314 不适用。
 # 理由与实测见 SKILL.md「踩坑点」第 13 条。
-"""包自检：文档与代码是否对得上，六个修法在样本上是否都能往返。
+"""包自检：文档与代码是否对得上，七个修法在样本上是否都能往返。
 
 三类断言：
 
@@ -10,7 +10,7 @@
    ``scripts/`` 与 ``references/`` 下的文件都在 SKILL.md 里被点名；
 2. **脚本可启动** —— 每个 ``.py`` 的 ``--help`` 退出 0（能抓到语法与导入错误）；
    ``selfcheck.py`` 自己除外，否则会自我递归；
-3. **样本往返** —— 对 ``assets/sample.drawio`` 跑一遍六个修法，逐个核对病灶是否消失、
+3. **样本往返** —— 对 ``assets/sample.drawio`` 跑一遍七个修法，逐个核对病灶是否消失、
    cell 数与 id 集合是否不变，再跑第二遍确认幂等（0 改动）。
 
 退出码：全通过 0，有失败 1。
@@ -129,6 +129,24 @@ def check_sample() -> None:
             got = float(wide.get("width") or 0) if wide is not None else 0.0
             check(got < 300, "fix_width.py 收窄了过宽框", f"width={got}")
             check(set(step) == set(before), "fix_width.py 不改 cell 集合")
+
+        tall = work / "s1h.drawio"
+        proc = run("fix_height.py", "--src", str(base), "--out", str(tall))
+        step = cells_of(tall) if tall.exists() else {}
+        check(proc.returncode == 0 and bool(step), "fix_height.py 产出可解析文件")
+        if step:
+            geom = step["talltext"].find("mxGeometry")
+            got = float(geom.get("height") or 0) if geom is not None else 0.0
+            top = float(geom.get("y") or 0) if geom is not None else 0.0
+            check(got > 32, "fix_height.py 给装不下文字的框加高", f"height={got}")
+            check(top < 520, "加高时中心不动（y 上移一半）", f"y={top}")
+            check(set(step) == set(before), "fix_height.py 不改 cell 集合")
+            again = run("fix_height.py", "--src", str(tall), "--dry-run")
+            check(
+                "growable                      0" in again.stdout,
+                "fix_height.py 幂等",
+                again.stdout.strip(),
+            )
 
         ortho = work / "s2.drawio"
         proc = run("fix_ortho.py", "--src", str(width), "--out", str(ortho))
