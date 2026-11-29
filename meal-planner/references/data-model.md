@@ -1,0 +1,98 @@
+# 数据与脚本
+
+判断在 `references/`，数字在 `data/`，公式在 `scripts/rules.py`。三处各存一份，不复述。
+
+| 想知道 | 查 |
+| :--- | :--- |
+| 某个食材的包装、餐数、热量、储存 | `data/ingredients.json` 的 `items[]` |
+| 常备库存清单 | `data/ingredients.json` 的 `pantry[]` |
+| 买什么厨具、多少钱、为什么不要某件 | `data/equipment.json` |
+| 某道菜的主料、时间、可移植度、火候参数、每份营养 | `data/recipes.json` |
+| 每周练什么、买什么、验收标准、失败诊断 | `data/plan.json` 的 `weeks[]` |
+| 排周规则、达标检查的判定值 | `data/plan.json` 的 `standards` |
+| 中外食材 / 调料 / 半成品对照、单位与烤箱温度、灶具约束 | `data/overseas.json` |
+| 调味料的钠含量、占每日上限多少 | `data/sodium.json` 的 `items[]` |
+| 热量怎么算、盐钠怎么换、一餐基准是多少 | `scripts/rules.py`，运行即打印全部数值 |
+
+## 关联关系
+
+```text
+equipment.batches[].items[].id   ←  plan.weeks[].equipmentBatches[]
+ingredients.items[].id           ←  recipes.items[].ingredients[].id
+ingredients.items[] ∪ pantry[]   ←  recipes.items[].seasoning[]
+                                 ←  plan.weeks[].purchase[].item
+                                 ←  overseas.ingredients[].refId
+                                 ←  overseas.seasonings[].refId / replacedBy[]
+                                 ←  sodium.items[].pantryId
+recipes.items[].id               ←  plan.weeks[].recipes[]
+                                 ←  overseas.semiProducts[].recipeIds[]
+overseas.seasonings[].id         ←  sodium.items[].overseasId
+```
+
+`ingredients.items` 与 `pantry` 合并成一个命名空间。蒜、姜归 pantry（散装常备），
+柠檬归 items（有包装与餐数），两者都能被菜谱引用。
+
+## 字段约定
+
+- **区间一律写成 `[min, max]`**，等值也写 `[2, 2]`，便于脚本统一解析。
+- `schemaVersion` 为单调整数，结构有破坏性改动时 +1。
+- `_notes` 字段自描述枚举含义（`storage.method`、`line`、`portability`、`role`）。
+- `generatedFrom` 指回 `references/` 里的文件，说明数据从哪来。
+- **派生值不手写**：`nutrition.kcalPerMeal`、`sodiumMg`、`percentOfDailyLimit`、菜谱的 `role`
+  与 `proteinAdequate` 都由脚本从上游字段折算，改上游就自动跟着变。
+
+## 脚本分工
+
+| 脚本 | 读 | 写 | 什么时候跑 |
+| :--- | :--- | :--- | :--- |
+| `scripts/rules.py` | 需要时读 `data/` | 不写文件，运行即打印全部数值 | 想知道某个数怎么来的 |
+| `scripts/gen.py` | 脚本内联的原始数据 | `data/*.json` 六个 | 改菜、改食材、改厨具 |
+| `scripts/build_plan.py` | `ingredients.json`、`recipes.json` | `data/plan.json` | 改了上面任何一项之后 |
+| `scripts/query.py` | 六个 JSON | 不写文件，筛菜 | 要按约束找菜 |
+| `scripts/compose.py` | 六个 JSON | 不写文件，组一餐 | 要「今晚吃什么」 |
+| `scripts/selfcheck.py` | 全部 | 不写文件，自检 | 改完数据或脚本 |
+
+全部只用标准库，路径都从 `Path(__file__)` 推出来，换机器不用改。
+
+```bash
+python scripts/gen.py
+python scripts/build_plan.py
+```
+
+`build_plan.py` 是结论部分：它从 `rules.py` 取换算与判据，从菜谱库选菜、排周、算每份营养、
+按包装算采购单元，再给每周打三项自检（单菜钠、主菜蛋白、半成品时点）。
+**周数不是写死的**：每周最多 `standards.maxRecipesPerWeek` 道菜，某一类菜变多，周数就跟着变。
+
+计划只以 JSON 存在，不生成 md——渲染出来就是 `plan.json` 的另一种写法，两处必然走样。
+
+## 用法示例
+
+```bash
+# 筛出海外完全可复现、20 分钟内做完的菜
+python scripts/query.py --portability 3 --minutes 20
+
+# 冰箱里只有鸡蛋、西兰花、洋葱和米，看能做什么
+python scripts/query.py --have eggs,broccoli,onion,rice --minutes 25
+
+# 组一餐：565 kcal 上下、蛋白 ≥ 40 g、单菜钠 ≤ 800 mg、25 分钟内
+python scripts/compose.py --kcal 565 --protein 40 --sodium-max 800 --minutes 25
+```
+
+```python
+import sys
+sys.path.insert(0, "scripts")
+import rules
+
+rules.salt_to_sodium(1.2)        # 1.2 g 盐 → 480 mg 钠
+rules.sodium_to_salt(600)        # 600 mg 钠 → 1.5 g 盐
+rules.salt_budget()              # 一餐与一天各放多少盐
+rules.meal_anchor({...})         # 一餐锚点，传每 100 g 热量表
+```
+
+## 改数据的顺序
+
+1. 改 `scripts/gen.py` 里对应的内联表（品类、包装、营养、火候），不要直接改 JSON。
+2. 跑 `gen.py`，再跑 `build_plan.py`。
+3. 跑 `selfcheck.py`，它会校验 id 闭合、计划不变式与钠的折算。
+
+反过来（先改 JSON 再补 gen.py）下次重跑就被覆盖了——JSON 是产物，不是源。

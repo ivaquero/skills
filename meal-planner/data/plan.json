@@ -1,0 +1,669 @@
+{
+  "schemaVersion": 2,
+  "generatedFrom": ["references/constraints.md", "references/menu.md", "ingredients.json", "recipes.json"],
+  "standards": {
+    "kcalPerMeal": 565,
+    "proteinPerMealG": [100, 150],
+    "saltGPerDay": 5,
+    "sodiumMgPerDay": 2000,
+    "sodiumMaxPerDishMg": 800,
+    "proteinMinPerDishG": 20,
+    "maxRecipesPerWeek": 7,
+    "semiFromWeek": 7,
+    "plate": {"vegetable": "半盘，生重 150–250 g", "protein": "四分之一，生重 100–150 g", "staple": "四分之一，生米 60–75 g 或干意面 70–80 g 或土豆 200 g"}
+  },
+  "weeks": [
+    {
+      "week": 0,
+      "theme": "基础设施",
+      "skills": ["分装冷冻", "定量取盐", "冰箱分区"],
+      "recipes": [],
+      "purchase": [
+        {"item": "eggs", "units": 1, "note": "铺料"},
+        {"item": "chicken-breast", "units": 1, "note": "铺料"},
+        {"item": "leafy-greens", "units": 1, "note": "铺料"}
+      ],
+      "equipmentBatches": ["batch-1"],
+      "acceptance": "冷冻室有 ≥ 6 袋标注日期的分装，且能不看标签说出每袋是什么",
+      "diagnostics": [],
+      "stats": null,
+      "checks": {"sodiumWithinBudget": true, "weakMains": 0, "semiAllowed": true}
+    },
+    {
+      "week": 1,
+      "theme": "鸡蛋",
+      "skills": ["熟度控制"],
+      "recipes": ["water-fried-egg", "scrambled-egg", "soft-boiled-egg", "hard-boiled-egg", "tomato-egg"],
+      "equipmentBatches": [],
+      "acceptance": "连续 3 天做出流动蛋黄，且剥壳完整不破",
+      "diagnostics": [
+        {"symptom": "蛋粘锅", "cause": "锅不够热 / 涂层已损", "fix": "冷锅冷油下蛋，或换锅"},
+        {"symptom": "溏心变全熟", "cause": "蛋从冰箱直接下锅", "fix": "先回温 10 分钟，或减 30 秒"},
+        {"symptom": "蛋黄发绿边", "cause": "煮过头，铁硫反应", "fix": "缩短 1 分钟，冰水必须够冷"},
+        {"symptom": "番茄炒蛋出水多", "cause": "番茄没炒透就下蛋", "fix": "番茄单独炒 5 分钟到出沙"}
+      ],
+      "purchase": [
+        {
+          "item": "eggs",
+          "needG": 550,
+          "units": 1,
+          "packUnit": "盘",
+          "packNetG": [500, 600]
+        },
+        {
+          "item": "tomato",
+          "needG": 220,
+          "units": 1,
+          "packUnit": "斤",
+          "packNetG": [400, 500]
+        },
+        {
+          "item": "butter",
+          "needG": 5,
+          "units": 1,
+          "packUnit": "块",
+          "packNetG": [200, 200]
+        }
+      ],
+      "stats": {
+        "dishes": 5,
+        "main": 5,
+        "side": 0,
+        "staple": 0,
+        "servings": 5,
+        "kcalAvg": 218,
+        "proteinAvg": 14.7,
+        "weakMains": 5,
+        "sodiumAvg": 400,
+        "kcalTotal": 1092
+      },
+      "checks": {"sodiumWithinBudget": true, "weakMains": 5, "semiAllowed": true}
+    },
+    {
+      "week": 2,
+      "theme": "禽肉",
+      "skills": ["干表面下锅", "静置回汁", "中心温度"],
+      "recipes": ["black-pepper-thigh", "pan-chicken-breast", "shredded-chicken-salad", "poached-chicken", "curry-chicken", "lemon-herb-thigh"],
+      "equipmentBatches": [],
+      "acceptance": "鸡胸切开无粉色、断面有汁水、能整块拿起不散",
+      "diagnostics": [
+        {"symptom": "鸡胸又干又柴", "cause": "煎过头 / 没静置就切", "fix": "中心 74 ℃ 立刻出锅，静置 5 分钟"},
+        {"symptom": "表面不金黄", "cause": "表面有水 / 锅不够热", "fix": "厨房纸按压擦干，锅预热到滴水成珠"},
+        {"symptom": "粘锅撕皮", "cause": "下锅后翻动太早", "fix": "等边缘变白、能自然滑动再翻"},
+        {"symptom": "中间发粉", "cause": "太厚没拍平", "fix": "拍平到 1.5 cm，或用温度计"}
+      ],
+      "purchase": [
+        {
+          "item": "chicken-thigh",
+          "needG": 542,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [400, 500]
+        },
+        {
+          "item": "chicken-breast",
+          "needG": 274,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [250, 300]
+        },
+        {
+          "item": "salad-kit",
+          "needG": 175,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [150, 200]
+        },
+        {
+          "item": "onion",
+          "needG": 150,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000]
+        },
+        {
+          "item": "carrot",
+          "needG": 80,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000]
+        },
+        {
+          "item": "lemon",
+          "needG": 50,
+          "units": 1,
+          "packUnit": "个",
+          "packNetG": [100, 100]
+        }
+      ],
+      "stats": {
+        "dishes": 6,
+        "main": 6,
+        "side": 0,
+        "staple": 0,
+        "servings": 6,
+        "kcalAvg": 311,
+        "proteinAvg": 28.3,
+        "weakMains": 0,
+        "sodiumAvg": 400,
+        "kcalTotal": 1865
+      },
+      "checks": {"sodiumWithinBudget": true, "weakMains": 0, "semiAllowed": true}
+    },
+    {
+      "week": 3,
+      "theme": "红肉与鱼（红肉）",
+      "skills": ["干式盐渍", "肉末炒散", "皮朝下煎"],
+      "recipes": ["onion-beef", "pan-pork-chop", "steamed-egg-pork", "beef-tomato-sauce", "rosemary-pork"],
+      "equipmentBatches": [],
+      "acceptance": "三文鱼皮完整、酥脆、能整片掀起；猪排切开略带粉色但不渗血水",
+      "diagnostics": [
+        {"symptom": "猪排发硬", "cause": "火太大外表焦内部生，或没静置", "fix": "中火慢煎，静置时间为煎的一半"},
+        {"symptom": "肉末结块", "cause": "下锅就翻", "fix": "摊平不动 1 分钟再划散"},
+        {"symptom": "鱼皮粘锅破皮", "cause": "皮有水 / 锅温不够 / 翻太早", "fix": "擦干 + 充分预热 + 等 4 分钟"},
+        {"symptom": "番茄酱发酸", "cause": "番茄没炒透", "fix": "番茄膏与油同炒 30 秒再加番茄"}
+      ],
+      "purchase": [
+        {
+          "item": "pork-tenderloin",
+          "needG": 312,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [200, 250]
+        },
+        {
+          "item": "ground-beef",
+          "needG": 250,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [200, 200]
+        },
+        {
+          "item": "onion",
+          "needG": 225,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000]
+        },
+        {
+          "item": "tomato",
+          "needG": 220,
+          "units": 1,
+          "packUnit": "斤",
+          "packNetG": [400, 500]
+        },
+        {
+          "item": "eggs",
+          "needG": 100,
+          "units": 1,
+          "packUnit": "盘",
+          "packNetG": [500, 600]
+        }
+      ],
+      "stats": {
+        "dishes": 5,
+        "main": 5,
+        "side": 0,
+        "staple": 0,
+        "servings": 5,
+        "kcalAvg": 336,
+        "proteinAvg": 25.5,
+        "weakMains": 0,
+        "sodiumAvg": 400,
+        "kcalTotal": 1678
+      },
+      "checks": {"sodiumWithinBudget": true, "weakMains": 0, "semiAllowed": true}
+    },
+    {
+      "week": 4,
+      "theme": "红肉与鱼（鱼与水产）",
+      "skills": ["干式盐渍", "肉末炒散", "皮朝下煎"],
+      "recipes": ["garlic-shrimp", "pan-salmon", "steamed-fish", "foil-fish"],
+      "equipmentBatches": [],
+      "acceptance": "三文鱼皮完整、酥脆、能整片掀起；猪排切开略带粉色但不渗血水",
+      "diagnostics": [
+        {"symptom": "猪排发硬", "cause": "火太大外表焦内部生，或没静置", "fix": "中火慢煎，静置时间为煎的一半"},
+        {"symptom": "肉末结块", "cause": "下锅就翻", "fix": "摊平不动 1 分钟再划散"},
+        {"symptom": "鱼皮粘锅破皮", "cause": "皮有水 / 锅温不够 / 翻太早", "fix": "擦干 + 充分预热 + 等 4 分钟"},
+        {"symptom": "番茄酱发酸", "cause": "番茄没炒透", "fix": "番茄膏与油同炒 30 秒再加番茄"}
+      ],
+      "purchase": [
+        {
+          "item": "seasoned-fish",
+          "needG": 300,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [150, 200]
+        },
+        {
+          "item": "salmon",
+          "needG": 175,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200]
+        },
+        {
+          "item": "frozen-shrimp",
+          "needG": 100,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [200, 250]
+        },
+        {
+          "item": "lemon",
+          "needG": 50,
+          "units": 1,
+          "packUnit": "个",
+          "packNetG": [100, 100]
+        }
+      ],
+      "stats": {
+        "dishes": 4,
+        "main": 4,
+        "side": 0,
+        "staple": 0,
+        "servings": 4,
+        "kcalAvg": 270,
+        "proteinAvg": 26.9,
+        "weakMains": 1,
+        "sodiumAvg": 400,
+        "kcalTotal": 1078
+      },
+      "checks": {"sodiumWithinBudget": true, "weakMains": 1, "semiAllowed": true}
+    },
+    {
+      "week": 5,
+      "theme": "蔬菜四法",
+      "skills": ["焯", "烤", "蒸", "生拌"],
+      "recipes": ["blanched-broccoli", "garlic-spinach", "smashed-cucumber", "dry-fried-mushroom", "garlic-bok-choy", "roast-brussels", "roast-veg-tray"],
+      "equipmentBatches": [],
+      "acceptance": "西兰花断面翠绿、有脆感、不渗水",
+      "diagnostics": [
+        {"symptom": "西兰花发黄发软", "cause": "焯过头 / 没过冰水", "fix": "90 秒上限，冰水提前备好"},
+        {"symptom": "烤蔬菜出水变蒸", "cause": "堆叠 / 温度不够", "fix": "单层铺开，200 ℃ 起步，不用深盘"},
+        {"symptom": "烤焦边缘", "cause": "切太小", "fix": "统一 2 cm，小块先焦"},
+        {"symptom": "凉拌菜出水", "cause": "没杀水", "fix": "盐腌 5 分钟后挤干"}
+      ],
+      "purchase": [
+        {
+          "item": "leafy-greens",
+          "needG": 420,
+          "units": 1,
+          "packUnit": "把",
+          "packNetG": [350, 500]
+        },
+        {
+          "item": "cucumber",
+          "needG": 200,
+          "units": 1,
+          "packUnit": "份",
+          "packNetG": [300, 500]
+        },
+        {
+          "item": "potato",
+          "needG": 200,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000]
+        },
+        {
+          "item": "mushroom",
+          "needG": 175,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200]
+        },
+        {
+          "item": "broccoli",
+          "needG": 160,
+          "units": 1,
+          "packUnit": "颗",
+          "packNetG": [300, 350]
+        },
+        {
+          "item": "brussels-sprouts",
+          "needG": 100,
+          "units": 1,
+          "packUnit": "份",
+          "packNetG": [250, 300]
+        },
+        {
+          "item": "carrot",
+          "needG": 80,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000]
+        },
+        {
+          "item": "onion",
+          "needG": 75,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000]
+        }
+      ],
+      "stats": {
+        "dishes": 7,
+        "main": 0,
+        "side": 7,
+        "staple": 0,
+        "servings": 7,
+        "kcalAvg": 120,
+        "proteinAvg": 4.2,
+        "weakMains": 0,
+        "sodiumAvg": 400,
+        "kcalTotal": 841
+      },
+      "checks": {"sodiumWithinBudget": true, "weakMains": 0, "semiAllowed": true}
+    },
+    {
+      "week": 6,
+      "theme": "主食",
+      "skills": ["水米比", "al dente", "烤土豆"],
+      "recipes": ["one-pot-pasta", "mushroom-risotto", "multigrain-rice", "sheet-pan-chicken"],
+      "equipmentBatches": [],
+      "acceptance": "米饭粒粒分明不粘牙；意面咬开有极细白芯",
+      "diagnostics": [
+        {"symptom": "米饭夹生", "cause": "水少 / 没浸泡", "fix": "加 10% 水，浸泡 20 分钟"},
+        {"symptom": "米饭烂", "cause": "水多 / 反复开盖", "fix": "煮的过程不开盖，跳闸后焖 10 分钟"},
+        {"symptom": "意面坨", "cause": "水少 / 没搅动", "fix": "水要宽，下锅后前 2 分钟搅两次"},
+        {"symptom": "土豆不脆", "cause": "没煮过 / 表面没油", "fix": "煮 8 分钟 + 摇锅造粗面 + 油 10 ml"}
+      ],
+      "purchase": [
+        {
+          "item": "tomato",
+          "needG": 220,
+          "units": 1,
+          "packUnit": "斤",
+          "packNetG": [400, 500]
+        },
+        {
+          "item": "potato",
+          "needG": 200,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000]
+        },
+        {
+          "item": "mushroom",
+          "needG": 175,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200]
+        },
+        {
+          "item": "broccoli",
+          "needG": 160,
+          "units": 1,
+          "packUnit": "颗",
+          "packNetG": [300, 350]
+        },
+        {
+          "item": "chicken-thigh",
+          "needG": 150,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [400, 500]
+        },
+        {
+          "item": "rice",
+          "needG": 145,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [2500, 5000]
+        },
+        {
+          "item": "pasta",
+          "needG": 80,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 500]
+        },
+        {
+          "item": "quinoa",
+          "needG": 25,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 500]
+        }
+      ],
+      "stats": {
+        "dishes": 4,
+        "main": 0,
+        "side": 0,
+        "staple": 4,
+        "servings": 4,
+        "kcalAvg": 392,
+        "proteinAvg": 16.7,
+        "weakMains": 0,
+        "sodiumAvg": 400,
+        "kcalTotal": 1568
+      },
+      "checks": {"sodiumWithinBudget": true, "weakMains": 0, "semiAllowed": true}
+    },
+    {
+      "week": 7,
+      "theme": "半成品（装配类）",
+      "skills": ["装配", "拆包分装", "脱离菜谱"],
+      "recipes": ["semi-salad-protein", "semi-pasta-tomato", "semi-pita", "semi-taco", "semi-pizza-diy", "semi-focaccia", "semi-seasoned-fish"],
+      "equipmentBatches": [],
+      "acceptance": "半份冷冻、半份上桌成为默认动作；一周至少 3 餐由半成品 + 一份生蔬菜组成",
+      "diagnostics": [
+        {"symptom": "饼底泡软", "cause": "蔬菜出水 / 酱抹太多", "fix": "蔬菜先干锅煸水，底酱只抹 15 g"},
+        {"symptom": "整份一次吃完", "cause": "拆包后原样上桌", "fix": "先分装，半份冷冻再上桌"},
+        {"symptom": "复热后干硬", "cause": "直接微波", "fix": "盖盖 + 一汤匙水，或回炉 3 分钟"}
+      ],
+      "purchase": [
+        {
+          "item": "salad-kit",
+          "needG": 350,
+          "units": 2,
+          "packUnit": "袋",
+          "packNetG": [150, 200]
+        },
+        {
+          "item": "tomato",
+          "needG": 330,
+          "units": 1,
+          "packUnit": "斤",
+          "packNetG": [400, 500]
+        },
+        {
+          "item": "pizza-dough",
+          "needG": 250,
+          "units": 1,
+          "packUnit": "张",
+          "packNetG": [250, 250]
+        },
+        {
+          "item": "seasoned-fish",
+          "needG": 150,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200]
+        },
+        {
+          "item": "chicken-breast",
+          "needG": 137,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [250, 300]
+        },
+        {
+          "item": "tortilla",
+          "needG": 120,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [300, 500]
+        },
+        {
+          "item": "pita",
+          "needG": 110,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [200, 240]
+        },
+        {
+          "item": "eggs",
+          "needG": 100,
+          "units": 1,
+          "packUnit": "盘",
+          "packNetG": [500, 600]
+        },
+        {
+          "item": "mushroom",
+          "needG": 90,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200]
+        },
+        {
+          "item": "pasta",
+          "needG": 80,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 500]
+        },
+        {
+          "item": "bell-pepper",
+          "needG": 75,
+          "units": 1,
+          "packUnit": "份",
+          "packNetG": [300, 500]
+        },
+        {
+          "item": "chicken-thigh",
+          "needG": 75,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [400, 500]
+        }
+      ],
+      "stats": {
+        "dishes": 7,
+        "main": 6,
+        "side": 1,
+        "staple": 0,
+        "servings": 7,
+        "kcalAvg": 412,
+        "proteinAvg": 21.2,
+        "weakMains": 3,
+        "sodiumAvg": 343,
+        "kcalTotal": 2885
+      },
+      "checks": {"sodiumWithinBudget": true, "weakMains": 3, "semiAllowed": true}
+    },
+    {
+      "week": 8,
+      "theme": "半成品（即热类）",
+      "skills": ["装配", "拆包分装", "脱离菜谱"],
+      "recipes": ["semi-stirfry", "semi-marinated-chicken", "semi-frozen-pasta", "semi-dumpling-greens", "semi-pizza-salad", "semi-shaomai-veg", "semi-rotisserie"],
+      "equipmentBatches": [],
+      "acceptance": "半份冷冻、半份上桌成为默认动作；一周至少 3 餐由半成品 + 一份生蔬菜组成",
+      "diagnostics": [
+        {"symptom": "饼底泡软", "cause": "蔬菜出水 / 酱抹太多", "fix": "蔬菜先干锅煸水，底酱只抹 15 g"},
+        {"symptom": "整份一次吃完", "cause": "拆包后原样上桌", "fix": "先分装，半份冷冻再上桌"},
+        {"symptom": "复热后干硬", "cause": "直接微波", "fix": "盖盖 + 一汤匙水，或回炉 3 分钟"}
+      ],
+      "purchase": [
+        {
+          "item": "rotisserie-chicken",
+          "needG": 1350,
+          "units": 2,
+          "packUnit": "只",
+          "packNetG": [700, 900]
+        },
+        {
+          "item": "stirfry-kit",
+          "needG": 350,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [300, 400]
+        },
+        {
+          "item": "frozen-pasta-meal",
+          "needG": 300,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [300, 350]
+        },
+        {
+          "item": "rice",
+          "needG": 225,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [2500, 5000]
+        },
+        {
+          "item": "leafy-greens",
+          "needG": 210,
+          "units": 1,
+          "packUnit": "把",
+          "packNetG": [350, 500]
+        },
+        {
+          "item": "frozen-dumpling",
+          "needG": 200,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [400, 500]
+        },
+        {
+          "item": "salad-kit",
+          "needG": 175,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [150, 200]
+        },
+        {
+          "item": "broccoli",
+          "needG": 160,
+          "units": 1,
+          "packUnit": "颗",
+          "packNetG": [300, 350]
+        },
+        {
+          "item": "frozen-pizza",
+          "needG": 150,
+          "units": 1,
+          "packUnit": "张",
+          "packNetG": [280, 320]
+        },
+        {
+          "item": "shaomai",
+          "needG": 150,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [300, 400]
+        },
+        {
+          "item": "marinated-chicken",
+          "needG": 130,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [200, 250]
+        }
+      ],
+      "stats": {
+        "dishes": 7,
+        "main": 7,
+        "side": 0,
+        "staple": 0,
+        "servings": 9,
+        "kcalAvg": 442,
+        "proteinAvg": 23.1,
+        "weakMains": 3,
+        "sodiumAvg": 190,
+        "kcalTotal": 3841
+      },
+      "checks": {"sodiumWithinBudget": true, "weakMains": 3, "semiAllowed": true}
+    }
+  ],
+  "sauces": [
+    {"name": "油醋汁", "ratio": "橄榄油 10 ml + 醋 5 ml + 芥末 2 g + 盐 0.5 g", "pair": "所有生菜、焯蔬菜"},
+    {"name": "柠檬胡椒", "ratio": "柠檬汁 10 ml + 橄榄油 10 ml + 黑胡椒", "pair": "鱼、鸡胸"},
+    {"name": "蒜香酸奶", "ratio": "无糖酸奶 50 g + 蒜泥 + 柠檬 + 盐 0.3 g", "pair": "烤肉、烤蔬菜"},
+    {"name": "番茄底", "ratio": "番茄膏 5 g + 橄榄油 + 蒜 + 煮面水", "pair": "意面、炖菜"}
+  ],
+  "_notes": ["周数不写死：每周最多 7 道，块内按组顺序与时长排序后均分，当前共 9 周", "stats 为本周菜谱的每份均值（非全餐），用于检查单菜是否落在 250–650 kcal、蛋白 ≥ 20 g、钠 ≤ 800 mg", "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本周菜谱实际需求量（含份数）", "week 0 无菜谱，采购是为后续铺料，人工指定", "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则"]
+}

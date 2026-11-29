@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 1,
+  "currency": "CNY",
+  "batches": [
+    {
+      "id": "batch-1",
+      "name": "第一批",
+      "when": "第 0 周",
+      "budgetCNY": [500, 1090],
+      "items": [
+        {
+          "id": "pan-nonstick",
+          "name": "不粘平底锅",
+          "spec": "26 cm 厚底",
+          "priceCNY": [100, 250],
+          "role": "煎蛋、煎肉、煎鱼、炒散、做酱汁，全计划 70% 的菜靠它",
+          "required": true
+        },
+        {
+          "id": "pot-saucepan",
+          "name": "汤锅",
+          "spec": "18 cm 带盖，不锈钢或搪瓷",
+          "priceCNY": [100, 200],
+          "role": "煮面、煮蛋、焯菜、炖、当蒸锅底座",
+          "required": true
+        },
+        {
+          "id": "knife-chef",
+          "name": "主厨刀",
+          "spec": "20 cm，一把",
+          "priceCNY": [80, 200],
+          "role": "切片、切丝、拍蒜；不需要第二把刀",
+          "required": true
+        },
+        {
+          "id": "cutting-board",
+          "name": "砧板",
+          "spec": "2 块，生熟分色",
+          "priceCNY": [40, 80],
+          "role": "生肉与熟食/蔬果分开",
+          "required": true
+        },
+        {
+          "id": "scale",
+          "name": "厨房秤",
+          "spec": "0.1 g 精度，量程 ≥ 3 kg",
+          "priceCNY": [40, 80],
+          "role": "控盐、分装、验证水米比",
+          "required": true
+        },
+        {
+          "id": "measuring-spoons",
+          "name": "量勺组",
+          "spec": "1/4 tsp、1/2 tsp、1 tbsp",
+          "priceCNY": [20, 40],
+          "role": "与秤互为校验，1 tsp 盐约 6 g",
+          "required": true
+        },
+        {
+          "id": "spatula",
+          "name": "硅胶铲",
+          "spec": "1 把",
+          "priceCNY": [20, 40],
+          "role": "翻动不刮锅",
+          "required": true
+        },
+        {
+          "id": "tongs",
+          "name": "厨房夹",
+          "spec": "1 把",
+          "priceCNY": [20, 40],
+          "role": "翻肉、取面、拌菜，比铲子更常用",
+          "required": true
+        },
+        {
+          "id": "strainer",
+          "name": "滤网 / 沥水篮",
+          "spec": "20 cm",
+          "priceCNY": [20, 40],
+          "role": "焯菜、过面水、洗菜",
+          "required": true
+        },
+        {
+          "id": "containers",
+          "name": "保鲜盒",
+          "spec": "500 ml × 4，可冷冻",
+          "priceCNY": [60, 120],
+          "role": "分装单元 = 一餐份，整套计划的物理基础",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "batch-2",
+      "name": "第二批",
+      "when": "第 4 周前",
+      "budgetCNY": [410, 810],
+      "items": [
+        {
+          "id": "air-fryer",
+          "name": "空气炸锅或小烤箱",
+          "spec": "4–5 L 炸锅 / 20–30 L 烤箱，二者取一",
+          "priceCNY": [300, 600],
+          "role": "烤蔬菜、烤鸡腿、复热；承担一锅出的全部烤制",
+          "required": true
+        },
+        {
+          "id": "kettle",
+          "name": "电热水壶",
+          "spec": "1.5 L",
+          "priceCNY": [80, 150],
+          "role": "烧水、焯菜、泡干货，每天用",
+          "required": true
+        },
+        {
+          "id": "steamer",
+          "name": "蒸屉 / 蒸架",
+          "spec": "可放入 18 cm 汤锅",
+          "priceCNY": [30, 60],
+          "role": "蒸鱼、蒸蛋、蒸蔬菜、复热主食",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "batch-3",
+      "name": "第三批",
+      "when": "用满一个月后按需",
+      "budgetCNY": [490, 1050],
+      "items": [
+        {
+          "id": "rice-cooker",
+          "name": "电饭煲",
+          "spec": "1.2–1.6 L（1–2 人份，不要 4 L）",
+          "priceCNY": [150, 300],
+          "role": "煮饭、蒸、煮粥",
+          "required": false
+        },
+        {
+          "id": "immersion-blender",
+          "name": "料理棒",
+          "spec": "手持式，带切碎杯",
+          "priceCNY": [100, 250],
+          "role": "打汤、蒜泥、酱汁、洋葱泥；比破壁机省地方",
+          "required": false
+        },
+        {
+          "id": "dutch-oven",
+          "name": "厚底炖锅",
+          "spec": "20 cm 带盖",
+          "priceCNY": [150, 300],
+          "role": "一次吃三天的炖菜、煮豆子",
+          "required": false
+        },
+        {
+          "id": "thermometer",
+          "name": "针式温度计",
+          "spec": "—",
+          "priceCNY": [40, 80],
+          "role": "判断肉类中心温度，新手缩短学习曲线",
+          "required": false
+        },
+        {
+          "id": "grater",
+          "name": "刨丝器 / 曼陀林",
+          "spec": "—",
+          "priceCNY": [30, 80],
+          "role": "切丝、刨芝士、刨柠檬皮",
+          "required": false
+        },
+        {
+          "id": "timer",
+          "name": "电子定时器",
+          "spec": "—",
+          "priceCNY": [20, 40],
+          "role": "减少「忘了锅里还有东西」",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "alreadyOwned": [
+    {
+      "id": "fridge",
+      "name": "冰箱",
+      "spec": "独立冷冻室 ≥ 40 L",
+      "priceCNY": [0, 0],
+      "role": "单人做饭的基础设施，没有它本计划不成立",
+      "required": true
+    }
+  ],
+  "consumables": [
+    {"id": "kitchen-paper", "name": "厨房纸", "role": "擦干肉表面是煎出焦壳的前提"},
+    {"id": "freezer-bags", "name": "冷冻保鲜袋", "role": "分装用，比保鲜盒省空间"},
+    {"id": "foil-parchment", "name": "锡纸 / 烘焙纸", "role": "烤鱼、烤盘防粘"},
+    {"id": "bowls", "name": "大碗或洗菜盆 2 个", "role": "洗菜、拌菜、接面水"},
+    {"id": "soap-sponge", "name": "洗洁精与海绵", "role": "—"}
+  ],
+  "excluded": [
+    {"name": "中式炒锅（圆底）", "reason": "依赖猛火与颠锅；海外电陶炉/电磁炉火力不足，出了国就是废铁"},
+    {"name": "高压锅", "reason": "单人份量炖不出效果，省下的时间不值得多占一个柜子"},
+    {"name": "慢炖锅", "reason": "一次至少做 4 人份，违反食量约束"},
+    {"name": "大破壁机", "reason": "占地方、难洗、一次打一杯；料理棒覆盖同样功能"},
+    {"name": "面包机 / 酸奶机 / 豆芽机", "reason": "单一功能，一年用不到十次"}
+  ],
+  "summary": [
+    {"scope": "起步", "includes": "第一批", "budgetCNY": [500, 1090]},
+    {"scope": "最小可用", "includes": "第一批 + 空气炸锅 + 水壶", "budgetCNY": [880, 1840]},
+    {"scope": "必需全套", "includes": "第一批 + 第二批", "budgetCNY": [910, 1900]},
+    {"scope": "含全部可选", "includes": "三批全买", "budgetCNY": [1400, 2950]}
+  ],
+  "_notes": ["价格区间按国内电商与宜家常见档位估算，同件价差可达 3 倍", "差价主要落在刀和锅上：这两件取区间上限，其余取中位", "budgetCNY 为 [min, max]；alreadyOwned 的价格为 0"]
+}
