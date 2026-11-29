@@ -2,7 +2,7 @@
 # 门控内联抑制：解析对象是本包自己修的本地 .drawio / .svg（svg2drawio 的产物），
 # 不是不可信网络输入；包内只用标准库、不能引入 defusedxml，故 S314 不适用。
 # 理由与实测见 SKILL.md「踩坑点」第 13 条。
-"""包自检：文档与代码是否对得上，五个修法在样本上是否都能往返。
+"""包自检：文档与代码是否对得上，六个修法在样本上是否都能往返。
 
 三类断言：
 
@@ -10,7 +10,7 @@
    ``scripts/`` 与 ``references/`` 下的文件都在 SKILL.md 里被点名；
 2. **脚本可启动** —— 每个 ``.py`` 的 ``--help`` 退出 0（能抓到语法与导入错误）；
    ``selfcheck.py`` 自己除外，否则会自我递归；
-3. **样本往返** —— 对 ``assets/sample.drawio`` 跑一遍五个修法，逐个核对病灶是否消失、
+3. **样本往返** —— 对 ``assets/sample.drawio`` 跑一遍六个修法，逐个核对病灶是否消失、
    cell 数与 id 集合是否不变，再跑第二遍确认幂等（0 改动）。
 
 退出码：全通过 0，有失败 1。
@@ -173,6 +173,19 @@ def check_sample() -> None:
                 bool(cell.get("source") and cell.get("target")),
                 "fix_bare_edges.py 补上了端点",
             )
+
+        zorder = work / "s5z.drawio"
+        proc = run("fix_zorder.py", "--src", str(bare), "--out", str(zorder))
+        check(proc.returncode == 0, "fix_zorder.py 运行")
+        if zorder.exists():
+            ids = [c.get("id") for c in ET.parse(zorder).iter("mxCell")]
+            check(
+                ids.index("zorder") < ids.index("zbox"),
+                "fix_zorder.py 把边移到框之前",
+                str(ids[-4:]),
+            )
+            again = run("fix_zorder.py", "--src", str(zorder), "--dry-run")
+            check("moved 0" in again.stdout, "fix_zorder.py 幂等", again.stdout.strip())
 
         repeat = work / "s6.drawio"
         proc = run("fix_width.py", "--src", str(bare), "--out", str(repeat))

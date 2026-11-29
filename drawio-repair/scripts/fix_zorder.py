@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -42,7 +41,9 @@ def build_grid(boxes):
         if not filled(box["st"]) or box["w"] <= 0 or box["h"] <= 0:
             continue
         for gx in range(int(box["x"] // GRID), int((box["x"] + box["w"]) // GRID) + 1):
-            for gy in range(int(box["y"] // GRID), int((box["y"] + box["h"]) // GRID) + 1):
+            for gy in range(
+                int(box["y"] // GRID), int((box["y"] + box["h"]) // GRID) + 1
+            ):
                 grid.setdefault((gx, gy), []).append(cid)
     return grid
 
@@ -140,8 +141,10 @@ def inside_endpoints(edge, boxes):
         px = box["x"] + box["w"] * fx
         py = box["y"] + box["h"] * fy
         depth = min(
-            px - box["x"], box["x"] + box["w"] - px,
-            py - box["y"], box["y"] + box["h"] - py,
+            px - box["x"],
+            box["x"] + box["w"] - px,
+            py - box["y"],
+            box["y"] + box["h"] - py,
         )
         if depth > INSET:
             out.append((tid, depth))
@@ -181,14 +184,14 @@ def span_of(buf: bytes, cid: str):
     gt = buf.find(b">", i)
     if gt < 0:
         return None
-    if buf[gt - 1:gt] == b"/":
+    if buf[gt - 1 : gt] == b"/":
         end = gt + 1
     else:
         close = buf.find(b"</mxCell>", i)
         if close < 0:
             return None
         end = close + len(b"</mxCell>")
-    if buf[end:end + 1] == b"\n":
+    if buf[end : end + 1] == b"\n":
         end += 1
     return start, end
 
@@ -248,10 +251,10 @@ def main() -> int:
         if span is None or target is None:
             skipped.append((eid, -1))
             continue
-        chunk = buf[span[0]:span[1]]
-        buf = buf[:span[0]] + buf[span[1]:]
+        chunk = buf[span[0] : span[1]]
+        buf = buf[: span[0]] + buf[span[1] :]
         target = span_of(buf, anchor)
-        buf = buf[:target[0]] + chunk + buf[target[0]:]
+        buf = buf[: target[0]] + chunk + buf[target[0] :]
         moved.append((eid, anchor))
 
     print(f"boxes {len(boxes)}  edges {len(edges)}")

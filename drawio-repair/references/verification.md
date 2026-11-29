@@ -43,6 +43,7 @@ python -c "b=open('after.drawio','rb').read(); print(b.count(b'\r\n'), b.count(b
 | `fix_bare_edges.py` | `端点归属`、`端点漂移上界` | `free` 为 0（或确属装饰线）；漂移 0.000 |
 | `fix_anchors.py` | `styles rewritten`、`clipped`、`largest snap` | 再跑 `styles rewritten 0`；最大裁剪要能对上是哪个框 |
 | `fix_ortho.py` | `to rewrite`、`residual slanted` | `to rewrite 0`；残余只剩 ≤6px 的无折点边 |
+| `fix_zorder.py` | `moved`、`skipped` | 再跑 `moved 0`；`skipped` 每条都要说得出原因（重叠框超过 `--max-boxes`） |
 | `fix_width.py` | `candidates`、`skipped as too narrow`、`Δ width` | `candidates 0`；Δ 中位数与实际不符就是度量挂了 |
 | `fix_labels.py` | `centred`、`genuinely-left`、`paragraph` | 留下的 `genuinely-left` 要能在 SVG 里核对 |
 
@@ -76,6 +77,17 @@ def crossings(boxes, path, src, tgt):
 
 它的价值在于「不新增」：有些图本来就有 1~2 条线穿过框（`Occident` 改前改后都是 2 条），
 只要不增加即可，原有的是上一轮遗留，另案处理。
+
+`fix_zorder.py` 反过来要求**几何完全不动**：改前改后同一 id 的 `mxCell` 序列化结果必须逐字节相同，
+变的只有它在 `<root>` 里的位置。核对方式：
+
+```python
+a = {c.get("id"): ET.tostring(c) for c in ET.parse("before.drawio").iter("mxCell")}
+b = {c.get("id"): ET.tostring(c) for c in ET.parse("after.drawio").iter("mxCell")}
+assert a == b, "z 序修复不该改任何 cell 的内容"
+```
+
+再比一遍 id 序列：`moved` 条目应当恰好是那些对不上的位置，其余顺序不变。
 
 ## 4 目视
 

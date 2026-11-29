@@ -28,8 +28,19 @@
             <mxPoint x="698" y="320" as="targetPoint" />
           </mxGeometry>
         </mxCell>
+        <mxCell id="zbox" value="Behind the box" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontFamily=Arial;fontSize=13;align=center;" vertex="1" parent="1">
+          <mxGeometry x="300" y="500" width="120" height="50" as="geometry" />
+        </mxCell>
         <mxCell id="label" value="Line one&lt;br&gt;Line two" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontFamily=Arial;fontSize=13;align=left;spacingLeft=4;verticalAlign=top;" vertex="1" parent="1">
           <mxGeometry x="420" y="100" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="zorder" edge="1" parent="1" source="wide" target="zbox" style="edgeStyle=none;html=1;endArrow=none;strokeColor=#6d6d6d;exitX=0.5000;exitY=1.0000;entryX=0.7000;entryY=0.5000;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="392" y="150" />
+              <mxPoint x="392" y="525" />
+            </Array>
+          </mxGeometry>
         </mxCell>
       </root>
     </mxGraphModel>
