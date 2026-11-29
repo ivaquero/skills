@@ -18,6 +18,11 @@ agent_created: true
 
 判据：文件里存在 `edgeStyle=none`、`exitPerimeter=1`、或大量 7 个折点的边（圆角采样），基本可确诊。
 
+**`scripts/` 是本包自有的唯一副本**，别在被修的工程目录里再放一份 `fix_*.py`。这些脚本最初
+散落在修图项目的 `scripts/` 下，边修边长出参数，后来整体收进本包、原副本已删；以后只改这里的。
+脚本之间互相 `import`（`diag.py` 依赖 `fix_ortho` / `fix_width` / `fix_zorder`），所以要在
+`scripts/` 目录内运行、或把该目录放进 `sys.path`，不要单拎一个文件出去。
+
 ## 1 先诊断
 
 ```bash
