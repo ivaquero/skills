@@ -972,6 +972,29 @@ class SkillConfig:
         chosen = {str(c) for c in (state.get(key) or [])}
         return bool(chosen & set(allowed))
 
+    def ask_if_contradicted(self, q: QuestionSpec, state: dict) -> bool:
+        """前置题**已答**、答案又不在 `ask_if.in` 里 —— 这题此刻明确不该问。
+
+        与 `question_applies()` 的差别在「前置未答」这一态：那里返回 False（问不了
+        选项），这里返回 False（还谈不上矛盾）。`submit()` 只拦「明确不该问」的
+        情况，才敢在用户先答城市后答场地时放行。
+        """
+        if not q.ask_if:
+            return False
+        key, allowed = q.ask_if
+        chosen = {str(c) for c in (state.get(key) or [])}
+        return bool(chosen) and not (chosen & set(allowed))
+
+    def key_applies(self, key: str, state: dict) -> bool:
+        """按语义键问「这题此刻适用吗」；配置里没这题时恒 True。
+
+        `_resolve_answers` 用它给城市 / 场馆的取值把关：场地改成圆桌后，state 里
+        残留的巴黎与卢浮宫不该再被算进简报（否则会写出
+        `table-paris-louvre.json` 这种不存在的题库名）。
+        """
+        q = next((q for q in self.question_plan if q.key == key), None)
+        return True if q is None else self.question_applies(q, state)
+
     def scenario_topics(self, sid: str) -> list[str]:
         """场地声明的默认话题 id；未声明（如圆桌）返回空列表。"""
         for s in self.scenarios:
@@ -1243,25 +1266,31 @@ class SkillConfig:
                 raise ConfigError(
                     f"[{q.key} {q.id}] {q.title}：答案为空，不能生成简报；先让用户选择。"
                 )
-            if q.allow_custom:
-                continue
-            legal = {o.id for o in self._resolve_options(q, answers)}
-            illegal = [c for c in chosen if c not in legal]
-            if illegal:
-                raise ConfigError(
-                    f"[{q.key} {q.id}] {q.title}：含非法选项 {illegal}；"
-                    f"可选 {sorted(legal)}"
-                )
+            # 自填题此前整段跳过校验：`submit("topics", ["__random__"])` 在没开
+            # allow_random 的包里、或把 B1 抄进语法点，都会原样进简报。
+            self.check_choices(q, chosen, answers)
         # 城市与场馆分两题问，各自都「合法」，组合起来却可能矛盾：巴黎的卢浮宫
-        # 配北京。两题都 allow_custom，上面的 legal 校验整段跳过，只能在这里拦。
-        venue_id = str((answers.get("venue") or [""])[0])
+        # 配北京。两题都 allow_custom，只能在这里做交叉校验。
+        venue_id = self._scalar_answer("venue", answers)
         known = self.venue_by_id(venue_id) if venue_id else None
-        city_id = str((answers.get("city") or [""])[0])
+        city_id = self._scalar_answer("city", answers)
         if known and city_id and city_id != known.city:
             raise ConfigError(
                 f"场馆 {known.label!r} 在 {self.label_of_city(known.city)!r}，"
                 f"与所选城市 {self.label_of_city(city_id)!r} 不符；请重选其一。"
             )
+
+    def _scalar_answer(self, key: str, answers: dict) -> str:
+        """取某道**当前适用**的题的单项答案；不适用就当没答过。
+
+        「先选艺术博物馆、答了巴黎与卢浮宫，再改成圆桌」是正常操作：残留答案
+        留在 state 里不该被清（换回博物馆还得重答），但也绝不能进简报 ——
+        否则圆桌稿会带上 `table-paris-louvre.json` 这个并不存在的题库名。
+        """
+        if not self.key_applies(key, answers):
+            return ""
+        values = answers.get(key) or []
+        return str(values[0]) if values else ""
 
     def _resolve_answers(self, answers: dict) -> dict:
         """把原始 answers（{语义key: [choice_id]}）解析为可读标签字典。
@@ -1274,8 +1303,8 @@ class SkillConfig:
         level = answers["level"][0]
         scenario_id = answers["scenario"][0]
         scale_id = answers["scale"][0]
-        city_id = str((answers.get("city") or [""])[0])
-        venue_id = str((answers.get("venue") or [""])[0])
+        city_id = self._scalar_answer("city", answers)
+        venue_id = self._scalar_answer("venue", answers)
         grammar_primary = answers["grammar_primary"]
         grammar_secondary = answers.get("grammar_secondary", [])
         topics = [self._label_of_topic(t) for t in answers["topics"]]
@@ -1490,6 +1519,61 @@ class SkillConfig:
         `_resolve_options`，免得私有名一改就断。
         """
         return self._resolve_options(q, state)
+
+    def foreign_id_sources(self, q: QuestionSpec) -> dict[str, str]:
+        """全配置的选项 id -> 它属于哪一类，**去掉本题这一源**。
+
+        自填题（`allow_custom: true`）合法值既可以是本题选项 id，也可以是任意
+        文字；唯一的坏值是「别的题的 id」—— 把 `B1` 填进语法点、把随机哨兵填进
+        没开随机的话题题，都属于抄错了字段。这类值在简报里会被当成自定义话题 /
+        自定义场馆原样渲染，看不出是错的，所以要在这里点名。
+        """
+        pools: dict[str, list[str]] = {
+            "scenarios": [o.id for o in self.scenarios],
+            "cities": [o.id for o in self.cities],
+            "venues": [o.id for o in self.venues],
+            "grammar_points(keys)": [gp.id for gp in self.grammar_points],
+            "grammar_points[chosen].children": [
+                c.id for gp in self.grammar_points for c in gp.children
+            ],
+            "participant_levels": [o.id for o in self.participant_levels],
+            "scales": [o.id for o in self.scales],
+            "topic_dimensions": [o.id for o in self.topic_dimensions],
+            "topic_pool": [o.id for o in self.topic_pool],
+        }
+        out: dict[str, str] = {}
+        for source, ids in pools.items():
+            if source == q.source:
+                continue
+            for oid in ids:
+                out.setdefault(oid, source)
+        # 哨兵不是任何一题的配置选项：没开 allow_random 却收到它，就是抄错了字段。
+        out.setdefault(RANDOM_SENTINEL, "随机哨兵")
+        return out
+
+    def check_choices(self, q: QuestionSpec, choices: list[str], state: dict) -> None:
+        """拒绝不属于本题的值；自填题只拒「别的题的 id」，不拦自由文本。
+
+        两个入口共用：`submit()` 在回填时拦（错得早、有上下文），
+        `_require_complete()` 在出简报前再拦一次（挡住绕过 submit 的直接改 state）。
+        自填题此前整段跳过校验，于是 `submit("grammar_primary", ["b1"])` 一路到
+        简报，语法点一行写着 `b1`。
+        """
+        legal = {o.id for o in self._resolve_options(q, state)}
+        illegal = [c for c in choices if c not in legal]
+        if not illegal:
+            return
+        head = f"[{q.key} {q.id}] {q.title}："
+        if not q.allow_custom:
+            raise ConfigError(f"{head}收到非法选项 {illegal}；可选 {sorted(legal)}")
+        foreign = self.foreign_id_sources(q)
+        stray = [(c, foreign[c]) for c in illegal if c in foreign]
+        if stray:
+            detail = "、".join(f"{c!r}（属 {src}）" for c, src in stray)
+            raise ConfigError(
+                f"{head}{detail} 是别题的选项 id，不能当本题的自填值；"
+                "自填请直接写文字，别抄选项 id。"
+            )
 
     def _resolve_options(self, q: QuestionSpec, state: dict) -> list[Option]:
         if q.source == "grammar_points(keys)":

@@ -34,6 +34,7 @@ from pathlib import Path
 from corner_config import (
     DEFAULT_CONFIG_NAME,
     LANG,
+    RANDOM_SENTINEL,
     SKILL_MD_NAME,
     SKILL_NAME,
     ConfigError,
@@ -598,19 +599,29 @@ def audit(cfg: dict, md: str) -> list[str]:
             fails.append(
                 f"{tag} 配置了 topic_pool，但 {SKILL_MD_NAME} 未出现「题库」说明"
             )
-    for q in cfg["question_plan"]:
-        if q.get("allow_random"):
-            label = cfg["style"]["i18n"].get("topic_random_label", "随机")
-            if label not in md:
-                fails.append(
-                    f"{tag} {q['id']} 开启 allow_random，但 {SKILL_MD_NAME} 未出现"
-                    f"随机项文案 {label!r}"
-                )
-        if q.get("allow_custom") and "自定义" not in md:
-            fails.append(
-                f"{tag} {q['id']} 开启 allow_custom，"
-                f"但 {SKILL_MD_NAME} 未出现「自定义」说明"
-            )
+    label = cfg["style"]["i18n"].get("topic_random_label", "随机")
+    rand_qs = [q["id"] for q in cfg["question_plan"] if q.get("allow_random")]
+    if rand_qs and label not in md:
+        fails.extend(
+            f"{tag} {qid} 开启 allow_random，但 {SKILL_MD_NAME} 未出现"
+            f"随机项文案 {label!r}"
+            for qid in rand_qs
+        )
+    # 反方向同样要拦：文档写着「🎲 随机选一个」而配置里没有任何一题开 allow_random
+    # 时，选项里根本没有这个哨兵 —— 照文档操作会拿到一个不存在的选项（fr 包此前
+    # 丢掉 allow_random 却没报错，就是只查了单向）。
+    if not rand_qs and (label in md or RANDOM_SENTINEL in md):
+        fails.append(
+            f"{tag} {SKILL_MD_NAME} 描述了随机项 {label!r}，但 question_plan 没有"
+            "任何一题开启 allow_random：选项里不会出现哨兵，文档与配置对不上"
+        )
+    if "自定义" not in md:
+        fails.extend(
+            f"{tag} {q['id']} 开启 allow_custom，"
+            f"但 {SKILL_MD_NAME} 未出现「自定义」说明"
+            for q in cfg["question_plan"]
+            if q.get("allow_custom")
+        )
 
     # 10) 内容纯度：包内不得引用其它语言的配置文件名
     aliens: list[tuple[str, str]] = []

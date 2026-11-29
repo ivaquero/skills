@@ -686,6 +686,7 @@
       "depends_on": null,
       "ask_if": null,
       "allow_custom": true,
+      "allow_random": true,
       "mode": "select"
     },
     {

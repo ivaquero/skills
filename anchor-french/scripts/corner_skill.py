@@ -14,6 +14,7 @@ from pathlib import Path
 
 from corner_config import (
     DEFAULT_CONFIG_NAME,
+    RANDOM_SENTINEL,
     SKILL_NAME,
     STATE_DIR_ENV,
     ConfigError,
@@ -132,15 +133,18 @@ class SkillSession:
                 f"未知的题目 {question_ref!r}；可用语义键 "
                 f"{sorted(q.key for q in self.config.question_plan)}，或题号 Q1…Qn"
             )
+        # 问不问：场地已经明确不需要的题（圆桌收到城市 / 场馆）直接拒 —— 否则那
+        # 两个值会一路走到简报，拼出 `table-paris-louvre.json` 这种不存在的题库名。
+        # 清空（choices 为空）照常放行：换场地后要能把残留答案撤掉。
+        if choices and self.config.ask_if_contradicted(spec, self.answers):
+            raise ConfigError(
+                f"[{spec.key} {spec.id}] {spec.title}：当前场地不适用这道题"
+                "（ask_if 未命中），已拒绝写入；换成博物馆类场地再答。"
+            )
         # 不接受配置里没有的选项：非法 id 会一路静默退化（level 变 mixed、
-        # 场地回落圆桌），简报上看不出「没问」与「选了默认项」的区别。
-        if not spec.allow_custom:
-            legal = {o.id for o in self.config.options_for(spec, self.answers)}
-            illegal = [c for c in choices if c not in legal]
-            if illegal:
-                raise ConfigError(
-                    f"{spec.title} 收到非法选项 {illegal}；可选 {sorted(legal)}"
-                )
+        # 场地回落圆桌），简报上看不出「没问」与「选了默认项」的区别。自填题
+        # 不能整段放行 —— 只放自由文本，别题的 id 与随机哨兵仍要拦。
+        self.config.check_choices(spec, choices, self.answers)
         existing = [] if replace else self.answers.get(spec.key, [])
         projected = list(dict.fromkeys(list(existing) + list(choices)))
         if spec.max_choices and len(projected) > spec.max_choices:
@@ -149,9 +153,16 @@ class SkillSession:
                 f"（含已有 {len(existing)} 个 + 本次 {len(choices)} 个"
                 f"去重后 {len(projected)} 个）；请减少本次选择。"
             )
-        # 支持「随机选一个」的题目：哨兵 -> 题库随机话题，id -> 可读标签
+        # 支持「随机选一个」的题目：哨兵 -> 题库随机话题，id -> 可读标签。
+        # 反方向也要管住：没开 allow_random 的题收到哨兵说明抄错了字段，
+        # 原样落库会在简报里写出 `__random__` 这个并不存在的话题。
         if spec.allow_random:
             projected = self.config.expand_choices(projected)
+        elif RANDOM_SENTINEL in projected:
+            raise ConfigError(
+                f"[{spec.key} {spec.id}] {spec.title}：收到随机哨兵 "
+                f"{RANDOM_SENTINEL!r}，但本题未开启 allow_random。"
+            )
         self.answers[spec.key] = projected
         self._remember_choice(spec)
 
@@ -793,6 +804,66 @@ if __name__ == "__main__":
             "被拒的简报仍然落盘了",
         )
         print(f"  ✓ 简报默认落包外：{out.name}")
+
+        print("=== 选项归属自检 ===")
+        s_own = SkillSession(cfg_s)
+        s_own.ask_next()
+        s_own.submit("scenario", [cfg_s.scenarios[0].id])
+        foreign = cfg_s.level_options()[0].id
+        try:
+            s_own.submit("grammar_primary", [foreign])
+        except ConfigError as exc:
+            _check("别题" in str(exc), f"把水平 id 填进语法点，报错应点名归属：{exc}")
+        else:
+            _check(False, "水平 id 被当作语法点的自填值收下")
+        _check("grammar_primary" not in s_own.answers, "被拒的值仍写进了 state")
+        print("  ✓ 自填题只放自由文本：别题的选项 id 被拒")
+
+        topics_q = next(q for q in cfg_s.question_plan if q.key == "topics")
+        try:
+            cfg_s.check_choices(
+                _dc.replace(topics_q, allow_random=False), [RANDOM_SENTINEL], {}
+            )
+        except ConfigError as exc:
+            _check("随机" in str(exc), f"未开随机的话题题收到哨兵，应点名：{exc}")
+        else:
+            _check(False, "随机哨兵被未开 allow_random 的题收下")
+        cfg_s.check_choices(topics_q, [RANDOM_SENTINEL], {})  # 开了就合法
+        print("  ✓ 随机哨兵：开了 allow_random 才收，否则点名拒绝")
+
+        cities_q = next((q for q in cfg_s.question_plan if q.source == "cities"), None)
+        allowed = set(cities_q.ask_if[1]) if cities_q and cities_q.ask_if else set()
+        plain = next((s.id for s in cfg_s.scenarios if s.id not in allowed), None)
+        if cfg_s.cities and cfg_s.venues and plain is not None:
+            s_rt = SkillSession(cfg_s)
+            s_rt.ask_next()
+            s_rt.submit("scenario", [plain])
+            try:
+                s_rt.submit("city", [cfg_s.cities[0].id])
+            except ConfigError as exc:
+                _check("不适用" in str(exc), f"圆桌收下城市，报错应说「不适用」：{exc}")
+            else:
+                _check(False, f"{plain} 场地下城市题仍被写入")
+            s_rt.submit("city", [], replace=True)  # 清空照常放行
+            _check(not s_rt.answers.get("city"), "清空城市没生效")
+            # 换场地后残留的城市 / 场馆不得进简报（否则拼出 table-paris-louvre.json）
+            stale = {
+                "scenario": [plain],
+                "city": [cfg_s.cities[0].id],
+                "venue": [cfg_s.venues[0].id],
+                "level": [cfg_s.level_options()[0].id],
+                "scale": [cfg_s.scales[0].id],
+                "grammar_primary": [cfg_s.grammar_points[0].id],
+                "grammar_secondary": [],
+                "topics": [cfg_s.topic_pool[0].id],
+            }
+            resolved = cfg_s._resolve_answers(stale)
+            _check(
+                not resolved["city_label"] and not resolved["venue_bank"],
+                "不适用的城市 / 场馆进了简报："
+                f"{resolved['city_label']!r} / {resolved['venue_bank']!r}",
+            )
+            print("  ✓ 圆桌不带城市 / 场馆：写入被拒、清空放行、残留不进简报")
 
         print("=== 题单契约自检 ===")
         import json as _json

@@ -35,6 +35,13 @@ DESIGN
                            compared (the anchor forks name their language in a
                            heading); absences that are deliberate are recorded in
                            DOC_DIVERGENCES and reported, never silent.
+      5. config-shape    : the forks' corner-config.json structure. Values are
+                           per-language and must differ; the *shape* (which keys
+                           and which per-question flags exist) must not. This is
+                           what catches "allow_random was dropped from one fork"
+                           -- the audit only reads one package at a time, so a
+                           flag deleted together with its documentation is
+                           invisible to it.
 
     Run from the repo root:  python tools/parity_check.py
     Exit 0 clean, 1 on any hard failure. Exit 0 with warnings still means the
@@ -46,6 +53,7 @@ Exit-code contract (mirrors the skills themselves): 0 = parity holds, 1 = drift.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -391,6 +399,109 @@ def check_doc_parity(forks: list[str]) -> tuple[list[str], list[str], list[str]]
     return failures, warnings, info
 
 
+# --------------------------------------------------------------------------- #
+# Tier 5 — config-shape parity: same structure, per-language values
+# --------------------------------------------------------------------------- #
+CONFIG_GLOB = "assets/*-corner-config.json"
+
+# Paths whose *keys* are language-specific identifiers
+# (`grammar_points.indicatif` / `.indicativo`, phase labels, level bands): the key
+# text is masked to `.*` so only "this layer exists and has a fixed inner shape"
+# is compared. Add a path here only when the divergence is genuinely the language.
+ID_KEYED_PATHS = frozenset({"grammar_points", "style.phase_labels", "vocab_targets"})
+
+# `style.pure_french` / `style.pure_spanish`: one purity switch, named after the
+# target language. Same field, so both normalise to `style.pure_*`.
+PURE_FLAG_RE = re.compile(r"^pure_[a-z]+$")
+
+
+def _config_path(fork: str) -> str | None:
+    """Repo-relative config path for a fork; None unless exactly one exists."""
+    hits = sorted((ROOT / fork).glob(CONFIG_GLOB))
+    return hits[0].relative_to(ROOT).as_posix() if len(hits) == 1 else None
+
+
+def _shape(node: object, prefix: str = "") -> set[str]:
+    """Set of key paths; a layer named in ID_KEYED_PATHS collapses to `.*`."""
+    out: set[str] = set()
+    if isinstance(node, dict):
+        for key, val in node.items():
+            if prefix == "style" and PURE_FLAG_RE.match(key):
+                child = "style.pure_*"
+            elif prefix in ID_KEYED_PATHS:
+                child = f"{prefix}.*"
+            else:
+                child = f"{prefix}.{key}" if prefix else key
+            out.add(child)
+            out |= _shape(val, child)
+    elif isinstance(node, list):
+        for item in node:
+            out |= _shape(item, f"{prefix}[]")
+    return out
+
+
+def _load_config(rel: str) -> dict | None:
+    try:
+        doc = json.loads(_read(rel))
+    except json.JSONDecodeError:
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def check_config_shape(forks: list[str]) -> list[str]:
+    """Compare the anchor forks' config structure, ignoring per-language values.
+
+    Two levels: the global key-path set, and per-question attribute sets keyed by
+    the question id (Q1..Qn are stable across the forks). The per-question compare
+    exists because a union over list items would hide a flag present on Q7 of one
+    fork and absent on Q7 of the other.
+    """
+    failures: list[str] = []
+    loaded = {fork: _load_config(_config_path(fork) or "") for fork in forks}
+    loaded = {fork: cfg for fork, cfg in loaded.items() if cfg is not None}
+    if len(loaded) < 2:
+        return failures
+    base = sorted(loaded)[0]
+    base_cfg = loaded[base]
+    base_shape = _shape(base_cfg)
+    base_plan = {
+        str(q.get("id")): tuple(sorted(q)) for q in base_cfg.get("question_plan") or []
+    }
+    for fork in sorted(loaded):
+        if fork == base:
+            continue
+        rel = _config_path(fork) or f"assets/*-corner-config.json ({fork})"
+        shape = _shape(loaded[fork])
+        extra = sorted(shape - base_shape)
+        missing = sorted(base_shape - shape)
+        if extra or missing:
+            failures.append(
+                f"[config-shape] {rel} differs from {_config_path(base)} "
+                f"in key structure (only in {fork}: {extra or '-'}; "
+                f"only in {base}: {missing or '-'}) -- the two forks must carry the "
+                f"same keys; per-language values are not compared"
+            )
+        plan = {
+            str(q.get("id")): tuple(sorted(q))
+            for q in loaded[fork].get("question_plan") or []
+        }
+        if set(plan) != set(base_plan):
+            failures.append(
+                f"[config-shape] {fork}: question_plan ids {sorted(plan)} != "
+                f"{sorted(base_plan)} -- a question was added or dropped in one fork"
+            )
+            continue
+        for qid in sorted(base_plan):
+            here, there = set(plan[qid]), set(base_plan[qid])
+            if here != there:
+                failures.append(
+                    f"[config-shape] {fork} question_plan[{qid}]: attributes differ "
+                    f"from {base} (only in {fork}: {sorted(here - there) or '-'}; "
+                    f"only in {base}: {sorted(there - here) or '-'})"
+                )
+    return failures
+
+
 def main() -> int:
     forks = _scoop_forks() + _anchor_forks()
     if not forks:
@@ -411,6 +522,7 @@ def main() -> int:
     failures += f4
     warnings += w4
     info += i4
+    failures += check_config_shape(_anchor_forks())
 
     # files present on disk but covered by no tier -> nudge (not a failure)
     uncovered = []
