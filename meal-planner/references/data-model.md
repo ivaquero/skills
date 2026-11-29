@@ -2,22 +2,22 @@
 
 判断在 `references/`，数字在 `data/`，公式在 `scripts/rules.py`。三处各存一份，不复述。
 
-| 想知道                                                 | 查                                     |
-| :----------------------------------------------------- | :------------------------------------- |
-| 某个食材的包装、餐数、热量、储存                       | `data/ingredients.json` 的 `items[]`   |
-| 常备库存清单                                           | `data/ingredients.json` 的 `pantry[]`  |
+| 想知道                                                 | 查                                                  |
+| :----------------------------------------------------- | :-------------------------------------------------- |
+| 某个食材的包装、餐数、热量、储存                       | `data/ingredients.json` 的 `items[]`                |
+| 常备库存清单                                           | `data/ingredients.json` 的 `pantry[]`               |
 | 每周固定买什么（与当天菜单无关）                       | `data/ingredients.json` 的 `weeklyBaseline.items[]` |
-| 买什么厨具、多少钱、为什么不要某件                     | `data/equipment.json`                  |
-| 某道菜的主料、时间、可移植度、火候参数、每份营养       | `data/recipes.json`                    |
-| 每周练什么、买什么、验收标准、失败诊断                 | `data/plan.json` 的 `weeks[]`          |
-| 排周规则、达标检查的判定值                             | `data/plan.json` 的 `standards`        |
-| 中外食材 / 调料 / 半成品对照、单位与烤箱温度、灶具约束 | `data/overseas.json`                   |
-| 调味料的钠含量、占每日上限多少                         | `data/sodium.json` 的 `items[]`        |
-| 单包基准价、渠道 / 地区 / 季节 / 天气系数、损耗率      | `data/market.json`                     |
-| 水果买哪几种、各买多少、先吃哪个                       | `data/fruit.json`                      |
-| 热量怎么算、盐钠怎么换、一餐基准是多少                 | `scripts/rules.py`，运行即打印全部数值 |
-| 保鲜期怎么折成处理时限、哪些项必须分装                 | `scripts/shelf.py`，运行即自检         |
-| 一周水果怎么配、应季与耐放怎么权衡                     | `scripts/fruit.py`，运行即自检         |
+| 买什么厨具、多少钱、为什么不要某件                     | `data/equipment.json`                               |
+| 某道菜的主料、时间、可移植度、火候参数、每份营养       | `data/recipes.json`                                 |
+| 每周练什么、买什么、验收标准、失败诊断                 | `data/plan.json` 的 `weeks[]`                       |
+| 排周规则、达标检查的判定值                             | `data/plan.json` 的 `standards`                     |
+| 中外食材 / 调料 / 半成品对照、单位与烤箱温度、灶具约束 | `data/overseas.json`                                |
+| 调味料的钠含量、占每日上限多少                         | `data/sodium.json` 的 `items[]`                     |
+| 单包基准价、渠道 / 地区 / 季节 / 天气系数、损耗率      | `data/market.json`                                  |
+| 水果买哪几种、各买多少、先吃哪个                       | `data/fruit.json`                                   |
+| 热量怎么算、盐钠怎么换、一餐基准是多少                 | `scripts/rules.py`，运行即打印全部数值              |
+| 保鲜期怎么折成处理时限、哪些项必须分装                 | `scripts/shelf.py`，运行即自检                      |
+| 一周水果怎么配、应季与耐放怎么权衡                     | `scripts/fruit.py`，运行即自检                      |
 
 ## 关联关系
 

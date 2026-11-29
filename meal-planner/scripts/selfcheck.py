@@ -221,7 +221,10 @@ def check_plan():
             f"主菜蛋白不足的条目 {weak} 道，超过上限 {cap}：新菜要么补到 "
             f"{std['proteinMinPerDishG']:g} g 蛋白以上，要么改大 weakMainsMax 并写明理由"
         )
-    detail = f"{len(weeks)} 周 / {total} 道菜，单菜钠全部在 {std['sodiumMaxPerDishMg']} mg 内"
+    detail = (
+        f"{len(weeks)} 周 / {total} 道菜，单菜钠全部在 "
+        f"{std['sodiumMaxPerDishMg']} mg 内，每周含 {len(base_ids)} 项固定周转"
+    )
     if weak:
         detail += (
             f"；{weak} 道主菜蛋白低于 {std['proteinMinPerDishG']:g} g"
