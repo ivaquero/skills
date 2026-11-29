@@ -514,6 +514,10 @@ if __name__ == "__main__":
                 back, scenario=sid_m, city=Place("__other__", "别处", False)
             )
             _check(moved.venue_for(sid_m) is None, "换城市后旧场馆还记着")
+            # 每轮都会重答城市：同一城市不该把场馆记忆清掉
+            same = back.by_scenario[sid_m]["city"]
+            kept = remember_location(back, scenario=sid_m, city=same)
+            _check(kept.venue_for(sid_m) is not None, "重答同一城市把场馆记忆清掉了")
 
             # 4) 端到端：submit 之后默认路径上的记忆确实更新（自检已重定向到临时区）
             s_m = SkillSession(mcfg)

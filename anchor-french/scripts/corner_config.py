@@ -571,10 +571,13 @@ def remember_location(
             rec["city"] = city
             last_city = city
     elif city is not None:
+        # 同一城市不必清场馆：用户重复确认城市是常态，清了等于每轮都把场馆记忆作废
+        same_city = rec.get("city")
         rec["city"] = city
         last_city = city
-        # 换了城市：旧场馆属于上一个城市，留着会被下一次置顶误用
-        rec.pop("venue", None)
+        if same_city is None or same_city.id != city.id:
+            # 换了城市：旧场馆属于上一个城市，留着会被下一次置顶误用
+            rec.pop("venue", None)
     by_scenario[scenario] = rec
     return LocationMemory(last_city=last_city, by_scenario=by_scenario)
 
