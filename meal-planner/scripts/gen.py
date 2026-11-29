@@ -18,41 +18,19 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "data"
 OUT.mkdir(parents=True, exist_ok=True)
 
 
-def _flat(v):
-    """值是否可压成单行：标量，或长度 ≤ 4 的标量数组。"""
-    if isinstance(v, dict):
-        return False
-    if isinstance(v, list):
-        return all(not isinstance(x, (dict, list)) for x in v) and len(v) <= 4
-    return True
+def fmt(o):
+    """统一展开版式：两空格缩进，数组逐项换行。
 
+    紧凑压行会让一处改动与相邻数据挤在同一行，diff 读不出改了什么；
+    展开后每次改动都是独立行，代价是文件行数翻倍。
+    """
+    return json.dumps(o, ensure_ascii=False, indent=2)
 
-def fmt(o, ind=0):
-    """紧凑格式化：短数组与小对象压成单行，其余多行缩进 2。"""
-    sp = "  " * ind
-    if isinstance(o, dict):
-        if not o:
-            return "{}"
-        if len(o) <= 3 and all(_flat(v) for v in o.values()):
-            return json.dumps(o, ensure_ascii=False)
-        parts = [
-            f"{sp}  {json.dumps(k, ensure_ascii=False)}: {fmt(v, ind + 1).lstrip()}"
-            for k, v in o.items()
-        ]
-        return "{\n" + ",\n".join(parts) + f"\n{sp}}}"
-    if isinstance(o, list):
-        if not o:
-            return "[]"
-        if all(not isinstance(x, (dict, list)) for x in o) and len(o) <= 8:
-            return "[" + ", ".join(json.dumps(x, ensure_ascii=False) for x in o) + "]"
-        parts = [f"{sp}  {fmt(x, ind + 1).lstrip()}" for x in o]
-        return "[\n" + ",\n".join(parts) + f"\n{sp}]"
-    return json.dumps(o, ensure_ascii=False)
 
 
 def dump(name, obj):
     p = OUT / name
-    p.write_text(fmt(obj) + "\n", encoding="utf-8")
+    p.write_text(fmt(obj) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {p.name}: {p.stat().st_size} bytes")
 
 

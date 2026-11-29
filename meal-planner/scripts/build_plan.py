@@ -397,7 +397,7 @@ plan = {
         "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则",
     ],
 }
-(DATA / "plan.json").write_text(fmt(plan) + "\n", encoding="utf-8")
+(DATA / "plan.json").write_text(fmt(plan) + "\n", encoding="utf-8", newline="\n")
 print(
     f"wrote plan.json: {(DATA / 'plan.json').stat().st_size} bytes, {len(weeks)} weeks"
 )
