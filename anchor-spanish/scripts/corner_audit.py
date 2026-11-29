@@ -319,7 +319,10 @@ def audit_grammar_hints(cfg: dict, md: str) -> list[str]:
         if not row:
             fails.append(f"{tag} 「按场地推荐语法点」表缺 {label} 行")
             continue
-        line = row.group(1)
+        # 只比第二列（推荐点列）：说明列里往往也复述这些短标签，
+        # 整行搜索会让「第一列被改成别的词」照样通过。
+        cells = row.group(0).split("|")
+        line = cells[2] if len(cells) > 2 else row.group(1)
         for h in hints:
             short = str(h.get("short") or "")
             if not short:

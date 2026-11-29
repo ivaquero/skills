@@ -335,9 +335,9 @@ flowchart TD
 
 ## Language corners
 
-Two sibling skills that generate the host kit for a weekly conversation circle: one page of immersive foreign-language host script, with thirty discussion questions woven into the host's lines rather than listed as a block, three to five hint words on their own line under each question, plus a vocabulary table grouped by part of speech. Both target the same fixed format — an egalitarian round table of ten people or fewer, ninety minutes, with no tutoring, no grouping and no homework.
+Two sibling skills that generate the host kit for a weekly conversation circle: one page of immersive foreign-language host script, with thirty discussion questions woven into the host's lines rather than listed as a block, three to five hint words on their own line under each question, plus a vocabulary table grouped by part of speech. Both target the same fixed format — ten people or fewer, ninety minutes, with no tutoring, no grouping and no homework; the site is a round table, the outdoors, or a venue (museum / gallery / science museum), and anything but the round table becomes a five-station route.
 
-They are the same package ported to two languages, so they share a file layout (`scripts/corner_config.py`, `corner_skill.py`, `corner_audit.py`), the same three commands, and the same intake shape. What differs is the language itself, the exam ladder each one tags against, and the topic pool.
+They are the same package ported to two languages, so they share a file layout (`scripts/corner_config.py`, `corner_skill.py`, `corner_audit.py`), the same three commands, and the same intake shape. What differs is the language itself, the exam ladder each one tags against, the grammar tree and the topic pool; the site dimension, the recommendation mechanism and the field-visit scenario are the same on both sides.
 
 |             | `anchor-french`                | `anchor-spanish`               |
 | :---------- | :----------------------------- | :----------------------------- |
@@ -365,22 +365,23 @@ They are the same package ported to two languages, so they share a file layout (
 
 ### anchor-french
 
-Host kit for a French conversation circle, tagged against DELF / DALF (B1–C2). The question plan runs five questions — first-level grammar (up to two), second-level grammar derived from it, participant level, topic, and group size — and the topic question offers three routes: pick from the pool, take a random one, or type your own.
+Host kit for a French conversation circle, tagged against DELF / DALF (B1–C2). The question plan runs six questions — site, first-level grammar (up to two, with that site's picks floated to the top), second-level grammar derived from it, participant level, topic, and group size — and the topic question offers three routes: pick from the pool, take a random one, or type your own.
 
 The intake is a state machine driven by the config, not by the model's judgement:
 
 ```mermaid
 flowchart TD
-    A["Host a French corner"] --> Q1["Q1 first-level grammar point, up to two"]
-    Q1 --> Q2["Q2 second-level point, options derived from Q1"]
-    Q2 --> Q3["Q3 participant level"]
-    Q3 --> Q4{"Q4 topic"}
-    Q4 -->|from the pool| Q5
-    Q4 -->|a random one| Q5
-    Q4 -->|your own| Q5
-    Q5["Q5 group size"] --> B["corner_skill.py exports fr-corner-brief.md"]
+    A["Host a French corner"] --> Q1["Q1 site: round table / outdoor / museum / gallery / science museum"]
+    Q1 --> Q2["Q2 first-level grammar point, up to two, that site's picks floated to the top"]
+    Q2 --> Q3["Q3 second-level point, options derived from Q2"]
+    Q3 --> Q4["Q4 participant level"]
+    Q4 --> Q5{"Q5 topic"}
+    Q5 -->|from the pool| Q6
+    Q5 -->|a random one| Q6
+    Q5 -->|your own| Q6
+    Q6["Q6 group size"] --> B["corner_skill.py exports fr-corner-brief.md"]
     B --> C["Read the brief, never re-ask what it already fixes"]
-    C --> D["One page of host script, 30 questions woven into 3 parts"]
+    C --> D["One page of host script: 30 questions in 3 parts indoors, 5 stations of 2-3 elsewhere"]
     D --> E["3–5 hint words on their own line under each question"]
     E --> F["Vocabulary table grouped by part of speech"]
     F --> G["Write docs/fr-voyage.md"]
@@ -390,22 +391,23 @@ flowchart TD
 
 ### anchor-spanish
 
-Host kit for a Spanish conversation circle, the same pipeline tagged against DELE instead. The topic pool is its own rather than a translation of the French one, and so are the grammar tree, the POS group names and the vocabulary targets; the intake itself runs the identical five-question plan.
+Host kit for a Spanish conversation circle, the same pipeline tagged against DELE instead. The topic pool is its own rather than a translation of the French one, and so are the grammar tree, the POS group names and the vocabulary targets; the intake itself runs the identical six-question plan (site, grammar, level, topic, group size).
 
 The same state machine, tagged against DELE:
 
 ```mermaid
 flowchart TD
-    A["Host a Spanish corner"] --> Q1["Q1 first-level grammar point, up to two"]
-    Q1 --> Q2["Q2 second-level point, options derived from Q1"]
-    Q2 --> Q3["Q3 participant level"]
-    Q3 --> Q4{"Q4 topic"}
-    Q4 -->|from the pool| Q5
-    Q4 -->|a random one| Q5
-    Q4 -->|your own| Q5
-    Q5["Q5 group size"] --> B["corner_skill.py exports es-corner-brief.md"]
+    A["Host a Spanish corner"] --> Q1["Q1 site: round table / outdoor / museum / gallery / science museum"]
+    Q1 --> Q2["Q2 first-level grammar point, up to two, that site's picks floated to the top"]
+    Q2 --> Q3["Q3 second-level point, options derived from Q2"]
+    Q3 --> Q4["Q4 participant level"]
+    Q4 --> Q5{"Q5 topic"}
+    Q5 -->|from the pool| Q6
+    Q5 -->|a random one| Q6
+    Q5 -->|your own| Q6
+    Q6["Q6 group size"] --> B["corner_skill.py exports es-corner-brief.md"]
     B --> C["Read the brief, never re-ask what it already fixes"]
-    C --> D["One page of host script, 30 questions woven into 3 parts"]
+    C --> D["One page of host script: 30 questions in 3 parts indoors, 5 stations of 2-3 elsewhere"]
     D --> E["3–5 hint words on their own line under each question"]
     E --> F["Vocabulary table grouped by part of speech"]
     F --> G["Write docs/es-viajes.md"]

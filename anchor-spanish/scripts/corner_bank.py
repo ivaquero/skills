@@ -369,12 +369,16 @@ def dump_questions(bank: dict, part: int | None = None) -> str:
         p["index"]: p["heading"].lstrip("#").strip() for p in bank["parts"]
     }
     out: list[str] = []
-    current_phase = None
+    # 分组键取 (phase, part) 而非只用 phase：圆桌的三部分 phase 同为
+    # `discusion`、实地的五个站点 phase 同为站内环节，只看 phase 会让
+    # 后两部分 / 后四站的小标题全部丢失，题号连成一片。
+    current_key: tuple[object, object] | None = None
     for q in bank["questions"]:
         if part is not None and q["part"] != part:
             continue
-        if q["phase"] != current_phase:
-            current_phase = q["phase"]
+        key = (q["phase"], q["part"])
+        if key != current_key:
+            current_key = key
             if q["part"] is not None:
                 out.append("### " + label_of_part.get(q["part"], q["phase"]))
             else:

@@ -237,7 +237,7 @@ The intake is the point here, not the wording: it asks for the venue first, then
 
 ### anchor-spanish
 
-Triggers: *Spanish corner, plus the Chinese phrases for the Spanish corner, hosting it, spoken Spanish, Spanish discussion, Spanish topics and Spanish conversation.*
+Triggers: *Spanish corner, outdoor / museum / gallery / science-museum Spanish corner, visita al museo, plus the Chinese phrases for the Spanish corner, hosting it, spoken Spanish, Spanish discussion and Spanish topics.*
 
 ```text
 Help me prepare this week's Spanish corner — we are practising the subjunctive.
@@ -251,7 +251,17 @@ Host a Spanish corner with a random topic.
 The Spanish corner topic is family and friends, B2, eight people.
 ```
 
-It shares the architecture with `anchor-french` and differs mainly in the exam ladder — DELE here, DELF/DALF there — and in its own topic pool. The third prompt answers every question in one line, which is the case the intake is documented to skip.
+```text
+This one is at the science museum — five stations, practising the passive.
+```
+
+It shares the architecture with `anchor-french` and differs mainly in the exam ladder
+— DELE here, DELF/DALF there — and in its own topic pool and grammar-point ids.
+Both packages ask the site first (round table / outdoor / museum / gallery /
+science museum), float that site's recommended grammar points to the top,
+and switch everything but the round table to a five-station route.
+The third prompt answers all but the site; the fourth names the site,
+which is the case the intake is documented to skip.
 
 ### svg2drawio
 
