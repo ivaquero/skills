@@ -2,12 +2,17 @@
 
     python scripts/price.py quote --item leafy-greens --month 12 --weather coldwave
     python scripts/price.py basket --week 3 --month 7 --location tier2
+    python scripts/price.py basket --dishes 煎鸡胸,焯西兰花,拍黄瓜,米饭 --month 7
     python scripts/price.py rank --month 7 --weather heat
     python scripts/price.py --check
 
 地点、季节、天气三个系数全从 `data/market.json` 读，本文件不写任何价格或比例常数——
 与 `rules.py` 的分工一致：换算式在脚本，数字在 JSON。价格只用于排序与预算区间，
 不是报价：同一把叶菜上下界能差三倍，回答「多少钱」没有意义，回答「这周该换什么」才有。
+
+`basket` 有两条入口：`--week` 读 `plan.json` 的周采购表，`--dishes` 现算。
+两条都走 `rules.purchase_of()`，所以「刚组出来的这一餐要买几盒」与「这周买几盒」
+是同一套取整规则，不会各算一套。
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ import sys
 from typing import Any
 
 import query
+import rules
 
 
 def load():
@@ -132,14 +138,26 @@ def quote(item_id, month=None, channel=None, location="tier1", weather=None):
     }
 
 
-def basket(week=1, month=None, channel=None, location="tier1", weather=None):
-    """某一周采购表的总额。units 是包装单元数，单价本身就是单包价。"""
-    weeks = query.load("plan.json")["weeks"]
-    w = next((x for x in weeks if x["week"] == week), None)
-    if w is None:
-        raise SystemExit(f"plan.json 里没有第 {week} 周（共 {len(weeks)} 周）")
+def basket(week=1, month=None, channel=None, location="tier1", weather=None, dishes=None):
+    """一份采购表的总额：`--week` 读周表，`--dishes` 从菜谱现算。
+
+    units 是包装单元数，而单价本身就是单包价，所以小计就是单价 × 包数。
+    「现算」那条不含每日水果——水果不属于任何一道菜，另由 `fruit.py` 给。
+    """
+    if dishes:
+        crops = rules.purchase_of(
+            dishes, query.load("recipes.json"), query.load("ingredients.json")
+        )
+        label = f"自选 {len(dishes)} 道菜"
+    else:
+        weeks = query.load("plan.json")["weeks"]
+        w = next((x for x in weeks if x["week"] == week), None)
+        if w is None:
+            raise SystemExit(f"plan.json 里没有第 {week} 周（共 {len(weeks)} 周）")
+        crops = w["purchase"] or []
+        label = f"第 {week} 周"
     rows: list[dict[str, Any]] = []
-    for p in w["purchase"] or []:
+    for p in crops:
         q = quote(
             p["item"], month=month, channel=channel, location=location, weather=weather
         )
@@ -168,7 +186,9 @@ def basket(week=1, month=None, channel=None, location="tier1", weather=None):
         c["subtotal"][0] += r["subtotal"][0]
         c["subtotal"][1] += r["subtotal"][1]
     return {
-        "week": week,
+        "week": None if dishes else week,
+        "label": label,
+        "dishes": dishes or [],
         "month": month or current_month(),
         "location": location,
         "locationName": rows[0]["locationName"] if rows else location,

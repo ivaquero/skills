@@ -124,6 +124,51 @@ def knobs(kcal_by_id):
     ]
 
 
+def purchase_of(recipe_ids, recipes, ingredients):
+    """把几道菜的配料聚合成采购行：需求克数 → 包装单元数。
+
+    采购按「盒 / 把 / 颗」计数，不按克；克只用于下锅对量。份数取每道菜的
+    `nutrition.servings`——一道做三份的菜就按三份买料。调料算常备，不进采购。
+
+    同一味料先求和再取整，不逐菜取整：两份菜各要 120 g 鸡胸、各按 250 g 一盒算，
+    逐菜取整会买成两盒，合起来其实一盒够。这是「先算总需求，再算几包」的理由。
+
+    `recipe_ids` 里有不存在的菜就抛 KeyError，不静默跳过——静默跳过会让采购单
+    少一行，而少一行在成品里看不出来。
+    """
+    rec = {r["id"]: r for r in recipes["items"]}
+    item = {i["id"]: i for i in ingredients["items"]}
+    pantry = {p["id"] for p in ingredients["pantry"]}
+
+    missing = [rid for rid in recipe_ids if rid not in rec]
+    if missing:
+        raise KeyError(f"菜谱库里没有 {'、'.join(missing)}")
+
+    need: dict[str, float] = {}
+    for rid in recipe_ids:
+        r = rec[rid]
+        servings = r["nutrition"]["servings"]
+        for it in r["ingredients"]:
+            if it["id"] in pantry or it["id"] not in item:
+                continue
+            need[it["id"]] = need.get(it["id"], 0) + it["g"] * servings
+
+    rows = []
+    for iid, grams in sorted(need.items(), key=lambda kv: (-kv[1], kv[0])):
+        pack = item[iid]["pack"]
+        mid = sum(pack["netG"]) / 2
+        rows.append(
+            {
+                "item": iid,
+                "needG": _r(grams),
+                "units": max(1, math.ceil(grams / mid)),
+                "packUnit": pack["unit"],
+                "packNetG": pack["netG"],
+            }
+        )
+    return rows
+
+
 def salt_budget():
     """一天的盐预算如何分摊到餐与菜。"""
     day_mg = salt_to_sodium(DAILY_SALT_G)

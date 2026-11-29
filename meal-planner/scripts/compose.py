@@ -1,11 +1,15 @@
 """按餐盘公式组一餐，并把热量、蛋白、钠算到克。
 
-    python scripts/compose.py --kcal 565 --protein 40 --sodium-max 800 --minutes 25
-    python scripts/compose.py --have eggs,broccoli,onion,rice --allow-semi
+    python scripts/compose.py --protein 40 --sodium-max 800 --minutes 25
+    python scripts/compose.py --kcal 565 --protein 40
+    python scripts/compose.py --have 鸡蛋,西兰花,洋葱,大米 --allow-semi
 
 组合规则来自 references/menu.md：1 份蛋白 + 2 份蔬菜（一熟一生）+ 1 份主食 + 1 个酱汁。
 主料里已经带蛋白的 staple（如烤盘鸡腿蔬菜）不参与拼餐——它本身就是一餐，
 再拼一份蛋白就是两顿饭的量。判定靠 ingredients 的 category，不靠菜名。
+
+`--kcal` 不给时按菜库的中位组合定目标（`default_target()`），不给死 565：
+565 是餐盘模型的锚点，库里每份菜的份量比它大，拿它当目标等于每次都判超标。
 """
 
 from __future__ import annotations
@@ -14,6 +18,7 @@ import argparse
 import itertools
 import json
 import re
+import statistics
 import sys
 
 import query
@@ -35,6 +40,21 @@ def pools(allow_semi=False):
     veg = [r for r in items if r["role"] == "side" and r["group"] == "vegetable"]
     staple = [r for r in items if r["role"] == "staple" and not complete(r)]
     return protein, veg, staple
+
+
+def default_target(allow_semi=False):
+    """默认目标热量：蛋白中位 + 2 × 蔬菜中位 + 主食中位。
+
+    这才是「从库里随便抓四道菜」的真实热量，也是 `judge()` 该比的基准。
+    菜库变了它跟着变，不需要谁去手改一个常数。
+    """
+    protein, veg, staple = pools(allow_semi)
+    med = statistics.median
+    return round(
+        med(r["nutrition"]["kcal"] for r in protein)
+        + 2 * med(r["nutrition"]["kcal"] for r in veg)
+        + med(r["nutrition"]["kcal"] for r in staple)
+    )
 
 
 def is_raw(r):
@@ -74,7 +94,9 @@ def compose(
     """返回 (最佳组合, 用了哪一档放宽, 统计)。
 
     优先级：不超时 → 单菜钠不超 → 蛋白达标 → 热量最接近目标。
-    三档依次放宽时间、钠，最后才动蛋白——蛋白不足会改变这一餐的性质。
+    只放宽用时这一档：热量与蛋白是这一餐的性质，单菜钠上限也不动。
+    钠那档放不动——库里每道菜是 1 g 盐（400 mg），把单餐总额度放大 20%，
+    单菜上限仍是 400，一道都过不了，摆着只会让人以为「放宽了还不行」。
     """
     protein, veg, staple = pools(allow_semi)
     stock = {i.lower() for i in have} if have else None
@@ -82,11 +104,10 @@ def compose(
     veg = [r for r in veg if stock_ok(r, stock)]
     staple = [r for r in staple if stock_ok(r, stock)]
 
-    # 三档放宽：先动时间，再动钠，蛋白与单菜上限始终不放
+    # 只用两档：按时做完，或放弃用时。蛋白与单菜钠上限不进放宽链
     stages = (
         ("strict", max_minutes, sodium_meal_cap),
         ("time", None, sodium_meal_cap),
-        ("sodium", None, int(sodium_meal_cap * 1.2)),
     )
     best = None
     for relax, minutes_cap, meal_cap in stages:
@@ -134,6 +155,17 @@ def pick_sauce(dishes):
     return best
 
 
+def sodium_cell(r):
+    """半成品的钠记 0 是「没计入」，不是「没有」——印成 0 mg 会被当成低盐餐。
+
+    数据里只算自己加的那 1 g 盐（`recipes.json` 的 `_notes` 写明），
+    包装自带的钠只能读标签，所以这里不折算、只标注。
+    """
+    if r["line"] == "semi":
+        return "未计（读标签）"
+    return f"{r['nutrition']['sodiumMg']:>4} mg"
+
+
 def render(dishes, t, target_kcal, protein_min, sodium_per_dish, sodium_meal_cap, note):
     """一餐的表格 + 三行核算 + 一句判断。"""
     rows = [
@@ -150,7 +182,7 @@ def render(dishes, t, target_kcal, protein_min, sodium_per_dish, sodium_meal_cap
         lines.append(
             f"  {label}  {query.pad(r['name'], w_name)}  {query.pad(qty, 16)}"
             f"  {r['minutes']:>2} 分  {n['kcal']:>4} kcal"
-            f"  蛋白 {n['proteinG']:>4.1f} g  钠 {n['sodiumMg']:>4} mg"
+            f"  蛋白 {n['proteinG']:>4.1f} g  钠 {sodium_cell(r)}"
         )
     sauce = pick_sauce(dishes)
     lines.append(f"  酱汁  {sauce['name']}：{sauce['ratio']}")
@@ -160,6 +192,12 @@ def render(dishes, t, target_kcal, protein_min, sodium_per_dish, sodium_meal_cap
         f" · 钠 {t['sodiumMg']} mg（日上限 {round(t['sodiumMg'] / sodium_meal_cap * 100)}%）"
         f" · 最长一道 {t['minutes']} 分钟"
     )
+    semi = [r["name"] for r in dishes if r["line"] == "semi"]
+    if semi:
+        lines.append(
+            f"  注意：{'、'.join(semi)} 是半成品，包装自带的钠与热量未计入上面的合计，"
+            "只能按标签补——半份上桌时把标签值折半加上去"
+        )
     lines.append(
         f"  {judge(t, dishes, target_kcal, protein_min, sodium_per_dish, sodium_meal_cap)}"
     )
@@ -177,7 +215,7 @@ def judge(t, dishes, target_kcal, protein_min, sodium_per_dish, sodium_meal_cap)
         n = top["nutrition"]
         why = f"其中油 {n['oilMl']:g} ml" if n["oilMl"] >= 10 else "问题在主料不在油"
         parts.append(
-            f"热量偏{dev:+d}%（{t['kcal']} vs 锚点 {target_kcal}），最大一项是"
+            f"热量偏{dev:+d}%（{t['kcal']} vs 目标 {target_kcal}），最大一项是"
             f"{top['name']} {n['kcal']} kcal，{why}",
         )
     if t["proteinG"] < protein_min:
@@ -187,7 +225,7 @@ def judge(t, dishes, target_kcal, protein_min, sodium_per_dish, sodium_meal_cap)
             f"单菜钠 {t['maxDishSodium']} mg 超上限，按减油 → 换主食 → 减芝士调"
         )
     if not parts:
-        parts.append("热量在锚点 15% 内、蛋白达标、单菜钠未超")
+        parts.append("热量在目标 15% 内、蛋白达标、单菜钠未超")
     share = round(t["sodiumMg"] / sodium_meal_cap * 100)
     if share > 60:
         parts.append(f"这一餐已吃掉 {share}% 的日钠额度，其余两餐不放盐")
@@ -204,17 +242,19 @@ def diagnose(have, allow_semi):
         if not any(stock_ok(r, stock) for r in pool)
     ]
     if empty:
-        return "、".join(empty) + "这一格凑不出来——冰箱里的食材不够，先换一格或去采购"
+        return (
+            f"{'、'.join(empty)}这几格凑不出来——冰箱里的食材不够，先换一格或去采购"
+        )
     return "三格都有菜，但组合过不了判据：先放宽用时，再放宽单菜钠"
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="组一餐并核算")
-    p.add_argument("--kcal", type=int, default=565, help="目标热量，默认取餐盘锚点")
+    p.add_argument("--kcal", type=int, help="目标热量；不给则按菜库中位组合推导")
     p.add_argument("--protein", type=float, default=30, help="蛋白下限（g），默认 30")
     p.add_argument("--sodium-max", type=int, help="单菜钠上限（mg），默认取 standards")
     p.add_argument("--minutes", type=int, default=30, help="最长单菜用时，默认 30")
-    p.add_argument("--have", help="冰箱里有的食材 id，逗号分隔")
+    p.add_argument("--have", help="冰箱里有的食材：id 或中文名，逗号分隔")
     p.add_argument("--allow-semi", action="store_true", help="允许半成品当蛋白项")
     p.add_argument("--json", action="store_true", help="打印 JSON")
     a = p.parse_args(argv)
@@ -223,10 +263,15 @@ def main(argv=None):
     per_dish = a.sodium_max or standards["sodiumMaxPerDishMg"]
     # 一餐最多吃掉一天的全部钠额度：这套菜单菜就是 400 mg，四道菜已接近上限
     meal_cap = standards["sodiumMgPerDay"]
-    have = [i.strip() for i in a.have.split(",")] if a.have else None
+    try:
+        have = query.resolve(a.have.split(",")) if a.have else None
+    except query.UsageError as e:
+        print(e)
+        return 2
 
+    target = a.kcal or default_target(a.allow_semi)
     dishes, relax, t = compose(
-        a.kcal, a.protein, per_dish, meal_cap, a.minutes, have, a.allow_semi
+        target, a.protein, per_dish, meal_cap, a.minutes, have, a.allow_semi
     )
     if not dishes:
         print(f"凑不出一餐：{diagnose(have, a.allow_semi)}")
@@ -234,18 +279,17 @@ def main(argv=None):
     note = {
         "strict": "",
         "time": "库里没有能按时做完的组合，已放宽用时，实际最长一道超了",
-        "sodium": "库里的组合都超过单餐钠额度，已放宽钠——这一餐只吃一半，或配无盐蔬菜",
     }[relax]
     if a.json:
         print(
             json.dumps(
-                {"dishes": dishes, "totals": t, "relax": relax},
+                {"dishes": dishes, "totals": t, "relax": relax, "targetKcal": target},
                 ensure_ascii=False,
                 indent=1,
             )
         )
     else:
-        print(render(dishes, t, a.kcal, a.protein, per_dish, meal_cap, note))
+        print(render(dishes, t, target, a.protein, per_dish, meal_cap, note))
     return 0
 
 

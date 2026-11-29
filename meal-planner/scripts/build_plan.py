@@ -1,6 +1,7 @@
 """按 references/ 里的量化标准，从 data/ 的 JSON 生成训练计划。
 
     python scripts/build_plan.py
+    python scripts/build_plan.py --check    # 只比对，不写盘
 
 输入：ingredients.json（包装、餐数、每 100 g 营养）、recipes.json（每份营养与角色）
 输出：plan.json
@@ -9,9 +10,11 @@
 规则常量都标了来源；改规则改这里，改菜改 gen.py。
 """
 
+import argparse
 import json
 import math
 import pathlib
+import sys
 from typing import Any, TypedDict
 
 import rules
@@ -170,7 +173,6 @@ SAUCES = [
 # 第 0 周还没有菜可做，采购是为后面两周铺料；这项无法从菜谱推导，故固定
 INFRA_PURCHASE = ["eggs", "chicken-breast", "leafy-greens"]
 
-PANTRY_IDS = {p["id"] for p in ing["pantry"]}
 ITEM = {i["id"]: i for i in ing["items"]}
 RECIPE = {r["id"]: r for r in rec["items"]}
 
@@ -290,7 +292,8 @@ for b in BLOCKS:
             }
         )
 
-# 半成品不得早于规则周次
+# 半成品不得早于规则周次。用 SystemExit 而不是 assert：`python -O` 会把 assert 整条删掉，
+# 这条守卫就变成一句注释。
 first_semi = min(
     (
         w["week"]
@@ -299,36 +302,15 @@ first_semi = min(
     ),
     default=None,
 )
-assert first_semi is None or first_semi >= SEMI_FROM_WEEK, first_semi
+if first_semi is not None and first_semi < SEMI_FROM_WEEK:
+    raise SystemExit(
+        f"半成品最早出现在第 {first_semi} 周，早于规则的第 {SEMI_FROM_WEEK} 周"
+    )
 
 
 # ---------------------------------------------------------------- 采购与统计
-def purchase_of(ids):
-    need = {}
-    for rid in ids:
-        r = RECIPE[rid]
-        n = r["nutrition"]["servings"]
-        for it in r["ingredients"]:
-            if it["id"] in PANTRY_IDS:
-                continue
-            need[it["id"]] = need.get(it["id"], 0) + it["g"] * n
-    rows = []
-    for iid, g in sorted(need.items(), key=lambda kv: (-kv[1], kv[0])):
-        pack = ITEM[iid]["pack"]
-        mid = sum(pack["netG"]) / 2
-        rows.append(
-            {
-                "item": iid,
-                "needG": round(g),
-                "units": max(1, math.ceil(g / mid)),
-                "packUnit": pack["unit"],
-                "packNetG": pack["netG"],
-            }
-        )
-    return rows
-
-
 FRUIT_DAILY_G = 200  # 与 ingredients.servingBasis.fruit_g 一致
+
 FRUIT_WEEK_DAYS = 7
 FRUIT_EDIBLE = 0.78  # 12 个月组合的中位加权可食率，见 references/fruit.md
 
@@ -380,7 +362,7 @@ def stats_of(ids):
 for w in weeks:
     w.setdefault("purchase", None)
     if w["purchase"] is None:
-        w["purchase"] = purchase_of(w["recipes"])
+        w["purchase"] = rules.purchase_of(w["recipes"], rec, ing)
     w["purchase"] = with_fruit(w["purchase"])
     w["stats"] = stats_of(w["recipes"])
     w["checks"] = {
@@ -425,7 +407,30 @@ plan = {
         "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则",
     ],
 }
-(DATA / "plan.json").write_text(fmt(plan) + "\n", encoding="utf-8", newline="\n")
-print(
-    f"wrote plan.json: {(DATA / 'plan.json').stat().st_size} bytes, {len(weeks)} weeks"
-)
+def main(argv=None):
+    p = argparse.ArgumentParser(description="从 data/ 的 JSON 重建 plan.json")
+    p.add_argument(
+        "--check", action="store_true", help="不写盘，只比对现有 plan.json 与生成结果"
+    )
+    p.add_argument("--out", help="写到别的目录，默认包内 data/")
+    a = p.parse_args(argv)
+
+    out = pathlib.Path(a.out).resolve() if a.out else DATA
+    text = fmt(plan) + "\n"
+    target = out / "plan.json"
+    if a.check:
+        # 逐字节比：行尾或版式不同也算不一致，重建一次即可
+        if not target.is_file() or target.read_bytes() != text.encode("utf-8"):
+            print(f"✗ plan.json 与生成结果不一致：跑 python scripts/build_plan.py 重建")
+            return 1
+        print(f"✓ plan.json 与生成结果逐字节一致（{len(weeks)} 周）")
+        return 0
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8", newline="\n")
+    print(f"wrote plan.json: {target.stat().st_size} bytes, {len(weeks)} weeks")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
