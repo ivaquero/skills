@@ -311,6 +311,30 @@ def audit_venues(cfg: dict, md: str) -> list[str]:
     return fails
 
 
+def audit_memory(cfg: dict, md: str) -> list[str]:
+    """运行期记忆：正文要写明它落在包外，且包内不许出现状态文件。
+
+    记忆只是「上次选了哪个城市 / 哪个馆」，属于运行产物。它一旦写进 `assets/`，
+    整包同步到宿主技能目录时会把「某台机器上某人上次的偏好」当资产一起带走；
+    两头都拦：正文缺说明、包内多出状态文件，都算违约。
+    """
+    tag = f"[{SKILL_NAME}/{LANG}]"
+    fails: list[str] = []
+    if not (cfg.get("venues") or []):
+        return fails
+    name = f"{SKILL_NAME}-location.json"
+    if name not in md:
+        fails.append(f'{tag} 正文缺记忆文件名 "{name}"（城市 / 场馆的「上次选择」落点）')
+    if "CORNER_STATE_DIR" not in md:
+        fails.append(f"{tag} 正文缺 CORNER_STATE_DIR（记忆目录改道用的环境变量）")
+    stray = sorted(
+        p.name for p in assets_dir().glob("*-location.json") if p.is_file()
+    )
+    if stray:
+        fails.append(f"{tag} 包内出现运行期状态文件 {stray}；记忆应落在包外")
+    return fails
+
+
 def audit_grammar_hints(cfg: dict, md: str) -> list[str]:
     """场地推荐语法点：正文必须有按场地分行的表，行内逐条兑现配置的 short。
 
@@ -553,6 +577,7 @@ def audit(cfg: dict, md: str) -> list[str]:
     fails.extend(audit_field_visit(cfg, md))
     fails.extend(audit_grammar_hints(cfg, md))
     fails.extend(audit_venues(cfg, md))
+    fails.extend(audit_memory(cfg, md))
     fails.extend(audit_scenario_topics(cfg, md))
     return fails
 

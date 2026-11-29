@@ -13,9 +13,10 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
@@ -36,18 +37,26 @@ __all__ = [
     "LANG",
     "RANDOM_SENTINEL",
     "SKILL_NAME",
+    "STATE_DIR_ENV",
     "ConfigError",
     "Constraint",
     "GrammarPoint",
+    "LocationMemory",
     "Option",
+    "Place",
     "QuestionSpec",
     "Scale",
     "SkillConfig",
     "TimeSlot",
     "assets_dir",
     "load_config",
+    "load_location_memory",
     "read_text_or_error",
+    "remember_location",
+    "save_location_memory",
     "skill_root",
+    "state_dir",
+    "state_path",
 ]
 
 
@@ -90,6 +99,32 @@ def skill_root() -> Path:
 def assets_dir() -> Path:
     """返回资产目录 `<skill>/assets/`（唯一配置 DEFAULT_CONFIG_NAME 所在处）。"""
     return skill_root() / ASSETS_DIRNAME
+
+
+# ───────────────── 运行期记忆的位置（包外状态） ─────────────────
+# 包内只读是硬约定：技能包会被整体同步到宿主技能目录，运行产物写回包内等于污染
+# 源仓库（`export_brief()` 落盘到 cwd 也是同一个理由）。城市 / 场馆的「上次选择」
+# 同样属于运行产物，因此存在用户目录，`assets/` 里不出现任何状态文件。
+
+STATE_DIRNAME = "anchor-state"
+STATE_DIR_ENV = "CORNER_STATE_DIR"
+
+
+def state_dir() -> Path:
+    """记忆目录：`$CORNER_STATE_DIR`（自检 / 测试重定向）否则 `~/.workbuddy/anchor-state`。
+
+    每次都重新读环境变量，不做缓存 —— 自检要能在已经 import 之后把目录改到临时区，
+    否则一次自检就会把模拟选择写进真实记忆。
+    """
+    override = os.environ.get(STATE_DIR_ENV)
+    if override:
+        return Path(override)
+    return Path.home() / ".workbuddy" / STATE_DIRNAME
+
+
+def state_path() -> Path:
+    """本语言的记忆文件；一个包一份，同族语言包互不覆盖。"""
+    return state_dir() / f"{SKILL_NAME}-location.json"
 
 
 def read_text_or_error(path: Path, what: str) -> str:
@@ -350,6 +385,202 @@ class QuestionSpec:
     mode: str = "select"  # "select" | "auto_recommend"
 
 
+# ──────────────────────── 运行期记忆（城市 / 场馆） ────────────────────────
+# 只存「上次选了什么」，用于下次把那一项置顶并标注。它不是配置：不参与审计，
+# 缺文件、坏 JSON、旧版本一律读成空记忆 —— 记忆是加速器，不该拦住 intake。
+
+STATE_VERSION = 1
+
+
+@dataclass(frozen=True)
+class Place:
+    """一次选择记录：id + 标签 + 是否在配置里。
+
+    `known=False` 表示用户当时自填的值（城市或场馆）：它没有稳定的配置 id，
+    下次只能按标签造一个合成选项，`venue_bank_slug()` 也走 slug 化那条路。
+    """
+
+    id: str
+    label: str = ""
+    known: bool = True
+
+    @classmethod
+    def from_dict(cls, d: object) -> Place | None:
+        if not isinstance(d, dict):
+            return None
+        pid = d.get("id")
+        if not isinstance(pid, str) or not pid:
+            return None
+        label = d.get("label")
+        return cls(
+            id=pid,
+            label=label if isinstance(label, str) and label else pid,
+            known=bool(d.get("known", True)),
+        )
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "label": self.label, "known": self.known}
+
+
+@dataclass(frozen=True)
+class LocationMemory:
+    """按场景记录的「上次城市 / 场馆」，外加一个全局的最近城市。"""
+
+    last_city: Place | None = None
+    by_scenario: dict[str, dict[str, Place]] = field(default_factory=dict)
+
+    def city_for(self, scenario: str | None) -> Place | None:
+        """该场景上次的城市；没有就回落到全局最近城市。
+
+        回落到全局是刻意的：人通常还在同一个城市，只是换了个馆；先看场景记录
+        是为了尊重「上次在巴黎看历史馆、在上海看科技馆」这种跨城使用。
+        """
+        rec = self.by_scenario.get(scenario or "") or {}
+        return rec.get("city") or self.last_city
+
+    def venue_for(
+        self, scenario: str | None, city: str | None = None
+    ) -> Place | None:
+        """该场景上次的场馆；给了城市且与记录不符时返回 None。
+
+        换了城市就不能再拿旧场馆置顶（巴黎的卢浮宫不该出现在北京那一屏）。
+        """
+        rec = self.by_scenario.get(scenario or "") or {}
+        spot = rec.get("venue")
+        if spot is None:
+            return None
+        rec_city = rec.get("city")
+        if city and rec_city is not None and rec_city.id != city:
+            return None
+        return spot
+
+    def to_dict(self) -> dict:
+        out: dict = {"version": STATE_VERSION, "skill": SKILL_NAME}
+        if self.last_city:
+            out["last_city"] = self.last_city.to_dict()
+        if self.by_scenario:
+            out["by_scenario"] = {
+                sid: {k: v.to_dict() for k, v in rec.items() if v is not None}
+                for sid, rec in self.by_scenario.items()
+            }
+        return out
+
+    @classmethod
+    def from_dict(cls, d: object) -> LocationMemory:
+        if not isinstance(d, dict):
+            return cls()
+        last = Place.from_dict(d.get("last_city"))
+        raw = d.get("by_scenario")
+        by_scenario: dict[str, dict[str, Place]] = {}
+        if isinstance(raw, dict):
+            for sid, rec in raw.items():
+                if not isinstance(rec, dict) or not isinstance(sid, str):
+                    continue
+                parsed = {
+                    key: Place.from_dict(rec.get(key)) for key in ("city", "venue")
+                }
+                clean = {k: v for k, v in parsed.items() if v is not None}
+                if clean:
+                    by_scenario[sid] = clean
+        return cls(last_city=last, by_scenario=by_scenario)
+
+
+def load_location_memory(path: str | Path | None = None) -> LocationMemory:
+    """读记忆文件；读不了就当没有。
+
+    刻意不抛 `ConfigError`：记忆文件是运行产物，用户删了、截断了、被别的版本写坏
+    都不该让 intake 起不来。真要看错误原因，`save_location_memory()` 的返回值更直接。
+    """
+    target = Path(path) if path is not None else state_path()
+    try:
+        raw = target.read_text(encoding="utf-8")
+    except OSError:
+        return LocationMemory()
+    except UnicodeDecodeError:
+        return LocationMemory()
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return LocationMemory()
+    return LocationMemory.from_dict(data)
+
+
+def save_location_memory(
+    memory: LocationMemory, path: str | Path | None = None
+) -> bool:
+    """原子写入记忆文件，返回是否成功（失败不抛）。
+
+    先写 `.tmp` 再 `os.replace`：避免掉电 / 并发写留下半截 JSON，那会被
+    `load_location_memory()` 读成空记忆 —— 悄无声息地把用户的上次选择弄丢。
+    """
+    target = Path(path) if path is not None else state_path()
+    payload = json.dumps(memory.to_dict(), ensure_ascii=False, indent=2) + "\n"
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(payload, encoding="utf-8")
+        os.replace(tmp, target)
+    except OSError:
+        return False
+    return True
+
+
+def _tag_note(note: str | None, tag: str) -> str:
+    """把「上次」标注并进已有备注，而不是覆盖掉配置里写的那句。"""
+    return f"{tag} · {note}" if note else tag
+
+
+def _promote(options: list[Option], spot: Place | None, tag: str) -> list[Option]:
+    """把记忆里的那一项挪到最前并标注；自填值则造一个合成选项放在最前。
+
+    合成选项只出现在城市 / 场馆这两题（都 `allow_custom`），id 就是标签本身：
+    自填值没有配置 id 可用，`venue_bank_slug()` 本来也会对非配置值做 slug 化。
+    记忆指向一个已经从配置里删掉的 id 时静默丢掉 —— 拿它置顶只会给出一个
+    提交即报错的幽灵选项。
+    """
+    if spot is None:
+        return options
+    hit = next((o for o in options if o.id == spot.id), None)
+    if hit is not None:
+        promoted = Option(hit.id, hit.label, _tag_note(hit.note, tag))
+        return [promoted] + [o for o in options if o.id != spot.id]
+    if spot.known:
+        return options
+    return [Option(spot.id, spot.label or spot.id, tag)] + options
+
+
+def remember_location(
+    memory: LocationMemory,
+    *,
+    scenario: str | None,
+    city: Place | None = None,
+    venue: Place | None = None,
+) -> LocationMemory:
+    """把这次的选择并进记忆，返回新实例（原实例不变）。
+
+    - 只给城市（换了城市）：该场景的旧场馆作废 —— 它属于上一个城市；
+    - 给场馆：城市一并记下（场馆自带城市，免得两处不一致）；
+    - `scenario` 为空时不写：不知道属于哪类场地，记下来只会误导下一次。
+    """
+    if scenario is None:
+        return memory
+    by_scenario = {sid: dict(rec) for sid, rec in memory.by_scenario.items()}
+    rec = by_scenario.setdefault(scenario, {})
+    last_city = memory.last_city
+    if venue is not None:
+        rec["venue"] = venue
+        if city is not None:
+            rec["city"] = city
+            last_city = city
+    elif city is not None:
+        rec["city"] = city
+        last_city = city
+        # 换了城市：旧场馆属于上一个城市，留着会被下一次置顶误用
+        rec.pop("venue", None)
+    by_scenario[scenario] = rec
+    return LocationMemory(last_city=last_city, by_scenario=by_scenario)
+
+
 # ─────────────────────────── SkillConfig ───────────────────────────
 
 
@@ -490,9 +721,38 @@ class SkillConfig:
                 return v
         return None
 
-    def city_options(self) -> list[Option]:
-        """Q2 城市选项。未收录的城市由 `allow_custom` 兜底，不必在此造选项。"""
-        return [Option(c.id, c.label, c.note) for c in self.cities]
+    def place_of_city(self, cid: str) -> Place:
+        """城市 id → 记忆项；配置里没有（用户自填）时 `known=False`。"""
+        for c in self.cities:
+            if c.id == cid:
+                return Place(c.id, c.label, True)
+        return Place(cid, cid, False)
+
+    def place_of_venue(self, vid: str) -> Place:
+        """场馆 id → 记忆项；配置里没有（用户自填）时 `known=False`。"""
+        known = self.venue_by_id(vid)
+        if known:
+            return Place(known.id, known.label, True)
+        return Place(vid, vid, False)
+
+    def remember_tag(self) -> str:
+        """「上次」标注的文案，走 `style.i18n.remember_tag`；未配时用中性兜底。"""
+        i18n = self.style.get("i18n", {}) or {}
+        tag = i18n.get("remember_tag")
+        return str(tag) if tag else "上次"
+
+    def city_options(
+        self, scenario: str | None = None, memory: LocationMemory | None = None
+    ) -> list[Option]:
+        """Q2 城市选项。上次选过的城市置顶并标注「上次」，其余原序不动。
+
+        `memory=None` 时现场读记忆文件：让 `build_ask_payload()` / `preview_brief()`
+        这些既有调用点不必各自穿一层参数，也让「重新开始一轮」自动拿到最新记忆。
+        置顶只改顺序与备注，不改选项集合 —— 与「★ 推荐」同一条纪律。
+        """
+        mem = memory if memory is not None else load_location_memory()
+        out = [Option(c.id, c.label, c.note) for c in self.cities]
+        return _promote(out, mem.city_for(scenario), self.remember_tag())
 
     def venues_of(self, scenario: str, city: str | None = None) -> list[Venue]:
         """某场地类型下的场馆；给了城市就优先只看该城。
@@ -507,12 +767,23 @@ class SkillConfig:
                 return hit
         return out
 
-    def venue_options(self, scenario: str, city: str | None = None) -> list[Option]:
-        """Q3 场馆选项；note 给城市，跨城回落时仍看得出归属。"""
-        return [
+    def venue_options(
+        self,
+        scenario: str,
+        city: str | None = None,
+        memory: LocationMemory | None = None,
+    ) -> list[Option]:
+        """Q3 场馆选项；note 给城市，跨城回落时仍看得出归属。
+
+        上次在同一城市选过的场馆置顶并标注「上次」；换了城市就不置顶
+        （巴黎的卢浮宫不该出现在北京那一屏，见 `LocationMemory.venue_for`）。
+        """
+        mem = memory if memory is not None else load_location_memory()
+        out = [
             Option(v.id, v.label, self.label_of_city(v.city))
             for v in self.venues_of(scenario, city)
         ]
+        return _promote(out, mem.venue_for(scenario, city), self.remember_tag())
 
     def venue_bank_slug(self, scenario: str, city: str, venue: str) -> str:
         """题库文件名（不含扩展名）= 场地类型-城市-场馆。
@@ -1030,7 +1301,8 @@ class SkillConfig:
         if q.source == "scenarios":
             return self.scenario_options()
         if q.source == "cities":
-            return self.city_options()
+            sid = str((state.get("scenario") or [""])[0])
+            return self.city_options(sid or None)
         if q.source == "venues":
             sid = str((state.get("scenario") or [""])[0])
             cid = str((state.get("city") or [""])[0])

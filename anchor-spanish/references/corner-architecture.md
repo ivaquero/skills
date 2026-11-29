@@ -300,10 +300,14 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `primary_grammar_options()`                               | `list[Option]` —— Q2 选项                                                    |
 | `secondary_grammar_options(primary_ids)`                  | `list[Option]` —— Q3（依赖 Q2，去重）                                        |
 | `level_options()` / `scale_options()` / `topic_options()` | `list[Option]`；`topic_options()` 亦可作为 `source: "topic_dimensions"` 使用 |
-| `city_options()` / `venue_options(scenario, city)` | `list[Option]` —— Q2 / Q3 选项（场馆按城市过滤，无同城项时回落到该类型全部） |
+| `city_options(scenario, memory=None)` / `venue_options(scenario, city, memory=None)` | `list[Option]` —— Q2 / Q3 选项（场馆按城市过滤，无同城项时回落到该类型全部；记忆项置顶并标「上次」） |
 | `venue_bank_slug(scenario, city, venue)` | 题库文件名（类型-城市-场馆）；自填值 slug 化 |
 | `question_applies(q, state)` | `ask_if` 判据：这题在当前 state 下问不问 |
 | `label_of_city(id)` / `label_of_venue(id)` | id → 展示标签 |
+| `load_location_memory(path=None)` | 读记忆文件；缺失 / 坏 JSON / 旧版本一律返回空记忆，不抛异常 |
+| `save_location_memory(mem, path=None)` | 原子写入 `state_path()`；返回是否成功，失败不抛 |
+| `remember_location(mem, *, scenario, city, venue)` | 并入一次选择（换城市则清掉该场景旧场馆），返回新实例 |
+| `state_path()` / `state_dir()` | 记忆文件与目录（`$CORNER_STATE_DIR` 可改道） |
 | `auto_recommend_choices(q, state) -> list[str]`           | 为 `ask=false` 节点生成自动推荐值（topic 源走随机推荐，其它源取前 N 个候选） |
 | `vocab_range(level) -> (min,max)`                         | 生词量区间                                                                   |
 | `time_slots() -> list[TimeSlot]`                          | 环节时间分配                                                                 |
@@ -322,6 +326,42 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 
 `build_markdown_brief` 输出一份清晰的 Markdown 简报（含「基础约束 / 已收集参数 / 产出要求」三节）。
 由 `SkillSession.export_brief()` 落盘为 `meta.brief_filename`，供 skill 主体读取后生成主持脚本。
+
+
+## 运行期记忆（包外状态）
+
+城市与场馆的「上次选择」记在包外的一个 JSON 里，下次把那一项置顶并标「上次」。
+
+| 项       | 值                                                                       |
+| -------- | ------------------------------------------------------------------------ |
+| 目录     | `$CORNER_STATE_DIR`；未设时 `~/.workbuddy/anchor-state/`                 |
+| 文件     | `<SKILL_NAME>-location.json`，一个包一份，同族语言包互不覆盖             |
+| 写入方   | `SkillSession.submit()`，只对来源为 `cities` / `venues` 的题             |
+| 读取方   | `city_options()` / `venue_options()`（`memory=None` 时现场读盘）         |
+
+结构（`known: false` 表示用户当时自填、配置里没有这个 id）：
+
+```json
+{
+  "version": 1,
+  "skill": "anchor-spanish",
+  "last_city": { "id": "paris", "label": "巴黎", "known": true },
+  "by_scenario": {
+    "museum": {
+      "city": { "id": "paris", "label": "巴黎", "known": true },
+      "venue": { "id": "louvre", "label": "卢浮宫", "known": true }
+    }
+  }
+}
+```
+
+四条纪律：
+
+- **包内只读**：`assets/` 里不出现状态文件 —— 整包会被同步到宿主技能目录，把某台机器的偏好当资产
+  带走不合适。`corner_audit.py` 两头都拦：正文没写落点、包内多出 `*-location.json`。
+- **只影响排序**：置顶 + 备注，不改选项集合，也不代答（与「★ 推荐」同一条纪律）。
+- **换城市就作废**：旧场馆属于上一个城市，不跨城置顶。
+- **坏文件当没记**：缺失 / 截断 / 旧版本一律读成空记忆；写盘失败只返回 `False`，不打断 intake。
 
 ## JSON ↔ skill 主体数据接口与调用约定
 

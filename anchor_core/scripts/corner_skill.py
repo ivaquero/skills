@@ -12,7 +12,20 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from corner_config import SKILL_NAME, ConfigError, SkillConfig, load_config
+from corner_config import (
+    SKILL_NAME,
+    STATE_DIR_ENV,
+    ConfigError,
+    LocationMemory,
+    Place,
+    QuestionSpec,
+    SkillConfig,
+    load_config,
+    load_location_memory,
+    remember_location,
+    save_location_memory,
+    state_path,
+)
 
 __all__ = ["SkillSession", "init_skill"]
 
@@ -101,6 +114,51 @@ class SkillSession:
         if spec.allow_random:
             projected = self.config.expand_choices(projected)
         self.answers[spec.key] = projected
+        self._remember_location(spec)
+
+    # ---------- 运行期记忆（城市 / 场馆） ----------
+
+    def _scalar(self, key: str | None) -> str | None:
+        """取某题的单项答案；未答、或该题不是单选时返回 None。"""
+        if not key:
+            return None
+        values = self.answers.get(key) or []
+        return str(values[0]) if values else None
+
+    def _key_of_source(self, source: str) -> str | None:
+        """按 `source` 找语义键 —— 题干措辞与 key 都可能改，来源不会。"""
+        for q in self.config.question_plan:
+            if q.source == source:
+                return q.key
+        return None
+
+    def _remember_location(self, spec: QuestionSpec) -> None:
+        """把刚提交的城市 / 场馆写进记忆，供下次置顶并标「上次」。
+
+        记为运行产物：写盘失败只当没记，绝不打断 intake —— 记忆是加速器，
+        不是流程的一环；用户把记忆目录删了、设成只读，流程也照常走完。
+        """
+        if spec.source not in {"cities", "venues"}:
+            return
+        scenario = self._scalar(self._key_of_source("scenarios"))
+        chosen = self._scalar(spec.key)
+        if not scenario or not chosen:
+            return
+        memory = load_location_memory()
+        if spec.source == "cities":
+            memory = remember_location(
+                memory, scenario=scenario, city=self.config.place_of_city(chosen)
+            )
+        else:
+            known = self.config.venue_by_id(chosen)
+            city_id = known.city if known else self._scalar(self._key_of_source("cities"))
+            memory = remember_location(
+                memory,
+                scenario=scenario,
+                city=self.config.place_of_city(city_id) if city_id else None,
+                venue=self.config.place_of_venue(chosen),
+            )
+        save_location_memory(memory)
 
     def is_intake_done(self) -> bool:
         return self.config.next_question(self.answers) is None
@@ -171,12 +229,18 @@ if __name__ == "__main__":
     # 用法：
     #   python scripts/corner_skill.py            # 演示：初始化 -> intake -> 简报
     #   python scripts/corner_skill.py selftest   # 自检：auto_recommend 配对 + 公共 API
+    import os
     import sys
+    import tempfile
 
     argv = sys.argv[1:]
     if argv and argv[0] != "selftest":
         print(f"用法: python scripts/corner_skill.py [selftest]（收到: {argv[0]!r}）")
         raise SystemExit(2)
+    # 直跑一律用临时记忆目录：演示与自检都是「模拟选中首选项」，写进真实记忆
+    # 等于替用户记下了一个他从未选过的城市。只有库调用（init_skill + submit）
+    # 才写真实位置 —— 那是真的有人做了选择。
+    os.environ[STATE_DIR_ENV] = tempfile.mkdtemp(prefix="corner-state-")
     session = init_skill()
 
     def drive(s: SkillSession, *, verbose: bool = False) -> None:
@@ -384,6 +448,91 @@ if __name__ == "__main__":
                 f"自填场馆的文件名不合规则: {slug2}",
             )
             print("  ✓ 圆桌不追问；自填场馆文件名 =", slug2)
+        else:
+            print("  · 本包未声明 cities / venues，跳过")
+
+        print("=== 城市 / 场馆记忆自检 ===")
+        mcfg = session.config
+        mem_scen = sorted({v.scenario for v in mcfg.venues})
+        if mem_scen and mcfg.cities:
+            probes = Path(tempfile.mkdtemp(prefix="corner-mem-"))
+            probe = probes / "loc.json"
+
+            # 1) 缺文件 / 坏 JSON → 空记忆且不抛：记忆坏了不能拦 intake
+            _check(
+                load_location_memory(probe).last_city is None, "缺失文件应读成空记忆"
+            )
+            probe.write_text("{ 这不是 json", encoding="utf-8")
+            _check(
+                load_location_memory(probe).last_city is None, "坏 JSON 应读成空记忆"
+            )
+
+            # 2) 往返：城市与场馆都能落盘再读回
+            sid_m = mem_scen[0]
+            v = mcfg.venues_of(sid_m)[0]
+            mem = remember_location(
+                LocationMemory(),
+                scenario=sid_m,
+                city=mcfg.place_of_city(v.city),
+                venue=mcfg.place_of_venue(v.id),
+            )
+            _check(save_location_memory(mem, probe), f"记忆写盘失败: {probe}")
+            back = load_location_memory(probe)
+            _check(
+                back.last_city is not None and back.last_city.id == v.city,
+                "城市没写进记忆",
+            )
+            got_v = back.venue_for(sid_m, v.city)
+            _check(got_v is not None and got_v.id == v.id, "场馆没写进记忆")
+
+            # 3) 置顶 + 「上次」标注；换城市则旧场馆不再置顶
+            tag = mcfg.remember_tag()
+            cities = mcfg.city_options(sid_m, memory=back)
+            _check(cities[0].id == v.city, f"记住的城市未置顶: {[o.id for o in cities]}")
+            _check(tag in (cities[0].note or ""), "置顶的城市没标「上次」")
+            venues = mcfg.venue_options(sid_m, v.city, memory=back)
+            _check(venues[0].id == v.id, f"记住的场馆未置顶: {[o.id for o in venues]}")
+            _check(tag in (venues[0].note or ""), "置顶的场馆没标「上次」")
+            # 记忆指向已从配置删掉的 id：不能造出提交即报错的幽灵选项
+            ghost = LocationMemory(last_city=Place("__gone__", "已删城市", True))
+            _check(
+                all(o.id != "__gone__" for o in mcfg.city_options(sid_m, memory=ghost)),
+                "已从配置删掉的城市仍被置顶",
+            )
+            # 自填值：合成选项置顶（id 就是标签），题库文件名届时走 slug 化
+            custom = LocationMemory(last_city=Place("Vienne", "Vienne", False))
+            first_city = mcfg.city_options(sid_m, memory=custom)[0]
+            _check(
+                first_city.id == "Vienne" and tag in (first_city.note or ""),
+                "自填城市没作为合成选项置顶",
+            )
+            moved = remember_location(
+                back, scenario=sid_m, city=Place("__other__", "别处", False)
+            )
+            _check(moved.venue_for(sid_m) is None, "换城市后旧场馆还记着")
+
+            # 4) 端到端：submit 之后默认路径上的记忆确实更新（自检已重定向到临时区）
+            s_m = SkillSession(mcfg)
+            s_m.ask_next()
+            s_m.submit(_qid("scenario"), [sid_m])
+            s_m.ask_next()
+            s_m.submit(_qid("city"), [v.city])
+            s_m.ask_next()
+            s_m.submit(_qid("venue"), [v.id])
+            live = load_location_memory()
+            _check(
+                live.last_city is not None and live.last_city.id == v.city,
+                "submit 之后没写记忆（城市）",
+            )
+            got_live = live.venue_for(sid_m)
+            _check(
+                got_live is not None and got_live.id == v.id,
+                "submit 之后没写记忆（场馆）",
+            )
+            print(
+                f"  ✓ 记录 → 置顶 → 换城市作废；目标文件 {state_path().name}",
+                "（自检写入临时目录）",
+            )
         else:
             print("  · 本包未声明 cities / venues，跳过")
 

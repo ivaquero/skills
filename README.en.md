@@ -260,7 +260,7 @@ It shares the architecture with `anchor-french` and differs mainly in the exam l
 Both packages ask the site first (round table / outdoor / history museum / art museum /
 science museum), float that site's recommended grammar points to the top; the three museum
 sites also ask for a city (IP geolocation by default) and then a venue, which fixes the
-question-bank file name,
+question-bank file name; the last city and venue are remembered and floated to the top,
 switch everything but the round table to a five-station route, and take the
 venue's default topic (La lectura / La tecnología) instead of asking for one.
 The third prompt answers all but the site; the fourth names the site,

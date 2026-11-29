@@ -369,7 +369,7 @@ They are the same package ported to two languages, so they share a file layout (
 
 Host kit for a French conversation circle, tagged against DELF / DALF (B1–C2). The question
 plan runs eight questions — site, city and venue (the three museum sites only; the city
-defaults to IP geolocation), first-level grammar (up to two, with that site's picks floated
+defaults to IP geolocation, and the last pair is floated back to the top), first-level grammar (up to two, with that site's picks floated
 to the top), second-level grammar derived from it, participant level, topic, and group size.
 The topic question offers three routes: pick from the pool, take a random one, or type your own.
 The topic question only appears at the round table: pick outdoor, the history, art or
