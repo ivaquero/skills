@@ -1,8 +1,10 @@
 # skills
 
-[中文](README.md)
+[中文](README.md) · [Design notes](docs/design.en.md)
 
 A collection of my daily Agent Skills.
+
+Design principles, implementation trade-offs, algorithms and flowcharts are in [docs/design.en.md](docs/design.en.md); the last column of the contents table links straight to each section.
 
 Each skill is a self-contained package: a `SKILL.md` that the model loads on demand, plus `scripts/` (deterministic code), `references/` (long specs, read only when needed) and `assets/` (templates and data that never enter context). A skill's `name` in its frontmatter must equal its directory name, or it will not load.
 
@@ -326,4 +328,4 @@ Five defects, one deterministic script each: dangling polylines, anchor projecti
 | Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                      | [Design](docs/design.en.md#scoop-extras-plus) |
 | Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                        | [Design](docs/design.en.md#scoop-extras-cn)   |
 
-Trigger words and invocation examples for every skill are in "Using a skill" above; design principles, implementation trade-offs, algorithms and flowcharts live in [docs/design.en.md](docs/design.en.md); the last column of that table links straight to each section.
+Trigger words and invocation examples for every skill are in "Using a skill" above.

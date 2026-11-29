@@ -155,6 +155,45 @@ class GrammarPoint:
 
 
 @dataclass(frozen=True)
+class GrammarHint:
+    """场地推荐语法点：指向 grammar_points 里的 id + 一句短标签（进选项描述）。"""
+
+    id: str
+    short: str
+
+    @classmethod
+    def from_dict(cls, d: dict) -> GrammarHint:
+        if "id" not in d:
+            raise ConfigError(f"GrammarHint 缺少 id: {d!r}")
+        return cls(id=str(d["id"]), short=str(d.get("short") or ""))
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """Q1 场地：值/标签/描述 + 该场地的推荐语法点（Q2 选项据此置顶）。
+
+    推荐只是排序与标注，不改变选项集合 —— 用户仍可勾选任何语法点。
+    """
+
+    id: str
+    label: str
+    desc: str | None = None
+    recommended: tuple[GrammarHint, ...] = ()
+
+    @classmethod
+    def from_dict(cls, d: dict) -> Scenario:
+        _require_id_label(d, "Scenario")
+        return cls(
+            id=str(d["id"]),
+            label=str(d["label"]),
+            desc=d.get("desc"),
+            recommended=tuple(
+                GrammarHint.from_dict(h) for h in d.get("recommended_grammar", [])
+            ),
+        )
+
+
+@dataclass(frozen=True)
 class Scale:
     """规模选项，含人数区间与总时长（供校验/呈现）。"""
 
@@ -262,9 +301,11 @@ class SkillConfig:
     scales: tuple[Scale, ...]
     topic_dimensions: tuple[Option, ...]
     topic_pool: tuple[Option, ...]  # Q4 话题题库（可选题库 / 随机 / 自定义）
+    scenarios: tuple[Scenario, ...]  # Q1 场地（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）
     time_allocation: tuple[TimeSlot, ...]
     vocab_targets: dict
     exam: dict  # 本包的评分/等级体系（levels / rules / rubric），值由 assets 提供
+    field_visit: dict  # 实地场景参数（站点数 / 单站时长 / 环节分配）；空 dict 即未启用
     question_plan: tuple[QuestionSpec, ...]
     style: dict
 
@@ -282,13 +323,13 @@ class SkillConfig:
     # ─────────────── 选项查询 API ───────────────
 
     def primary_grammar_options(self) -> list[Option]:
-        """Q1：一级语法点选项（最多 max_grammar_primary 个）。"""
+        """Q2：一级语法点选项（最多 max_grammar_primary 个）。"""
         return [Option(g.id, g.label) for g in self.grammar_points]
 
     def secondary_grammar_options(self, primary_ids: list[str]) -> list[Option]:
-        """Q2：依据 Q1 所选一级点，汇集其下二级条目（去重）。
+        """Q3：依据 Q2 所选一级点，汇集其下二级条目（去重）。
 
-        全部命中失败时回退到**全部**二级条目，避免「Q1 全为自定义输入」导致
+        全部命中失败时回退到**全部**二级条目，避免「Q2 全为自定义输入」导致
         Q2 无选项，进而让 ask_next() 返回空与 is_intake_done() 互相矛盾的
         死锁（详见 build_ask_payload 与 skill 主体约束）。
         """
@@ -332,6 +373,66 @@ class SkillConfig:
     def topic_pool_options(self) -> list[Option]:
         """Q4 题库选项（topic_pool）。随机哨兵项由 _resolve_options 按需追加。"""
         return list(self.topic_pool)
+
+    def scenario_options(self) -> list[Option]:
+        """Q1 场地选项；desc 末尾附该场地的推荐语法点摘要。首项为默认场地。"""
+        out: list[Option] = []
+        for s in self.scenarios:
+            short = " · ".join(h.short for h in s.recommended if h.short)
+            desc = s.desc
+            if short:
+                desc = f"{desc}　推荐：{short}" if desc else f"推荐：{short}"
+            out.append(Option(id=s.id, label=s.label, desc=desc))
+        return out
+
+    def recommended_grammar(self, sid: str) -> tuple[GrammarHint, ...]:
+        """取某场地的推荐语法点；场地未声明则返回空元组（不报错）。"""
+        for s in self.scenarios:
+            if s.id == sid:
+                return s.recommended
+        return ()
+
+    def label_of_grammar_any(self, gid: str) -> str:
+        """按 id 取一级或二级语法点的标签；未知 id 原样返回。"""
+        gp = self._grammar_index.get(gid)
+        if gp:
+            return gp.label
+        for g in self.grammar_points:
+            for c in g.children:
+                if c.id == gid:
+                    return c.label
+        return gid
+
+    def label_of_scenario(self, sid: str) -> str:
+        for o in self.scenarios:
+            if o.id == sid:
+                return o.label
+        return sid
+
+    def field_scenario_ids(self) -> tuple[str, ...]:
+        """实地场景 id（取自 `field_visit.applies_to`）；空元组表示未启用实地场景。"""
+        return tuple(str(x) for x in (self.field_visit.get("applies_to") or ()))
+
+    def is_field_scenario(self, sid: str) -> bool:
+        return sid in self.field_scenario_ids()
+
+    def scenario_time_slots(self, sid: str) -> list[TimeSlot]:
+        """按场景取环节时间分配。
+
+        圆桌场景走顶层 `time_allocation`；实地场景走 `field_visit.time_allocation`。
+        两个表各自的分钟合计都须等于 `constraints.duration_minutes`，由加载期校验。
+        """
+        if not self.is_field_scenario(sid):
+            return list(self.time_allocation)
+        return [
+            TimeSlot(
+                phase=t["phase"],
+                label=t["label"],
+                pct=float(t["pct"]),
+                minutes=int(t["minutes"]),
+            )
+            for t in self.field_visit.get("time_allocation", [])
+        ]
 
     def random_topics(
         self, count: int = 1, exclude: list[str] | None = None
@@ -502,8 +603,25 @@ class SkillConfig:
         grammar_secondary = answers.get("grammar_secondary", [])
         topics = [self._label_of_topic(t) for t in answers.get("topics", [])]
         scale = answers.get("scale", [])
+        scenario_ids = answers.get("scenario", [])
+        scenario_id = scenario_ids[0] if scenario_ids else self.scenarios[0].id
+        is_field = self.is_field_scenario(scenario_id)
         vocab = self.vocab_range(level if level in self.vocab_targets else "mixed")
+        field = self.field_visit
+        lo, hi = field.get("questions_per_station", [0, 0])
+        field_summary = (
+            f"{field.get('stations')} 站 / 每站 {field.get('minutes_per_station')} 分钟"
+            f" / {lo}–{hi} 题"
+        )
         return {
+            "scenario_id": scenario_id,
+            "scenario_label": self.label_of_scenario(scenario_id),
+            "recommend_labels": [
+                self.label_of_grammar_any(h.id)
+                for h in self.recommended_grammar(scenario_id)
+            ],
+            "is_field": is_field,
+            "field_summary": field_summary,
             "level_label": self.label_of_level(level),
             "grammar_primary_labels": [
                 self._label_of_grammar(g) for g in grammar_primary
@@ -514,7 +632,10 @@ class SkillConfig:
             "topics": topics,
             "scale_label": self.label_of_scale(scale[0]) if scale else "—",
             "vocab": vocab,
-            "phases": list(self.style.get("phase_labels", {}).values()),
+            "phases": [
+                self.style.get("phase_labels", {}).get(s.phase, s.phase)
+                for s in self.scenario_time_slots(scenario_id)
+            ],
             "pos_groups": self.style.get("pos_groups", []),
             "exam_levels": self.exam.get("levels", []),
             "exam_rules": self.exam.get("rules", ""),
@@ -554,6 +675,14 @@ class SkillConfig:
                 t("collected_header", "## 已收集参数"),
             )
         )
+        L.append(t("scenario_line", "- **场景**：{v}").format(v=r["scenario_label"]))
+        rec = r["recommend_labels"]
+        if rec:
+            L.append(
+                t("recommend_line", "- **推荐语法点（{site}）**：{v}").format(
+                    site=r["scenario_label"], v="、".join(rec)
+                )
+            )
         L.append(t("level_line", "- **水平**：{v}").format(v=r["level_label"]))
         gp1 = ", ".join(r["grammar_primary_labels"]) or "—"
         L.append(t("grammar1_line", "- **一级语法点**：{v}").format(v=gp1))
@@ -586,12 +715,18 @@ class SkillConfig:
         ori = t("output_req_intro")
         if ori:
             L.append(ori)
-        structure = t("structure_line")
+        structure = t("structure_line_field" if r["is_field"] else "structure_line")
         if structure:
+            if r["is_field"]:
+                structure = structure.format(v=r["field_summary"])
             L.append(f"- {structure}")
         vocab_note = t("vocab_note_line")
         if vocab_note:
             L.append(f"- {vocab_note}")
+        if r["is_field"]:
+            field_note = t("field_note_line")
+            if field_note:
+                L.append(f"- {field_note}")
         rules = r.get("exam_rules", "")
         if rules:
             # 前缀以全角「：」结尾，其后不再补空格（避免渲染出「： 」）
@@ -611,9 +746,50 @@ class SkillConfig:
 
     # ─────────────── 内部工具 ───────────────
 
+    def grammar_options_with_hint(self, state: dict) -> list[Option]:
+        """Q2 选项：场地已答时，把该场地推荐语法点的**所属一级点**置顶并标注。
+
+        配置里的推荐点多半是二级条目（«多重形容词排序»、«被动全时态» 才是真正
+        要练的东西），而 Q2 只列一级点。故按父级聚合：一个一级点下有几条被推荐，
+        描述里就并列几条短标签（«★ 推荐：形容词叠用 · 作品对比»）。
+
+        只调顺序与描述，不删选项 —— 用户仍可选任何语法点；场地未答、未声明
+        推荐、或推荐 id 拼错时原样返回（拼错由加载期 `_validate_scenarios` 拦）。
+        """
+        opts = self.primary_grammar_options()
+        picked = state.get("scenario") or []
+        hints = self.recommended_grammar(picked[0]) if picked else ()
+        if not hints:
+            return opts
+        parent_of = {c.id: g.id for g in self.grammar_points for c in g.children}
+        # 推荐 id → 所属一级点；一级点自身被推荐时归属自己
+        grouped: dict[str, list[str]] = {}
+        ordered: list[str] = []
+        for h in hints:
+            pid = parent_of.get(h.id, h.id)
+            if pid not in grouped:
+                grouped[pid] = []
+                ordered.append(pid)
+            grouped[pid].append(h.short or self.label_of_grammar_any(h.id))
+        i18n = self.style.get("i18n", {}) or {}
+        tag = i18n.get("recommend_tag", "★ 推荐：{v}")
+        rank = {pid: i for i, pid in enumerate(ordered)}
+        tagged = [
+            Option(
+                id=o.id,
+                label=o.label,
+                note=o.note,
+                desc=tag.format(v=" · ".join(grouped[o.id]))
+                if o.id in grouped
+                else o.desc,
+            )
+            for o in opts
+        ]
+        return sorted(tagged, key=lambda o: rank.get(o.id, len(rank)))
+
     def _resolve_options(self, q: QuestionSpec, state: dict) -> list[Option]:
         if q.source == "grammar_points(keys)":
-            return self.primary_grammar_options()
+            return self.grammar_options_with_hint(state)
         if q.source == "grammar_points[chosen].children":
             dep = q.depends_on
             chosen = state.get(dep, []) if dep else []
@@ -624,6 +800,8 @@ class SkillConfig:
             return self.scale_options()
         if q.source == "topic_dimensions":
             return self.topic_options()
+        if q.source == "scenarios":
+            return self.scenario_options()
         if q.source == "topic_pool":
             opts = self.topic_pool_options()
             if q.allow_random:
@@ -712,10 +890,87 @@ def _validate_required_data(config: SkillConfig) -> None:
         "participant_levels": config.participant_levels,
         "scales": config.scales,
         "topic_pool": config.topic_pool,
+        "scenarios": config.scenarios,
     }
     for name, val in required.items():
         if not val:
             raise ConfigError(f"{name} 为空，intake 无法生成选项；请至少配置一项")
+
+
+def _validate_field_visit(config: SkillConfig) -> None:
+    """实地场景参数校验（缺省即未启用，直接跳过）。
+
+    三处互锁必须成立，否则「90 分钟」只是正文里的一句话：
+    `applies_to` 指向已声明的场景、每站三段合计等于单站时长、
+    环节分钟合计等于 `constraints.duration_minutes` 且占比合计 ≈ 1.0。
+    """
+    fv = config.field_visit
+    if not fv:
+        return
+    known = {o.id for o in config.scenarios}
+    unknown = [s for s in fv.get("applies_to", []) if s not in known]
+    if unknown:
+        raise ConfigError(
+            f"field_visit.applies_to 含未在 scenarios 声明的场景: {unknown}"
+        )
+    per_station = int(fv.get("minutes_per_station", 0))
+    rhythm = fv.get("station_rhythm") or []
+    if rhythm and per_station:
+        total = sum(int(r["minutes"]) for r in rhythm)
+        if total != per_station:
+            raise ConfigError(
+                f"field_visit.station_rhythm 合计 {total} 分钟，"
+                f"与 minutes_per_station {per_station} 不符"
+            )
+    slots = [
+        TimeSlot(t["phase"], t["label"], float(t["pct"]), int(t["minutes"]))
+        for t in fv.get("time_allocation", [])
+    ]
+    if not slots:
+        raise ConfigError("field_visit.time_allocation 为空，实地场景无环节分配")
+    minutes = sum(s.minutes for s in slots)
+    want = config.constraints.duration_minutes
+    if minutes != want:
+        raise ConfigError(
+            f"field_visit.time_allocation 分钟合计 {minutes} != duration_minutes {want}"
+        )
+    pct = sum(s.pct for s in slots)
+    if abs(pct - 1.0) > 0.005:
+        raise ConfigError(
+            f"field_visit.time_allocation 的 pct 合计 {pct:.4f}，应 ≈ 1.0"
+        )
+
+
+def _validate_scenarios(config: SkillConfig) -> None:
+    """场地推荐语法点校验：推荐只是排序提示，但必须指向真实存在的语法点。
+
+    id 拼错不会让任何闸门变红 —— 它只会让 Q2 的「★ 推荐」静默消失。故在此
+    逐条反查 grammar_points（一级与二级皆可），并要求每个场地至少 2 条、同场地
+    内不重复、short 非空（选项描述要用它）。
+    """
+    known = {g.id for g in config.grammar_points}
+    known |= {c.id for g in config.grammar_points for c in g.children}
+    for s in config.scenarios:
+        if len(s.recommended) < 2:
+            raise ConfigError(
+                f"scenarios[{s.id}].recommended_grammar 少于 2 条，"
+                "Q2 无法体现该场地的语法侧重"
+            )
+        seen: list[str] = []
+        for h in s.recommended:
+            if h.id not in known:
+                raise ConfigError(
+                    f"scenarios[{s.id}].recommended_grammar 引用了未知语法点 {h.id!r}"
+                )
+            if h.id in seen:
+                raise ConfigError(
+                    f"scenarios[{s.id}].recommended_grammar 重复引用 {h.id!r}"
+                )
+            if not h.short:
+                raise ConfigError(
+                    f"scenarios[{s.id}].recommended_grammar[{h.id}] 缺 short"
+                )
+            seen.append(h.id)
 
 
 # i18n 模板渲染用占位符超集；验证时全部提供即可，多余键会被 str.format 忽略
@@ -726,6 +981,7 @@ _I18N_DUMMY: dict = {
     "level": "X",
     "abilities": "X",
     "feature": "X",
+    "site": "X",
 }
 
 
@@ -754,6 +1010,7 @@ _VALID_SOURCES = frozenset(
         "scales",
         "topic_dimensions",
         "topic_pool",
+        "scenarios",
     }
 )
 
@@ -844,9 +1101,11 @@ def load_config(path: str | Path | None = None) -> SkillConfig:
                 Option.from_dict(o) for o in raw.get("topic_dimensions", [])
             ),
             topic_pool=tuple(Option.from_dict(o) for o in raw.get("topic_pool", [])),
+            scenarios=tuple(Scenario.from_dict(o) for o in raw.get("scenarios", [])),
             time_allocation=time_alloc,
             vocab_targets=raw.get("vocab_targets", {}),
             exam=raw.get("exam", {}),
+            field_visit=raw.get("field_visit", {}),
             question_plan=plan,
             style=raw.get("style", {}),
         )
@@ -858,6 +1117,8 @@ def load_config(path: str | Path | None = None) -> SkillConfig:
     _validate_required_data(config)
     _validate_i18n(config)
     _validate_question_plan(config)
+    _validate_scenarios(config)
+    _validate_field_visit(config)
     return config
 
 
@@ -881,6 +1142,7 @@ def _demo() -> None:
     print("每题提示词条数:", cfg.constraints.hint_words_range)
     print("Q1 负载(≤分组):", [p["id"] for p in cfg.build_ask_payload({})])
     print("题库话题:", [o.label for o in cfg.topic_pool_options()])
+    print("场景选项:", [o.label for o in cfg.scenario_options()])
     print("话题维度(topic_options):", [o.label for o in cfg.topic_options()])
     print("随机话题:", cfg.random_topics())
     print("随机展开:", cfg.expand_choices([RANDOM_SENTINEL]))
@@ -896,6 +1158,7 @@ def _demo() -> None:
         "level": ["B1"],
         "topics": [d.id for d in cfg.topic_pool[:2]],
         "scale": [cfg.scales[0].id],
+        "scenario": [cfg.scenarios[0].id],
     }
     print("=== Markdown 简报预览 ===")
     print(cfg.build_markdown_brief(sample))

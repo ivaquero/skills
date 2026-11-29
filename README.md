@@ -1,8 +1,10 @@
 # skills
 
-[English](README.en.md)
+[English](README.en.md) · [设计说明](docs/design.md)
 
 一组我的日常 Agent Skill 的集合。
+
+设计原则、实现取舍、算法细节与流程图收在 [docs/design.md](docs/design.md)，目录表末列可逐个直达对应小节。
 
 每个 skill 都是一个自包含的包：一份由模型按需加载的 `SKILL.md`，外加 `scripts/`（确定性的代码）、`references/`（长文档，按需读取）和 `assets/`（模板与数据，永不进入上下文）。skill 的 frontmatter 里 `name` 必须等于其目录名，否则不会被加载。
 
@@ -326,4 +328,4 @@ vsdx 里某个形状不对，定位到规则表再修。
 | Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest         | [设计](docs/design.md#scoop-extras-plus) |
 | Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest           | [设计](docs/design.md#scoop-extras-cn)   |
 
-上面每个 skill 的触发词与调用示例都在「调用 skill」；设计原则、实现取舍、算法细节与流程图收在 [docs/design.md](docs/design.md)，表格末列直达各自的节。
+上面每个 skill 的触发词与调用示例都在「调用 skill」。
