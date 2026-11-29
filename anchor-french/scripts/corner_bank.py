@@ -300,9 +300,13 @@ def _validate_meta(meta: dict, path: Path, doc: dict, cfg, fails: list[str]) -> 
             else:
                 pairs.add((v.scenario, v.city, v.id))
         if pairs and (meta["scenario"], meta["city"], meta["venue"]) not in pairs:
+            # 三段是「登记过的场馆」的身份证：报错只说「不存在」的话，作者要么以为
+            # 工具坏了，要么去改 slug —— 两条出路都不对。把它们写出来。
             fails.append(
                 f"{tag} 指向配置里不存在的场馆 "
-                f"{meta['scenario']}/{meta['city']}/{meta['venue']}"
+                f"{meta['scenario']}/{meta['city']}/{meta['venue']}：三段只属于登记过的"
+                "场馆 —— 要么把 id/scenario/city/label 加进配置 venues（new 随即自动带上"
+                "三段），要么删掉 meta 的这三段（自填场馆的题库靠文件名认领）"
             )
     # 整篇不得出现中文：题库只存目标语言。
     hits = CJK.findall(doc.get("_text", ""))
@@ -1017,7 +1021,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  原文件已备份：{backup.as_posix()}")
         print("  下一步：写 questions[]（每题的 part 指向对应站点），再跑 check。")
         print("  提醒：meta.levels 先给全档，按实际用到的裁剪；hint_label 按本语言补。")
-        if bank["meta"]["topic_id"] is None and not bank["meta"].get("venue"):
+        if bank["meta"]["kind"] == "field_script" and not bank["meta"].get("venue"):
+            print(
+                "  注意：该场馆不在配置 venues，题库不带 scenario/city/venue 三段 —— "
+                "靠文件名认领；要登记就先把它加进 venues 再重跑 new。"
+            )
+        elif bank["meta"]["topic_id"] is None:
             print(
                 "  注意：没推断出入池话题（topic_id 为 null）。属池内话题就加 "
                 "--topic <池 id> 重跑。"
