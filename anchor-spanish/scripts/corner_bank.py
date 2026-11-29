@@ -26,7 +26,7 @@ __all__ = ["BankError", "dump_questions", "load_bank", "validate_bank", "verify_
 QUESTIONS_DIRNAME = "questions"
 
 # 与 schema 同步的取值域（schema 是给人看的，这里是给闸门用的）。
-KINDS = frozenset({"corner_script", "drill"})
+KINDS = frozenset({"corner_script", "drill", "field_script"})
 RANK = {"B1": 1, "B2": 2, "C1": 3, "C2": 4}
 LEVEL_BANDS = re.compile(r"[A-C][12]")
 LEVEL_TAG = re.compile(
@@ -135,6 +135,23 @@ def _pool_of(cfg) -> dict[str, str]:
     return {}
 
 
+def _field_spec(cfg) -> dict:
+    """实地场景参数；`cfg` 可以是 `SkillConfig`，也可以是裸配置 dict。
+
+    引擎三件套（skill / bank / audit）在语言包之间逐字节相同，故这里一律用
+    `getattr` + dict 双通道读取，不假定别包的 `SkillConfig` 也有该字段；
+    缺省返回空 dict，等同于「该包未启用实地场景」。
+    """
+    if cfg is None:
+        return {}
+    spec = getattr(cfg, "field_visit", None)
+    if isinstance(spec, dict):
+        return spec
+    if isinstance(cfg, dict):
+        return cfg.get("field_visit") or {}
+    return {}
+
+
 def _level_tag(meta: dict, cefr: str | None) -> str:
     """按 `cefr` 反查源文档里的等级标注（家族前缀 + 档位）。
 
@@ -177,8 +194,8 @@ def _validate_meta(meta: dict, path: Path, doc: dict, cfg, fails: list[str]) -> 
         for k in ("topic_label", "title", "source_doc")
         if not str(meta.get(k) or "").strip()
     )
-    if not meta.get("levels") and meta.get("kind") == "corner_script":
-        fails.append(f"{tag} corner_script 应有 meta.levels")
+    if not meta.get("levels") and meta.get("kind") in {"corner_script", "field_script"}:
+        fails.append(f"{tag} {meta.get('kind')} 应有 meta.levels")
     families = {
         f.strip() for f in str(meta.get("exam_family", "")).split("/") if f.strip()
     }
@@ -276,6 +293,36 @@ def _validate_questions(bank: dict, path: Path, fails: list[str]) -> None:
     )
 
 
+def _validate_field_stations(bank: dict, path: Path, fails: list[str], cfg) -> None:
+    """`field_script`：站点数与每站题数须与配置一致。
+
+    实地场景的题量不是「3 部分 × 10 题」——站点少一个、某站多塞两题，现场节奏
+    就散了；而这类偏移结构上完全合法，只有对着配置比对才拦得住。
+    """
+    if bank.get("meta", {}).get("kind") != "field_script":
+        return
+    tag = path.name
+    parts = bank.get("parts") or []
+    if not parts:
+        fails.append(f"{tag} field_script 的 parts 应为站点列表，实际为空")
+        return
+    spec = _field_spec(cfg)
+    want = spec.get("stations")
+    if isinstance(want, int) and len(parts) != want:
+        fails.append(
+            f"{tag} field_script 有 {len(parts)} 个站点，"
+            f"配置 field_visit.stations={want}"
+        )
+    rng = spec.get("questions_per_station")
+    if isinstance(rng, list) and len(rng) == 2 and all(isinstance(x, int) for x in rng):
+        for p in parts:
+            n = len(p.get("question_ids") or [])
+            if not rng[0] <= n <= rng[1]:
+                fails.append(
+                    f"{tag} 站点 {p.get('index')} 有 {n} 题，越界 {rng[0]}–{rng[1]}"
+                )
+
+
 def validate_bank(path: str | Path, cfg=None) -> list[str]:
     """校验单个题库；返回不一致条目（空列表即通过）。"""
     p = Path(path)
@@ -290,6 +337,7 @@ def validate_bank(path: str | Path, cfg=None) -> list[str]:
         return fails
     _validate_meta(bank["meta"], p, bank, cfg, fails)
     _validate_questions(bank, p, fails)
+    _validate_field_stations(bank, p, fails, cfg)
     meta = bank["meta"]
     if meta.get("question_count") != len(bank["questions"]):
         fails.append(f"{p.name} meta.question_count 与题数不符")

@@ -209,6 +209,88 @@
       },
       "description": "话题题库：选题库、随机抽取与自定义输入的共同来源，每项须带 desc。"
     },
+    "scenarios": {
+      "type": "array",
+      "description": "Q6 场景（圆桌 / 户外 / 场馆）；解析层不限定取值，由各包 assets 提供。首项为默认场景。",
+      "items": {
+        "$ref": "#/$defs/option"
+      }
+    },
+    "field_visit": {
+      "type": "object",
+      "description": "实地场景（户外 / 场馆）的站点参数与环节分配；整键缺省表示本包未启用实地场景，解析层与审计据此跳过，不做任何假定。",
+      "required": [
+        "applies_to",
+        "stations",
+        "minutes_per_station",
+        "questions_per_station",
+        "time_allocation"
+      ],
+      "properties": {
+        "applies_to": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "使用实地结构的场景 id；每项须在 scenarios 中已声明。"
+        },
+        "stations": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "停留站数；题库 kind=field_script 的 parts 项数须与之一致。"
+        },
+        "minutes_per_station": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "单站时长（分钟）；station_rhythm 各段合计须等于它。"
+        },
+        "questions_per_station": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "每站题数区间 [下限, 上限]；题库逐个站点核对。"
+        },
+        "station_rhythm": {
+          "type": "array",
+          "description": "单站内部的节奏（观察 / 解说 / 讨论）；各段 minutes 合计须等于 minutes_per_station，正文须逐段写出。",
+          "items": {
+            "type": "object",
+            "required": [
+              "phase",
+              "label",
+              "minutes"
+            ],
+            "properties": {
+              "phase": {
+                "type": "string",
+                "pattern": "^[a-z_]+$",
+                "description": "段标识，仅用于题库与日志。"
+              },
+              "label": {
+                "type": "string",
+                "description": "段的展示名（产出语言）。"
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "该段分钟数。"
+              }
+            }
+          }
+        },
+        "time_allocation": {
+          "type": "array",
+          "description": "实地场景的环节分配；分钟合计须等于 constraints.duration_minutes，占比合计约 1.0。",
+          "items": {
+            "$ref": "#/$defs/timeSlot"
+          }
+        }
+      }
+    },
     "time_allocation": {
       "type": "array",
       "items": {
@@ -461,7 +543,7 @@
         "id": {
           "type": "string",
           "pattern": "^Q\\d+(#\\d+)?$",
-          "description": "问题编号（Q1–Q5），仅用于展示与日志。"
+          "description": "问题编号（Q1–Q6），仅用于展示与日志。"
         },
         "key": {
           "type": "string",
@@ -494,7 +576,7 @@
         },
         "source": {
           "type": "string",
-          "description": "选项来源表达式：grammar_points(keys) / grammar_points[chosen].children / participant_levels / scales / topic_pool / topic_dimensions。"
+          "description": "选项来源表达式：grammar_points(keys) / grammar_points[chosen].children / participant_levels / scales / topic_pool / topic_dimensions / scenarios。"
         },
         "max_choices": {
           "type": [

@@ -213,7 +213,7 @@ The first exercises the four-column README and the Chinese display-name column t
 
 ### anchor-french
 
-Triggers: *French corner, plus the Chinese phrases for the French corner, hosting it, spoken French, French discussion, French topics and French conversation.*
+Triggers: *French corner, plus the Chinese phrases for the French corner, hosting it, spoken French, French discussion, French topics, French conversation, an outdoor French corner, a museum French corner, a venue visit and visite au musée.*
 
 ```text
 Prepare next week's French corner — we are practising the conditional.
@@ -227,7 +227,11 @@ Host a French corner with a random topic.
 This week's French corner is on the environment; the group is mixed level.
 ```
 
-The intake is the point here, not the wording: it asks about the grammar point, the level and the group size before writing anything, and it will not invent a grammar point for you. The first prompt supplies one and skips that question; the second exercises the random-topic source; the third jumps past the level question by naming a level outright.
+```text
+No round table this time — meet at the city art museum gate, five stops.
+```
+
+The intake is the point here, not the wording: it asks about the grammar point, the level, the group size and the setting before writing anything, and it will not invent a grammar point for you. The first prompt supplies one and skips that question; the second exercises the random-topic source; the third jumps past the level question by naming a level outright; the fourth names a venue, which settles the setting — the output switches from a 30-question round table to a five-station route.
 
 ### anchor-spanish
 

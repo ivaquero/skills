@@ -9,7 +9,7 @@
    `disable-model-invocation`）——展示字段与 `version` 都是启动时的冗余注入；
 2. 编辑器 schema：`$schema` 指向包内真实存在的 JSON Schema，且配置满足其 `required`；
 3. 文档 ↔ 配置：`SKILL.md` 中出现的取值必须与 JSON 一致（约束 / 时间
-   分配 / 词性分组 / 词汇量 / 等级标签 / 提问编排 / 话题机制）；
+   分配 / 词性分组 / 词汇量 / 等级标签 / 提问编排 / 话题机制 / 场景与实地参数）；
    版本号反过来——唯一真源是配置 `meta.version`，`SKILL.md` 不许再写一份；
 4. 内容纯度：包内不得出现其它语言的配置文件名（防止误拷他语言资产）。
 
@@ -83,19 +83,30 @@ def config_path() -> Path:
     return assets_dir() / DEFAULT_CONFIG_NAME
 
 
+def _int_pair(value: object) -> tuple[int, int] | None:
+    """`[下限, 上限]` 形态 -> `(lo, hi)`；不合形态返回 `None`。
+
+    凡要拿区间去和正文做子串比对的地方都得先过这一关：倒置的 `5–3` 会是词汇量
+    区间 `25–35` 的子串，直接比对会假报通过。返回元组而非布尔，是因为调用方
+    还要拼 `f"{lo}–{hi}"`，而类型检查器不会因为一个 `-> bool` 的判断函数把
+    `object` 窄化。取值合法性由解析层与 schema 另各管一遍，这里只管形态。
+    """
+    if not isinstance(value, list) or len(value) != 2:
+        return None
+    low, high = value
+    if not (isinstance(low, int) and isinstance(high, int)):
+        return None
+    return (low, high) if 1 <= low <= high else None
+
+
 def _is_hint_range(value: object) -> bool:
     """`hint_words_range` 形态判定：两元素整数数组，且 1 ≤ 下限 ≤ 上限。
 
     审计直读原始 JSON（不经过解析层的 `Constraint`），故自带一层形态校验；
     非法值不给 `need()` 喂 —— 倒置的 `5–3` 会因是词汇量区间 `25–35` 的子串
-    而假报通过。取值合法性由解析层与 schema 两处也各管一遍。
+    而假报通过。
     """
-    if not isinstance(value, list) or len(value) != 2:
-        return False
-    low, high = value
-    if not (isinstance(low, int) and isinstance(high, int)):
-        return False
-    return 1 <= low <= high
+    return _int_pair(value) is not None
 
 
 def _read(path: Path, what: str) -> tuple[str, str]:
@@ -191,6 +202,94 @@ def audit_schema(cfg: dict) -> list[str]:
     if missing:
         return [f"{tag} 配置缺少 schema 要求的顶层键: {', '.join(missing)}"]
     return []
+
+
+def audit_field_visit(cfg: dict, md: str) -> list[str]:
+    """场景维度 + 实地场景参数：正文必须兑现配置里的每一个取值。
+
+    配置没有 `scenarios` / `field_visit`（未启用该功能）时整段跳过 ——
+    引擎三件套跨语言包字节相同，不能假定别包也有这份数据。
+    """
+    tag = f"[{SKILL_NAME}/{LANG}]"
+    fails: list[str] = []
+
+    scenarios = cfg.get("scenarios") or []
+    for s in scenarios:
+        label = str(s.get("label") or "")
+        if label and label not in md:
+            fails.append(
+                f"{tag} scenarios[{s.get('id')}] 的文案 {label!r} 未出现在 {SKILL_MD_NAME}"
+            )
+
+    fv = cfg.get("field_visit") or {}
+    if not fv:
+        if scenarios:
+            fails.append(
+                f"{tag} 配置了 scenarios 但缺 field_visit（实地场景无环节分配）"
+            )
+        return fails
+
+    known = {str(s.get("id")) for s in scenarios}
+    stray = [s for s in (fv.get("applies_to") or []) if str(s) not in known]
+    if stray:
+        fails.append(f"{tag} field_visit.applies_to 引用未声明的场景: {stray}")
+
+    slots = fv.get("time_allocation") or []
+    want_minutes = cfg["constraints"]["duration_minutes"]
+    minutes = sum(int(t["minutes"]) for t in slots)
+    if minutes != want_minutes:
+        fails.append(
+            f"{tag} field_visit.time_allocation 分钟合计 {minutes} != {want_minutes}"
+        )
+    pct = sum(float(t["pct"]) for t in slots)
+    if abs(pct - 1.0) > 0.02:
+        fails.append(f"{tag} field_visit.time_allocation pct 合计 {pct:.3f} 偏离 1.0")
+    for slot in slots:
+        pct_txt = f"{float(slot['pct']) * 100:.1f}%"
+        stem = str(slot["label"]).split("（")[0]
+        row = re.search(
+            rf"^\|\s*{re.escape(stem)}[^|]*\|\s*{re.escape(pct_txt)}\s*\|\s*"
+            rf"{int(slot['minutes'])}\s*\|",
+            md,
+            re.MULTILINE,
+        )
+        if not row:
+            fails.append(
+                f"{tag} 实地场景环节表缺行或数值不符: "
+                f"{stem} / {pct_txt} / {slot['minutes']} min"
+            )
+
+    stations = fv.get("stations")
+    if stations is not None and f"{stations} 站" not in md:
+        fails.append(
+            f"{tag} field_visit.stations={stations} 未以「{stations} 站」出现在 "
+            f"{SKILL_MD_NAME}"
+        )
+    per = fv.get("minutes_per_station")
+    if per is not None and f"{per} 分钟" not in md:
+        fails.append(
+            f"{tag} field_visit.minutes_per_station={per} 未以「{per} 分钟」出现在 "
+            f"{SKILL_MD_NAME}"
+        )
+    rng = _int_pair(fv.get("questions_per_station"))
+    if rng is not None:
+        if f"{rng[0]}–{rng[1]}" not in md:
+            fails.append(
+                f"{tag} field_visit.questions_per_station={rng[0]}–{rng[1]} 未出现在 "
+                f"{SKILL_MD_NAME}"
+            )
+    else:
+        fails.append(
+            f"{tag} field_visit.questions_per_station 应为 [下限, 上限]，"
+            f"实际 {fv.get('questions_per_station')!r}"
+        )
+
+    rhythm = fv.get("station_rhythm") or []
+    if rhythm:
+        want = " / ".join(f"{r['label']} {int(r['minutes'])} 分钟" for r in rhythm)
+        if want not in md:
+            fails.append(f"{tag} 站点节奏与配置不一致；正文应含 {want!r}")
+    return fails
 
 
 def audit(cfg: dict, md: str) -> list[str]:
@@ -326,6 +425,7 @@ def audit(cfg: dict, md: str) -> list[str]:
     for rel, name in aliens:
         fails.append(f"{tag} {rel} 引用了其它语言的配置 {name!r}")
 
+    fails.extend(audit_field_visit(cfg, md))
     return fails
 
 

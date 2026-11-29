@@ -2,7 +2,7 @@
   "$schema": "./corner-config.schema.v1.json",
   "meta": {
     "skill_name": "anchor-french",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "display_name": "法语角主持助手",
     "display_name_en": "French Corner Host",
     "config_owner": "skills/anchor-french/SKILL.md",
@@ -327,6 +327,69 @@
       "desc": "学习经历、口语练习、方法交流"
     }
   ],
+  "scenarios": [
+    {
+      "id": "table",
+      "label": "圆桌讨论（室内）",
+      "desc": "室内围坐，30 题 3 部分，平等圆桌（默认）"
+    },
+    {
+      "id": "outdoor",
+      "label": "户外行走",
+      "desc": "城市漫步 / 公园 / 集市：5 站，边走边谈，音量与安全优先"
+    },
+    {
+      "id": "venue",
+      "label": "场馆参观",
+      "desc": "博物馆 / 艺术馆 / 科技馆：按展线走 5 站，每站先观察再讨论"
+    }
+  ],
+  "field_visit": {
+    "applies_to": [
+      "outdoor",
+      "venue"
+    ],
+    "stations": 5,
+    "minutes_per_station": 14,
+    "questions_per_station": [2, 3],
+    "station_rhythm": [
+      {
+        "phase": "observation",
+        "label": "观察",
+        "minutes": 5
+      },
+      {
+        "phase": "repere",
+        "label": "解说",
+        "minutes": 3
+      },
+      {
+        "phase": "discussion",
+        "label": "讨论",
+        "minutes": 6
+      }
+    ],
+    "time_allocation": [
+      {
+        "phase": "accueil",
+        "label": "集合与路线讲介",
+        "pct": 0.089,
+        "minutes": 8
+      },
+      {
+        "phase": "station",
+        "label": "站点走访（5 站）",
+        "pct": 0.778,
+        "minutes": 70
+      },
+      {
+        "phase": "cloture",
+        "label": "收尾",
+        "pct": 0.133,
+        "minutes": 12
+      }
+    ]
+  },
   "time_allocation": [
     {
       "phase": "ouverture",
@@ -483,6 +546,20 @@
       "depends_on": null,
       "allow_custom": false,
       "mode": "select"
+    },
+    {
+      "id": "Q6",
+      "key": "scenario",
+      "order": 6,
+      "ask": true,
+      "type": "single",
+      "title": "场景（圆桌 / 户外 / 场馆）",
+      "header": "场景",
+      "source": "scenarios",
+      "max_choices": 1,
+      "depends_on": null,
+      "allow_custom": false,
+      "mode": "select"
     }
   ],
   "style": {
@@ -505,7 +582,9 @@
       "brise_glace": "Brise-glace",
       "theme": "Thème",
       "discussion": "Discussion",
-      "cloture": "Clôture"
+      "cloture": "Clôture",
+      "accueil": "Accueil",
+      "station": "Station"
     },
     "section_labels": {
       "time_allocation": "环节时间分配",
@@ -515,7 +594,7 @@
       "brief_title": "# French Corner 主持简报（brief）",
       "brief_intro": "> 由 `corner_skill.py` 依据 intake 收集的参数自动生成，供 French-Corner skill 主体读取并据此产出完整主持脚本（法语）。",
       "constraints_header": "## 基础约束",
-      "constraint_form": "- 形式：圆桌讨论（≤10 人 / 90 分钟），平等、无教学、无作业",
+      "constraint_form": "- 形式：平等参与（≤10 人 / 90 分钟），无教学、无作业；室内圆桌 / 户外 / 场馆三选一",
       "constraint_output_lang": "- 产出语言：法语（pure_french）",
       "exam_label": "评分体系标签",
       "collected_header": "## 已收集参数",
@@ -535,7 +614,10 @@
       "vocab_note_line": "各阶段提供法语主持词，并附按 POS 分组的词汇表",
       "exam_rules_prefix": "- **DELF/DALF 标注规则**：",
       "rubric_line": "- **{level}**：{abilities}（{feature}）",
-      "no_hr_rule": "- 不要使用 `---` 分隔线；不要整行加粗标题"
+      "no_hr_rule": "- 不要使用 `---` 分隔线；不要整行加粗标题",
+      "scenario_line": "- **Scénario（场景）**：{v}",
+      "structure_line_field": "结构：Accueil → {v} → Clôture；每站先观察再讨论，题文与提示词同样先入题库（现场约束见 references/field-visit.md）",
+      "field_note_line": "实地场景：音量、人流、展品与雨天备选见 references/field-visit.md"
     }
   }
 }

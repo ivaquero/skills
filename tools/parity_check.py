@@ -272,7 +272,20 @@ DOC_PARITY_FAMILIES = {"scoop": ("scoop-", 3), "anchor": ("anchor-", 2)}
 # Headings a fork may legitimately lack, family -> heading text -> why. Everything
 # else in the skeleton is compared; an entry here is reported on every run so it
 # cannot become a silent hole.
-DOC_DIVERGENCES: dict[str, dict[str, str]] = {}
+DOC_DIVERGENCES: dict[str, dict[str, str]] = {
+    "anchor": {
+        "实地场景：户外与场馆（90 分钟 / 5 站）": (
+            "the on-site visit scenario (5 route stations, 2-3 questions each) is "
+            "implemented in anchor-french only: its config carries `scenarios` and "
+            "`field_visit`, and its bank kind `field_script` is validated against "
+            "those keys. anchor-spanish has neither key, so copying the section "
+            "there would be documentation with no data behind it. Reconcile by "
+            "porting the same two config keys plus a field bank to anchor-spanish; "
+            "the engine (corner_bank / corner_audit) already handles both packages "
+            "and skips the block when the keys are absent"
+        ),
+    },
+}
 
 # Reference files one fork is allowed to index beyond what the others index.
 # (family, fork) -> (paths, why). The comparison subtracts these before diffing,
@@ -283,6 +296,15 @@ REF_DIVERGENCES: dict[tuple[str, str], tuple[tuple[str, ...], str]] = {
         (
             "extras-cn keeps the three commands' flags in references/cli.md; the "
             "other two document them inline in SKILL.md"
+        ),
+    ),
+    ("anchor", "anchor-french"): (
+        ("references/field-visit.md",),
+        (
+            "the field-visit material (route design, per-venue observation tasks, "
+            "on-site risk list) backs the French-only on-site scenario; it has no "
+            "counterpart in anchor-spanish until that package grows the same "
+            "`scenarios` / `field_visit` keys"
         ),
     ),
 }

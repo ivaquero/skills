@@ -52,9 +52,10 @@
           "type": "string",
           "enum": [
             "corner_script",
-            "drill"
+            "drill",
+            "field_script"
           ],
-          "description": "Source genre: corner_script = full host script (icebreaker + 3 discussion parts); drill = prompt/answer card without graded parts."
+          "description": "Source genre: corner_script = full host script (icebreaker + 3 discussion parts); drill = prompt/answer card without graded parts; field_script = on-site visit script, where parts are route stations rather than discussion parts."
         },
         "slug": {
           "type": "string",
@@ -156,7 +157,7 @@
         "part_count": {
           "type": "integer",
           "minimum": 0,
-          "description": "Number of discussion parts; must equal the length of parts (0 for drill)."
+          "description": "Number of discussion parts; must equal the length of parts (0 for drill; number of stations for field_script)."
         }
       }
     },
@@ -196,7 +197,7 @@
     },
     "parts": {
       "type": "array",
-      "description": "Discussion parts. A corner_script normally has 3 parts of 10 questions; drill has an empty array.",
+      "description": "Discussion parts. A corner_script normally has 3 parts of 10 questions; drill has an empty array; field_script has one part per route station (label = station name), with 2-3 questions each.",
       "items": {
         "type": "object",
         "required": [
