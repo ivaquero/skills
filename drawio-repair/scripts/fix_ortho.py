@@ -15,6 +15,8 @@ svg2drawio 反推出的边 ``edgeStyle=none``，路径全靠折点硬编码，�
 * 短边 ≤6px 的段不插拐点，改把相邻折点**吸附**对齐——插一个 5px 的台阶反而更丑。
 
 原有的折返（向右 223 再左回 45）一律保留，本脚本只保证「直角」，不改走向。
+**自环边默认跳过**（``--include-selfloop`` 可强制）：它们是「框下一个小钩」的碎片，
+V 形顶点常是另一条边的接头，直角化会把顶点挪开而断掉接头（见 quirks §16）。
 没有折点容器的边会把自闭合的 ``<mxGeometry/>`` 展开成带 ``<Array>`` 的形式。
 
 只改命中边的折点坐标，其余 cell 逐字节不动。
@@ -186,6 +188,18 @@ def clean(path):
     return out
 
 
+def line_indent(text: str, pos: int) -> str:
+    """``pos`` 所在行的缩进。
+
+    单行文件（draw.io 压缩导出常见）里没有换行，``rfind`` 返回 −1，
+    按「行首到 pos 的距离」算会把整行前缀当成缩进，写出几万个空格
+    （实测 777 KB 涨到 9.95 MB）。只有这段间隙确实是空白才算缩进。
+    """
+    lead = text.rfind("\n", 0, pos) + 1
+    gap = text[lead:pos]
+    return gap if not gap.strip() else ""
+
+
 def in_region(path, args) -> bool:
     mid_x = (path[0][0] + path[-1][0]) / 2
     mid_y = (path[0][1] + path[-1][1]) / 2
@@ -201,6 +215,11 @@ def main() -> int:
     ap.add_argument("--xmax", type=float, default=math.inf)
     ap.add_argument("--ymin", type=float, default=-math.inf)
     ap.add_argument("--ymax", type=float, default=math.inf)
+    ap.add_argument(
+        "--include-selfloop",
+        action="store_true",
+        help="也把自环边改成直角（默认跳过：自环顶点常与别的边共点，移开就断接头）",
+    )
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
@@ -225,6 +244,12 @@ def main() -> int:
             continue
         start, end, waypoints = box_points(cell, boxes)
         if start is None or end is None:
+            continue
+        # 自环（source == target）默认不动：它们是原图里「框下一个小钩」的碎片，V 形的顶点
+        # 常常正好是另一条边的接头（实测 33 条里 15 条顶点与别的边共点），直角化会把顶点
+        # 挪开十几到二十几像素，接头就断了。确需处理时加 --include-selfloop。
+        src, tgt = cell.get("source"), cell.get("target")
+        if not args.include_selfloop and src is not None and src == tgt:
             continue
         path = [start, *waypoints, end]
         if not in_region(path, args):
@@ -277,8 +302,7 @@ def main() -> int:
         if 0 <= arr_at < end:
             close = text.find("</Array>", arr_at)
             head = arr_at + len('<Array as="points">')
-            lead = text.rfind("\n", 0, arr_at) + 1
-            indent = " " * (arr_at - lead)
+            indent = line_indent(text, arr_at)
             body = (
                 "\n"
                 + "".join(
@@ -290,12 +314,30 @@ def main() -> int:
             text = text[:head] + body + text[close:]
             written += 1
             continue
+        close_tag = text.find("</mxGeometry>", start, end)
+        if 0 <= close_tag < end and points:
+            # 几何里已有 sourcePoint/targetPoint 但没有 <Array>：不能当自闭合标签展开，
+            # 只能把 <Array> 插到 </mxGeometry> 之前（draw.io 里 Array 排在两者之后）。
+            gline = text.rfind("\n", 0, start) + 1
+            gap = text[gline:start]
+            gindent = gap if not gap.strip() else ""
+            body = (
+                "\n"
+                f'{gindent}  <Array as="points">\n'
+                + "".join(
+                    f'{gindent}    <mxPoint x="{x:.2f}" y="{y:.2f}" />\n'
+                    for x, y in points
+                )
+                + f"{gindent}  </Array>\n{gindent}"
+            )
+            text = text[:close_tag] + body + text[close_tag:]
+            written += 1
+            continue
         empty = geom_re.search(text, start, end)
         if empty is None:
             print(f"  skip {item.id}: no geometry to expand", file=sys.stderr)
             continue
-        lead = text.rfind("\n", 0, empty.start()) + 1
-        indent = " " * (empty.start() - lead)
+        indent = line_indent(text, empty.start())
         block = (
             '<mxGeometry relative="1" as="geometry">\n'
             f'{indent}    <Array as="points">\n'
