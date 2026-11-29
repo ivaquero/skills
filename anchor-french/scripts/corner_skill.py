@@ -151,7 +151,9 @@ class SkillSession:
             )
         else:
             known = self.config.venue_by_id(chosen)
-            city_id = known.city if known else self._scalar(self._key_of_source("cities"))
+            city_id = (
+                known.city if known else self._scalar(self._key_of_source("cities"))
+            )
             memory = remember_location(
                 memory,
                 scenario=scenario,
@@ -488,7 +490,9 @@ if __name__ == "__main__":
             # 3) 置顶 + 「上次」标注；换城市则旧场馆不再置顶
             tag = mcfg.remember_tag()
             cities = mcfg.city_options(sid_m, memory=back)
-            _check(cities[0].id == v.city, f"记住的城市未置顶: {[o.id for o in cities]}")
+            _check(
+                cities[0].id == v.city, f"记住的城市未置顶: {[o.id for o in cities]}"
+            )
             _check(tag in (cities[0].note or ""), "置顶的城市没标「上次」")
             venues = mcfg.venue_options(sid_m, v.city, memory=back)
             _check(venues[0].id == v.id, f"记住的场馆未置顶: {[o.id for o in venues]}")

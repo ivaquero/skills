@@ -289,6 +289,7 @@ Q1 选「户外行走 / 历史博物馆 / 艺术博物馆 / 科技博物馆」�
 例如 `museum-paris-louvre.json`。同一场馆第二次来直接复用这份题库；自填的场馆按
 slug 化标签命名（`museum-vienne-kunsthistorisches-museum.json`），命名规则只此一条。
 圆桌与户外不问这两级，路径不变。
+
 #### 记住上次：城市与场馆会落盘
 
 每次提交城市 / 场馆后，`SkillSession.submit()` 把这一对写进用户目录的 `anchor-spanish-location.json`
@@ -303,7 +304,6 @@ slug 化标签命名（`museum-vienne-kunsthistorisches-museum.json`），命名
 - **坏文件当没记**：缺失、截断、旧版本一律读成空记忆，不拦流程；写不进去也只当没记。
 - **演示与自检不写真实记忆**：`python scripts/corner_skill.py` 会把记忆目录指到临时区 ——
   它模拟的是「选首选项」，不该替你记下一个没被选过的城市。
-
 
 取材、路线设计与四类实地的观察任务清单见 `references/field-visit.md`；
 城市与场馆的清单、题库命名与复用规则也在那里。

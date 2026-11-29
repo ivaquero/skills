@@ -438,9 +438,7 @@ class LocationMemory:
         rec = self.by_scenario.get(scenario or "") or {}
         return rec.get("city") or self.last_city
 
-    def venue_for(
-        self, scenario: str | None, city: str | None = None
-    ) -> Place | None:
+    def venue_for(self, scenario: str | None, city: str | None = None) -> Place | None:
         """该场景上次的场馆；给了城市且与记录不符时返回 None。
 
         换了城市就不能再拿旧场馆置顶（巴黎的卢浮宫不该出现在北京那一屏）。
@@ -546,7 +544,7 @@ def _promote(options: list[Option], spot: Place | None, tag: str) -> list[Option
         return [promoted] + [o for o in options if o.id != spot.id]
     if spot.known:
         return options
-    return [Option(spot.id, spot.label or spot.id, tag)] + options
+    return [Option(spot.id, spot.label or spot.id, tag), *options]
 
 
 def remember_location(

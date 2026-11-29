@@ -324,12 +324,12 @@ def audit_memory(cfg: dict, md: str) -> list[str]:
         return fails
     name = f"{SKILL_NAME}-location.json"
     if name not in md:
-        fails.append(f'{tag} 正文缺记忆文件名 "{name}"（城市 / 场馆的「上次选择」落点）')
+        fails.append(
+            f'{tag} 正文缺记忆文件名 "{name}"（城市 / 场馆的「上次选择」落点）'
+        )
     if "CORNER_STATE_DIR" not in md:
         fails.append(f"{tag} 正文缺 CORNER_STATE_DIR（记忆目录改道用的环境变量）")
-    stray = sorted(
-        p.name for p in assets_dir().glob("*-location.json") if p.is_file()
-    )
+    stray = sorted(p.name for p in assets_dir().glob("*-location.json") if p.is_file())
     if stray:
         fails.append(f"{tag} 包内出现运行期状态文件 {stray}；记忆应落在包外")
     return fails
