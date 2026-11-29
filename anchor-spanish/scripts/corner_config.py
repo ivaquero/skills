@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -113,6 +114,14 @@ def read_text_or_error(path: Path, what: str) -> str:
 # ───────────────────────────── 值对象 ─────────────────────────────
 
 
+_SLUG_RE = re.compile(r"[^0-9a-z\u4e00-\u9fff]+")
+
+
+def _slugify(text: str) -> str:
+    """把任意标签压成文件名片段：小写、非字母数字换成 `-`，保留中日韩字符。"""
+    return _SLUG_RE.sub("-", str(text).strip().lower()).strip("-")
+
+
 def _require_id_label(d: dict, kind: str) -> None:
     """值对象通用校验：dict 必须含 id 与 label。"""
     if "id" not in d or "label" not in d:
@@ -195,6 +204,52 @@ class Scenario:
                 GrammarHint.from_dict(h) for h in d.get("recommended_grammar", [])
             ),
             topics=tuple(str(x) for x in (d.get("topics") or ())),
+        )
+
+
+@dataclass(frozen=True)
+class City:
+    """城市：场馆两级定位的第一级（Q2）。
+
+    城市本身不挂题库 —— 题库落在「城市 + 场馆」上，见 `Venue`。城市选项允许
+    自定义输入：未收录的城市照样能把流程走完，只是它的场馆得靠自填。
+    """
+
+    id: str
+    label: str
+    note: str | None = None
+
+    @classmethod
+    def from_dict(cls, d: dict) -> City:
+        _require_id_label(d, "City")
+        return cls(id=str(d["id"]), label=str(d["label"]), note=d.get("note"))
+
+
+@dataclass(frozen=True)
+class Venue:
+    """具体场馆：绑定「场地类型 + 城市」，是题库文件名的三段输入（Q3）。
+
+    `id` 全包唯一：场馆标签反查、题库 slug 拼装都只靠它。真正的文件名由
+    `venue_bank_slug()` 拼，本 dataclass 只负责把三段存干净。
+    """
+
+    id: str
+    scenario: str
+    city: str
+    label: str
+    note: str | None = None
+
+    @classmethod
+    def from_dict(cls, d: dict) -> Venue:
+        for key in ("id", "scenario", "city", "label"):
+            if not str(d.get(key) or "").strip():
+                raise ConfigError(f"Venue 缺 {key}: {d!r}")
+        return cls(
+            id=str(d["id"]),
+            scenario=str(d["scenario"]),
+            city=str(d["city"]),
+            label=str(d["label"]),
+            note=d.get("note"),
         )
 
 
@@ -290,6 +345,7 @@ class QuestionSpec:
     max_choices: int | None
     depends_on: str | None
     allow_custom: bool
+    ask_if: tuple[str, tuple[str, ...]] | None = None  # (前置 key, 允许值)
     allow_random: bool = False  # 选项末尾追加「随机选一个」哨兵项
     mode: str = "select"  # "select" | "auto_recommend"
 
@@ -306,7 +362,9 @@ class SkillConfig:
     scales: tuple[Scale, ...]
     topic_dimensions: tuple[Option, ...]
     topic_pool: tuple[Option, ...]  # Q4 话题题库（可选题库 / 随机 / 自定义）
-    scenarios: tuple[Scenario, ...]  # Q1 场地（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）
+    scenarios: tuple[Scenario, ...]  # Q1 场地（圆桌 / 户外 / 三类博物馆）
+    cities: tuple[City, ...]  # Q2 城市（只有博物馆类场地才问）
+    venues: tuple[Venue, ...]  # Q3 场馆 → 题库文件名的三段输入
     time_allocation: tuple[TimeSlot, ...]
     vocab_targets: dict
     exam: dict  # 本包的评分/等级体系（levels / rules / rubric），值由 assets 提供
@@ -414,6 +472,76 @@ class SkillConfig:
                 return o.label
         return sid
 
+    def label_of_city(self, cid: str) -> str:
+        for c in self.cities:
+            if c.id == cid:
+                return c.label
+        return cid
+
+    def label_of_venue(self, vid: str) -> str:
+        for v in self.venues:
+            if v.id == vid:
+                return v.label
+        return vid
+
+    def venue_by_id(self, vid: str) -> Venue | None:
+        for v in self.venues:
+            if v.id == vid:
+                return v
+        return None
+
+    def city_options(self) -> list[Option]:
+        """Q2 城市选项。未收录的城市由 `allow_custom` 兜底，不必在此造选项。"""
+        return [Option(c.id, c.label, c.note) for c in self.cities]
+
+    def venues_of(self, scenario: str, city: str | None = None) -> list[Venue]:
+        """某场地类型下的场馆；给了城市就优先只看该城。
+
+        城市没收录场馆时**回落到该类型的全部场馆**而不是空列表：空列表会让
+        `build_ask_payload` 抛「无可选项」，用户自填的城市反倒把流程卡死。
+        """
+        out = [v for v in self.venues if v.scenario == scenario]
+        if city:
+            hit = [v for v in out if v.city == city]
+            if hit:
+                return hit
+        return out
+
+    def venue_options(self, scenario: str, city: str | None = None) -> list[Option]:
+        """Q3 场馆选项；note 给城市，跨城回落时仍看得出归属。"""
+        return [
+            Option(v.id, v.label, self.label_of_city(v.city))
+            for v in self.venues_of(scenario, city)
+        ]
+
+    def venue_bank_slug(self, scenario: str, city: str, venue: str) -> str:
+        """题库文件名（不含扩展名）= 场地类型-城市-场馆。
+
+        已知场馆一律走配置 id，同一场馆在任何机器上都指向同一个文件；自填的
+        城市 / 场馆只能 slug 化标签（保留中日韩字符，免得被清成空串）。
+        """
+        known = self.venue_by_id(venue)
+        if known:
+            return f"{_slugify(scenario)}-{known.city}-{known.id}"
+        city_part = city if any(c.id == city for c in self.cities) else _slugify(city)
+        venue_part = _slugify(venue)
+        if not venue_part:
+            raise ConfigError(f"场馆 {venue!r} 无法生成题库文件名")
+        return f"{_slugify(scenario)}-{city_part}-{venue_part}"
+
+    def question_applies(self, q: QuestionSpec, state: dict) -> bool:
+        """`ask_if` 判据：前置键已答且命中允许值之一；未声明即恒适用。
+
+        与 `depends_on` 分工不同：`depends_on` 说的是「这题的选项依赖谁」，
+        `ask_if` 说的是「这题问不问」—— 城市与场馆只在三类博物馆场地下才问，
+        圆桌与户外不该被追问。
+        """
+        if not q.ask_if:
+            return True
+        key, allowed = q.ask_if
+        chosen = {str(c) for c in (state.get(key) or [])}
+        return bool(chosen & set(allowed))
+
     def scenario_topics(self, sid: str) -> list[str]:
         """场地声明的默认话题 id；未声明（如圆桌）返回空列表。"""
         for s in self.scenarios:
@@ -425,7 +553,7 @@ class SkillConfig:
         """把场地声明的默认话题写进 state，返回被写入的语义键。
 
         只填空位：用户已自己选过话题就不覆盖；圆桌等未声明的场地什么都不做。
-        写入后 Q5 在 `next_question()` 里自然跳过 —— 非圆桌的 intake 由六问变五问。
+        写入后话题那一题在 `next_question()` 里自然跳过 —— 非圆桌场地的 intake 少问一题。
         与 `submit()` 的「不替用户拍板」并不冲突：这是配置声明的派生默认值，
         简报里会标出来源，用户显式 `submit("Q5", ...)` 仍可覆盖。
         """
@@ -513,6 +641,8 @@ class SkillConfig:
         与 submit() 写入的键保持一致。depends_on 也引用语义键。
         """
         for q in sorted(self.question_plan, key=lambda x: x.order):
+            if not self.question_applies(q, state):
+                continue
             if q.ask is False:
                 # auto_recommend 仅在依赖已答且自身未生成时视为「待产出」
                 if q.depends_on and q.depends_on not in state:
@@ -640,6 +770,8 @@ class SkillConfig:
         for q in self.question_plan:
             if q.ask is False or q.depends_on:
                 continue
+            if not self.question_applies(q, answers):
+                continue
             chosen = answers.get(q.key) or []
             if not chosen:
                 raise ConfigError(
@@ -665,6 +797,8 @@ class SkillConfig:
         level = answers["level"][0]
         scenario_id = answers["scenario"][0]
         scale_id = answers["scale"][0]
+        city_id = str((answers.get("city") or [""])[0])
+        venue_id = str((answers.get("venue") or [""])[0])
         grammar_primary = answers["grammar_primary"]
         grammar_secondary = answers.get("grammar_secondary", [])
         topics = [self._label_of_topic(t) for t in answers["topics"]]
@@ -683,6 +817,11 @@ class SkillConfig:
         return {
             "scenario_id": scenario_id,
             "scenario_label": self.label_of_scenario(scenario_id),
+            "city_label": self.label_of_city(city_id) if city_id else "",
+            "venue_label": self.label_of_venue(venue_id) if venue_id else "",
+            "venue_bank": (
+                self.venue_bank_slug(scenario_id, city_id, venue_id) if venue_id else ""
+            ),
             "recommend_labels": [
                 self.label_of_grammar_any(h.id)
                 for h in self.recommended_grammar(scenario_id)
@@ -749,6 +888,15 @@ class SkillConfig:
             L.append(
                 t("recommend_line", "- **推荐语法点（{site}）**：{v}").format(
                     site=r["scenario_label"], v="、".join(rec)
+                )
+            )
+        if r["city_label"]:
+            L.append(t("city_line", "- **城市**：{v}").format(v=r["city_label"]))
+        if r["venue_label"]:
+            L.append(t("venue_line", "- **场馆**：{v}").format(v=r["venue_label"]))
+            L.append(
+                t("venue_bank_line", "- **题库**：{v}").format(
+                    v=f"assets/questions/{r['venue_bank']}.json"
                 )
             )
         L.append(t("level_line", "- **水平**：{v}").format(v=r["level_label"]))
@@ -881,6 +1029,12 @@ class SkillConfig:
             return self.topic_options()
         if q.source == "scenarios":
             return self.scenario_options()
+        if q.source == "cities":
+            return self.city_options()
+        if q.source == "venues":
+            sid = str((state.get("scenario") or [""])[0])
+            cid = str((state.get("city") or [""])[0])
+            return self.venue_options(sid, cid or None)
         if q.source == "topic_pool":
             opts = self.topic_pool_options()
             if q.allow_random:
@@ -974,6 +1128,45 @@ def _validate_required_data(config: SkillConfig) -> None:
     for name, val in required.items():
         if not val:
             raise ConfigError(f"{name} 为空，intake 无法生成选项；请至少配置一项")
+
+
+def _validate_venues(config: SkillConfig) -> None:
+    """城市 / 场馆校验：两级定位错一个字母，题库文件名就跟着错、却谁都不报。
+
+    要求：城市 id 唯一；场馆 id 全包唯一、`scenario` 与 `city` 都指向已声明项；
+    若 question_plan 里有一题 `source: "venues"`，它 `ask_if` 里的每个场景都必须
+    至少有一个场馆 —— 否则那条分支的 Q3 会以「无可选项」在运行期炸掉。
+    """
+    seen: set[str] = set()
+    for c in config.cities:
+        if c.id in seen:
+            raise ConfigError(f"cities 里 id 重复: {c.id!r}")
+        seen.add(c.id)
+    scen = {s.id for s in config.scenarios}
+    cities = {c.id for c in config.cities}
+    seen_venue: set[str] = set()
+    for v in config.venues:
+        if v.id in seen_venue:
+            raise ConfigError(f"venues 里 id 重复: {v.id!r}（场馆 id 全包唯一）")
+        seen_venue.add(v.id)
+        if v.scenario not in scen:
+            raise ConfigError(
+                f"venues[{v.id}].scenario={v.scenario!r} 未在 scenarios 声明"
+            )
+        if v.city not in cities:
+            raise ConfigError(f"venues[{v.id}].city={v.city!r} 未在 cities 声明")
+    askers = [q for q in config.question_plan if q.source == "venues"]
+    if not askers:
+        return
+    if not config.venues:
+        raise ConfigError("question_plan 声明了 source='venues' 的题，但 venues 为空")
+    for q in askers:
+        for sid in q.ask_if[1] if q.ask_if else ():
+            if not any(v.scenario == sid for v in config.venues):
+                raise ConfigError(
+                    f"{q.id} 会在场景 {sid!r} 下提问，但 venues 里没有该场景的场馆；"
+                    "该分支会以「无可选项」在运行期失败"
+                )
 
 
 def _validate_field_visit(config: SkillConfig) -> None:
@@ -1115,8 +1308,36 @@ _VALID_SOURCES = frozenset(
         "topic_dimensions",
         "topic_pool",
         "scenarios",
+        "cities",
+        "venues",
     }
 )
+
+
+def _parse_ask_if(raw: object) -> tuple[str, tuple[str, ...]] | None:
+    """`ask_if` 归一化：`{"key": ..., "in": [...]}` → (key, values)；缺省 None。"""
+    if not raw:
+        return None
+    if not isinstance(raw, dict):
+        raise ConfigError(f"question_plan.ask_if 应为对象，实际 {raw!r}")
+    key = str(raw.get("key") or "").strip()
+    vals = raw.get("in")
+    if not key or not isinstance(vals, list) or not vals:
+        raise ConfigError(f"question_plan.ask_if 需要非空 key 与 in 数组，实际 {raw!r}")
+    return key, tuple(str(v) for v in vals)
+
+
+def _static_ids(config: SkillConfig, source: str) -> set[str]:
+    """某 source 的静态 id 全集；动态 source（依赖用户选择）返回空集，跳过校验。"""
+    table = {
+        "scenarios": {o.id for o in config.scenarios},
+        "participant_levels": {o.id for o in config.participant_levels},
+        "scales": {o.id for o in config.scales},
+        "topic_dimensions": {o.id for o in config.topic_dimensions},
+        "topic_pool": {o.id for o in config.topic_pool},
+        "cities": {o.id for o in config.cities},
+    }
+    return table.get(source, set())
 
 
 def _validate_question_plan(config: SkillConfig) -> None:
@@ -1138,6 +1359,22 @@ def _validate_question_plan(config: SkillConfig) -> None:
             raise ConfigError(
                 f"question_plan[{q.id}] ask={q.ask} 与 mode={q.mode!r} 不一致；"
                 "应为 ask=True ↔ mode='select'，或 ask=False ↔ mode='auto_recommend'。"
+            )
+        if not q.ask_if:
+            continue
+        key, allowed = q.ask_if
+        ref = next((x for x in config.question_plan if x.key == key), None)
+        if ref is None or ref.order >= q.order:
+            raise ConfigError(
+                f"question_plan[{q.id}].ask_if.key={key!r} 必须是更靠前的问题的 key；"
+                "指错会让这题永不生效或读到尚未产生的答案"
+            )
+        legal = _static_ids(config, ref.source)
+        stray = [a for a in allowed if legal and a not in legal]
+        if stray:
+            raise ConfigError(
+                f"question_plan[{q.id}].ask_if.in 含 {ref.id}.source="
+                f"{ref.source!r} 不存在的取值: {stray}"
             )
 
 
@@ -1187,6 +1424,7 @@ def load_config(path: str | Path | None = None) -> SkillConfig:
                 source=q["source"],
                 max_choices=q.get("max_choices"),
                 depends_on=q.get("depends_on"),
+                ask_if=_parse_ask_if(q.get("ask_if")),
                 allow_custom=bool(q.get("allow_custom", False)),
                 allow_random=bool(q.get("allow_random", False)),
                 mode=q.get("mode", "select"),
@@ -1206,6 +1444,8 @@ def load_config(path: str | Path | None = None) -> SkillConfig:
             ),
             topic_pool=tuple(Option.from_dict(o) for o in raw.get("topic_pool", [])),
             scenarios=tuple(Scenario.from_dict(o) for o in raw.get("scenarios", [])),
+            cities=tuple(City.from_dict(o) for o in raw.get("cities", [])),
+            venues=tuple(Venue.from_dict(o) for o in raw.get("venues", [])),
             time_allocation=time_alloc,
             vocab_targets=raw.get("vocab_targets", {}),
             exam=raw.get("exam", {}),
@@ -1222,6 +1462,7 @@ def load_config(path: str | Path | None = None) -> SkillConfig:
     _validate_i18n(config)
     _validate_question_plan(config)
     _validate_scenarios(config)
+    _validate_venues(config)
     _validate_field_visit(config)
     return config
 

@@ -36,7 +36,7 @@ class SkillSession:
         """返回下一题的 AskUserQuestion 兼容负载；空列表表示 intake 完成。
 
         进入下一题前先落场地派生的默认话题（如「博物馆 → Lecture」）：写进 state
-        后 Q5 就不再向用户提问，非圆桌场地的 intake 由六问变五问。
+        后话题那一题就不再向用户提问，非圆桌场地的 intake 少问一题。
         对 ask=false 的节点（auto_recommend），自动填值并继续取下一题。
         """
         self.config.derive_scenario_answers(self.answers)
@@ -213,6 +213,10 @@ if __name__ == "__main__":
                 s.submit(chunk["id"], chosen)
                 already += 1
 
+    def _qid(key: str) -> str:
+        """按语义键取题号：自检不写死 Qn —— 加减问题后题号会整体顺延。"""
+        return next(q.id for q in session.config.question_plan if q.key == key)
+
     # 自检模式：验证 auto_recommend + ask=false 配对 与 topic_options 公共 API
     if argv:
         import dataclasses as _dc
@@ -253,15 +257,18 @@ if __name__ == "__main__":
         print("=== intake 纪律自检 ===")
         s_c = SkillSession(session.config)
         payload = s_c.ask_next()
-        _check(payload and payload[0]["id"] == "Q1", "首题应为 Q1")
+        _check(payload and payload[0]["id"] == _qid("scenario"), "首题应为场地")
         try:
             s_c.preview_brief()
         except ConfigError as exc:
-            _check("Q1" in str(exc), f"未答 Q1 的报错应点名 Q1：{exc}")
+            _check(
+                _qid("scenario") in str(exc),
+                f"未答场地的报错应点名场地：{exc}",
+            )
         else:
             _check(False, "场地未答却生成了简报（静默取 scénarios[0]）")
         try:
-            s_c.submit("Q1", ["__nope__"])
+            s_c.submit(_qid("scenario"), ["__nope__"])
         except ConfigError:
             pass
         else:
@@ -271,13 +278,13 @@ if __name__ == "__main__":
 
         s_d = SkillSession(session.config)
         s_d.ask_next()
-        s_d.submit("Q1", ["museum"])
+        s_d.submit(_qid("scenario"), ["table"])
         q2 = s_d.ask_next()
         first = q2[0]["options"][0]
         _check(first.get("recommended") is True, "场地推荐项未打 recommended 标记")
         _check("grammar_primary" not in s_d.answers, "★ 推荐被写进了 state")
         try:
-            s_d.submit("Q2", [first["value"]], origin="recommended")
+            s_d.submit(_qid("grammar_primary"), [first["value"]], origin="recommended")
         except ConfigError:
             pass
         else:
@@ -293,20 +300,23 @@ if __name__ == "__main__":
         if field_ids:
             s_f = SkillSession(session.config)
             s_f.ask_next()
-            s_f.submit("Q1", [field_ids[0]])
+            s_f.submit(_qid("scenario"), [field_ids[0]])
             asked = [p["id"].split("#", 1)[0] for p in s_f.ask_next()]
-            _check(asked and asked[0] == "Q2", f"场地落定后应问 Q2，实为 {asked}")
+            _check(
+                asked and asked[0] == _qid("grammar_primary"),
+                f"场地落定后应问语法点，实为 {asked}",
+            )
             _check(
                 s_f.answers.get("topics")
                 == session.config.scenario_topics(field_ids[0]),
                 "场地未派生默认话题",
             )
-            _check("Q5" not in asked, "非圆桌场地仍在问 Q5")
+            _check(_qid("topics") not in asked, "非圆桌场地仍在问话题")
             drive(s_f)  # 答完其余各题，才能出简报
             note = session.config.style.get("i18n", {}).get("topic_derived_note", "")
             _check(bool(note) and note in s_f.preview_brief(), "简报未标出话题来源")
             # 覆盖路径：用户显式指定话题后，派生值不再生效
-            s_f.submit("Q5", ["__custom_topic__"], replace=True)
+            s_f.submit(_qid("topics"), ["__custom_topic__"], replace=True)
             _check(
                 s_f.answers["topics"] == ["__custom_topic__"],
                 "用户显式话题没有替换掉派生值",
@@ -320,17 +330,77 @@ if __name__ == "__main__":
         else:
             print("  · 本包未声明 scenarios[].topics，跳过")
 
+        print("=== 城市 → 场馆两级自检 ===")
+        cfg = session.config
+        venue_scen = sorted({v.scenario for v in cfg.venues})
+        if venue_scen and cfg.cities:
+            sid = venue_scen[0]
+            first_venue = cfg.venues_of(sid)[0]
+            s_v = SkillSession(cfg)
+            s_v.ask_next()
+            s_v.submit(_qid("scenario"), [sid])
+            ask_city = s_v.ask_next()
+            _check(
+                ask_city and ask_city[0]["id"] == _qid("city"),
+                f"场馆场景应先问城市，实为 {[p['id'] for p in ask_city]}",
+            )
+            _check(bool(ask_city[0]["options"]), "城市选项为空")
+            s_v.submit(_qid("city"), [first_venue.city])
+            ask_venue = s_v.ask_next()
+            _check(
+                ask_venue and ask_venue[0]["id"] == _qid("venue"),
+                f"城市答完应问场馆，实为 {[p['id'] for p in ask_venue]}",
+            )
+            got = [o["value"] for o in ask_venue[0]["options"]]
+            want = [v.id for v in cfg.venues_of(sid, first_venue.city)]
+            _check(got == want, f"场馆选项未按城市过滤: {got} != {want}")
+            s_v.submit(_qid("venue"), [first_venue.id])
+            slug = cfg.venue_bank_slug(sid, first_venue.city, first_venue.id)
+            _check(
+                slug == f"{sid}-{first_venue.city}-{first_venue.id}",
+                f"题库文件名不合「类型-城市-场馆」: {slug}",
+            )
+            drive(s_v)
+            brief = s_v.preview_brief()
+            _check(first_venue.label in brief, "简报缺场馆行")
+            _check(
+                f"assets/questions/{slug}.json" in brief,
+                f"简报缺题库文件名 {slug}",
+            )
+            print(f"  ✓ {sid}：城市 → 场馆 → 题库 {slug}.json")
+            # 圆桌不问城市 / 场馆
+            s_t = SkillSession(cfg)
+            s_t.ask_next()
+            s_t.submit(_qid("scenario"), ["table"])
+            nxt_t = s_t.ask_next()
+            _check(
+                nxt_t and nxt_t[0]["id"] != _qid("city"),
+                "圆桌不应追问城市",
+            )
+            # 自填场馆：文件名退化为 slug 化标签，不能清成空串
+            slug2 = cfg.venue_bank_slug(sid, "Vienne", "Kunsthistorisches Museum")
+            _check(
+                slug2 == f"{sid}-vienne-kunsthistorisches-museum",
+                f"自填场馆的文件名不合规则: {slug2}",
+            )
+            print("  ✓ 圆桌不追问；自填场馆文件名 =", slug2)
+        else:
+            print("  · 本包未声明 cities / venues，跳过")
+
         s_e = SkillSession(session.config)
-        s_e.submit("Q1", ["table"])
-        s_e.submit("Q2", [session.config.grammar_points[0].id])
-        s_e.submit("Q3", [])
-        s_e.submit("Q4", ["B1"])
-        s_e.submit("Q5", [])
-        s_e.submit("Q6", [session.config.scales[0].id])
+        s_e.submit(_qid("scenario"), ["table"])
+        s_e.submit(_qid("grammar_primary"), [session.config.grammar_points[0].id])
+        s_e.submit(_qid("grammar_secondary"), [])
+        s_e.submit(_qid("level"), ["B1"])
+        s_e.submit(_qid("topics"), [])
+        s_e.submit(_qid("scale"), [session.config.scales[0].id])
         try:
             s_e.preview_brief()
         except ConfigError as exc:
-            _check("Q5" in str(exc), f"空话题应点名 Q5：{exc}")
+            _check(
+                _qid("topics") in str(exc),
+                f"空话题应点名话题那一题：{exc}",
+            )
         else:
             _check(False, "必答题为空仍生成了简报")
         print("  ✓ 必答题为空：拒绝出稿")

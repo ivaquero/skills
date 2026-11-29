@@ -158,6 +158,18 @@
           "type": "integer",
           "minimum": 0,
           "description": "Number of discussion parts; must equal the length of parts (0 for drill; number of stations for field_script)."
+        },
+        "scenario": {
+          "type": "string",
+          "description": "Venue banks only: the scenario id the venue belongs to. Give all three of scenario/city/venue or none."
+        },
+        "city": {
+          "type": "string",
+          "description": "Venue banks only: the city id the venue belongs to (must exist in the config's cities)."
+        },
+        "venue": {
+          "type": "string",
+          "description": "Venue banks only: the venue id (must exist in the config's venues). With scenario and city this fixes the file name: <scenario>-<city>-<venue>.json."
         }
       }
     },

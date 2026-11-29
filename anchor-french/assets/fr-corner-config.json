@@ -2,7 +2,7 @@
   "$schema": "./corner-config.schema.v1.json",
   "meta": {
     "skill_name": "anchor-french",
-    "version": "1.11.0",
+    "version": "1.12.0",
     "display_name": "法语角主持助手",
     "display_name_en": "French Corner Host",
     "config_owner": "skills/anchor-french/SKILL.md",
@@ -344,8 +344,8 @@
     },
     {
       "id": "museum",
-      "label": "博物馆",
-      "desc": "按展线走 5 站，年代与藏品背景为主，每站先观察再讨论",
+      "label": "历史博物馆",
+      "desc": "按展线走 5 站，年代与藏品背景为主，每站先观察再讨论；先定城市再定场馆",
       "topics": ["lecture"],
       "recommended_grammar": [
         { "id": "indic_pc_vs_imp", "short": "年代与背景" },
@@ -356,8 +356,8 @@
     },
     {
       "id": "gallery",
-      "label": "艺术馆",
-      "desc": "按展厅走 5 站，构图与色彩为主，每站先观察再讨论",
+      "label": "艺术博物馆",
+      "desc": "按展厅走 5 站，构图与色彩为主，每站先观察再讨论；先定城市再定场馆",
       "topics": ["lecture"],
       "recommended_grammar": [
         { "id": "adj_multi_order", "short": "形容词叠用" },
@@ -368,8 +368,8 @@
     },
     {
       "id": "science",
-      "label": "科技馆",
-      "desc": "按展区走 5 站，原理与装置为主，每站先观察再讨论",
+      "label": "科技博物馆",
+      "desc": "按展区走 5 站，原理与装置为主，每站先观察再讨论；先定城市再定场馆",
       "topics": ["technologie"],
       "recommended_grammar": [
         { "id": "mode_si_3", "short": "原理推演" },
@@ -377,6 +377,76 @@
         { "id": "nf_passif_4", "short": "装置被动态" },
         { "id": "indic_futur_simple", "short": "应用前景" }
       ]
+    }
+  ],
+  "cities": [
+    { "id": "paris", "label": "Paris", "note": "法兰西岛" },
+    { "id": "beijing", "label": "Pékin", "note": "中国" },
+    { "id": "shanghai", "label": "Shanghai", "note": "中国" }
+  ],
+  "venues": [
+    {
+      "id": "louvre",
+      "scenario": "museum",
+      "city": "paris",
+      "label": "Musée du Louvre",
+      "note": "古代文明与欧洲绘画"
+    },
+    {
+      "id": "guobo",
+      "scenario": "museum",
+      "city": "beijing",
+      "label": "Musée national de Chine",
+      "note": "中国通史"
+    },
+    {
+      "id": "shanghai-museum",
+      "scenario": "museum",
+      "city": "shanghai",
+      "label": "Musée de Shanghai",
+      "note": "青铜与书画"
+    },
+    {
+      "id": "pompidou",
+      "scenario": "gallery",
+      "city": "paris",
+      "label": "Centre Pompidou",
+      "note": "现代与当代艺术"
+    },
+    {
+      "id": "ucca",
+      "scenario": "gallery",
+      "city": "beijing",
+      "label": "UCCA Center for Contemporary Art",
+      "note": "当代艺术"
+    },
+    {
+      "id": "psa",
+      "scenario": "gallery",
+      "city": "shanghai",
+      "label": "Power Station of Art",
+      "note": "当代艺术（电厂改造）"
+    },
+    {
+      "id": "cite-sciences",
+      "scenario": "science",
+      "city": "paris",
+      "label": "Cité des sciences et de l'industrie",
+      "note": "互动装置与天文"
+    },
+    {
+      "id": "cstm",
+      "scenario": "science",
+      "city": "beijing",
+      "label": "Musée national de science et technologie",
+      "note": "中国科技史与互动展"
+    },
+    {
+      "id": "sstm",
+      "scenario": "science",
+      "city": "shanghai",
+      "label": "Musée de science et technologie de Shanghai",
+      "note": "互动展区"
     }
   ],
   "field_visit": {
@@ -519,18 +589,49 @@
       "order": 1,
       "ask": true,
       "type": "single",
-      "title": "场地（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）",
+      "title": "场地（圆桌 / 户外 / 历史·艺术·科技博物馆）",
       "header": "场地",
       "source": "scenarios",
       "max_choices": 1,
       "depends_on": null,
+      "ask_if": null,
       "allow_custom": false,
       "mode": "select"
     },
     {
       "id": "Q2",
-      "key": "grammar_primary",
+      "key": "city",
       "order": 2,
+      "ask": true,
+      "type": "single",
+      "title": "城市（默认按 IP 定位）",
+      "header": "城市",
+      "source": "cities",
+      "max_choices": 1,
+      "depends_on": null,
+      "ask_if": { "key": "scenario", "in": ["museum", "gallery", "science"] },
+      "allow_custom": true,
+      "mode": "select"
+    },
+    {
+      "id": "Q3",
+      "key": "venue",
+      "order": 3,
+      "ask": true,
+      "type": "single",
+      "title": "场馆（同城未收录就自填）",
+      "header": "场馆",
+      "source": "venues",
+      "max_choices": 1,
+      "depends_on": null,
+      "ask_if": { "key": "scenario", "in": ["museum", "gallery", "science"] },
+      "allow_custom": true,
+      "mode": "select"
+    },
+    {
+      "id": "Q4",
+      "key": "grammar_primary",
+      "order": 4,
       "ask": true,
       "type": "multi",
       "title": "核心一级语法点",
@@ -538,13 +639,14 @@
       "source": "grammar_points(keys)",
       "max_choices": 2,
       "depends_on": null,
+      "ask_if": null,
       "allow_custom": true,
       "mode": "select"
     },
     {
-      "id": "Q3",
+      "id": "Q5",
       "key": "grammar_secondary",
-      "order": 3,
+      "order": 5,
       "ask": true,
       "type": "multi",
       "title": "核心二级语法点",
@@ -552,13 +654,14 @@
       "source": "grammar_points[chosen].children",
       "max_choices": null,
       "depends_on": "grammar_primary",
+      "ask_if": null,
       "allow_custom": true,
       "mode": "select"
     },
     {
-      "id": "Q4",
+      "id": "Q6",
       "key": "level",
-      "order": 4,
+      "order": 6,
       "ask": true,
       "type": "single",
       "title": "参与者水平",
@@ -566,13 +669,14 @@
       "source": "participant_levels",
       "max_choices": 1,
       "depends_on": null,
+      "ask_if": null,
       "allow_custom": false,
       "mode": "select"
     },
     {
-      "id": "Q5",
+      "id": "Q7",
       "key": "topics",
-      "order": 5,
+      "order": 7,
       "ask": true,
       "type": "multi",
       "title": "话题（选题库 / 随机一个 / 自定义）",
@@ -580,13 +684,14 @@
       "source": "topic_pool",
       "max_choices": 2,
       "depends_on": null,
+      "ask_if": null,
       "allow_custom": true,
       "mode": "select"
     },
     {
-      "id": "Q6",
+      "id": "Q8",
       "key": "scale",
-      "order": 6,
+      "order": 8,
       "ask": true,
       "type": "single",
       "title": "规模",
@@ -594,6 +699,7 @@
       "source": "scales",
       "max_choices": 1,
       "depends_on": null,
+      "ask_if": null,
       "allow_custom": false,
       "mode": "select"
     }
@@ -653,8 +759,11 @@
       "rubric_line": "- **{level}**：{abilities}（{feature}）",
       "no_hr_rule": "- 不要使用 `---` 分隔线；不要整行加粗标题",
       "scenario_line": "- **Scénario（场景）**：{v}",
-    "recommend_line": "- **推荐语法点（{site}）**：{v}",
-    "recommend_tag": "★ 推荐：{v}",
+      "recommend_line": "- **推荐语法点（{site}）**：{v}",
+      "recommend_tag": "★ 推荐：{v}",
+      "city_line": "- **Ville（城市）**：{v}",
+      "venue_line": "- **Lieu（场馆）**：{v}",
+      "venue_bank_line": "- **Banque de questions（题库）**：{v}",
       "structure_line_field": "结构：Accueil → {v} → Clôture；每站先观察再讨论，题文与提示词同样先入题库（现场约束见 references/field-visit.md）",
       "field_note_line": "实地场景：音量、人流、展品与雨天备选见 references/field-visit.md"
     }

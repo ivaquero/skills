@@ -258,6 +258,36 @@ def _validate_meta(meta: dict, path: Path, doc: dict, cfg, fails: list[str]) -> 
                 f"{tag} topic_label={meta.get('topic_label')!r} 与配置 label "
                 f"{pool[tid]!r} 对不上（应为其中本语言那一段）"
             )
+    # 场馆题库：scenario / city / venue 三段必须同时给，且 slug 正好是
+    # 「类型-城市-场馆」。拼错一段不会有任何脚本报错，只会让同一场馆每次
+    # 生成一个新文件名 —— 复用就此失效。
+    venue_keys = ("scenario", "city", "venue")
+    present = [k for k in venue_keys if meta.get(k)]
+    if present and len(present) != len(venue_keys):
+        fails.append(f"{tag} meta 的 scenario/city/venue 必须同时给或同时省")
+    elif len(present) == len(venue_keys):
+        want = f"{meta['scenario']}-{meta['city']}-{meta['venue']}"
+        if str(meta.get("slug")) != want:
+            fails.append(f"{tag} meta.slug 应为 {want!r}（类型-城市-场馆）")
+        if meta.get("kind") != "field_script":
+            fails.append(f"{tag} 带场馆三段的题库应为 field_script")
+        venues = getattr(cfg, "venues", None)
+        if venues is None and isinstance(cfg, dict):
+            venues = cfg.get("venues") or ()
+        pairs: set[tuple[str, str, str]] = set()
+        for v in venues or ():
+            # 两通道：审计器传裸 dict，自检传 SkillConfig
+            if isinstance(v, dict):
+                pairs.add(
+                    (str(v.get("scenario")), str(v.get("city")), str(v.get("id")))
+                )
+            else:
+                pairs.add((v.scenario, v.city, v.id))
+        if pairs and (meta["scenario"], meta["city"], meta["venue"]) not in pairs:
+            fails.append(
+                f"{tag} 指向配置里不存在的场馆 "
+                f"{meta['scenario']}/{meta['city']}/{meta['venue']}"
+            )
     # 整篇不得出现中文：题库只存目标语言。
     hits = CJK.findall(doc.get("_text", ""))
     if hits:

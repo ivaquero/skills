@@ -292,6 +292,25 @@ def audit_field_visit(cfg: dict, md: str) -> list[str]:
     return fails
 
 
+def audit_venues(cfg: dict, md: str) -> list[str]:
+    """城市 / 场馆两级：正文必须写明题库命名规则。
+
+    规则只有一句，但它一旦从正文消失，宿主就会自己发明文件名 —— 按需生成的
+    题库从此不可复用，同一场馆每用一次多一份。故把规则文字当契约来比。
+    """
+    tag = f"[{SKILL_NAME}/{LANG}]"
+    fails: list[str] = []
+    if not (cfg.get("venues") or []):
+        return fails
+    if not (cfg.get("cities") or []):
+        fails.append(f"{tag} 配了 venues 却缺 cities")
+    if "assets/questions/<场地>-<城市>-<场馆>.json" not in md:
+        fails.append(
+            f'{tag} 正文缺题库命名规则 "assets/questions/<场地>-<城市>-<场馆>.json"'
+        )
+    return fails
+
+
 def audit_grammar_hints(cfg: dict, md: str) -> list[str]:
     """场地推荐语法点：正文必须有按场地分行的表，行内逐条兑现配置的 short。
 
@@ -533,6 +552,7 @@ def audit(cfg: dict, md: str) -> list[str]:
 
     fails.extend(audit_field_visit(cfg, md))
     fails.extend(audit_grammar_hints(cfg, md))
+    fails.extend(audit_venues(cfg, md))
     fails.extend(audit_scenario_topics(cfg, md))
     return fails
 

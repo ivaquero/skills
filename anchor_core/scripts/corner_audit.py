@@ -292,6 +292,25 @@ def audit_field_visit(cfg: dict, md: str) -> list[str]:
     return fails
 
 
+def audit_venues(cfg: dict, md: str) -> list[str]:
+    """城市 / 场馆两级：正文必须写明题库命名规则。
+
+    规则只有一句，但它一旦从正文消失，宿主就会自己发明文件名 —— 按需生成的
+    题库从此不可复用，同一场馆每用一次多一份。故把规则文字当契约来比。
+    """
+    tag = f"[{SKILL_NAME}/{LANG}]"
+    fails: list[str] = []
+    if not (cfg.get("venues") or []):
+        return fails
+    if not (cfg.get("cities") or []):
+        fails.append(f"{tag} 配了 venues 却缺 cities")
+    if "assets/questions/<场地>-<城市>-<场馆>.json" not in md:
+        fails.append(
+            f'{tag} 正文缺题库命名规则 "assets/questions/<场地>-<城市>-<场馆>.json"'
+        )
+    return fails
+
+
 def audit_grammar_hints(cfg: dict, md: str) -> list[str]:
     """场地推荐语法点：正文必须有按场地分行的表，行内逐条兑现配置的 short。
 
@@ -331,6 +350,70 @@ def audit_grammar_hints(cfg: dict, md: str) -> list[str]:
                 )
             elif short not in line:
                 fails.append(f"{tag} {label} 行缺推荐标签 {short!r}")
+    return fails
+
+
+def audit_scenario_topics(cfg: dict, md: str) -> list[str]:
+    """场地默认话题：正文的「默认话题」表必须逐行兑现配置。
+
+    派生值不是用户的选择，配置改了而正文没改，主持词就会照着旧话题展开 ——
+    没有任何脚本会因此报错，属于必须靠比对拦住的静默漂移。
+    表块按「表头含『默认话题』」定位，逐行读到非表格行为止。
+    配置没有场地声明 `topics` 时整段跳过。
+    """
+    tag = f"[{SKILL_NAME}/{LANG}]"
+    fails: list[str] = []
+    pool = {
+        str(o.get("id")): str(o.get("label")) for o in (cfg.get("topic_pool") or [])
+    }
+    expects: dict[str, list[str]] = {}
+    for s in cfg.get("scenarios") or []:
+        ids = [str(x) for x in (s.get("topics") or [])]
+        if not ids:
+            continue
+        expects[str(s.get("label") or "")] = [pool.get(i, i) for i in ids]
+    if not expects:
+        return fails
+
+    lines = md.splitlines()
+    start = None
+    for i, ln in enumerate(lines):
+        if ln.startswith("|") and "默认话题" in ln:
+            start = i + 2  # 跳过表头与分隔行
+            break
+    if start is None:
+        fails.append(f"{tag} 正文缺「默认话题」表（表头需含『默认话题』）")
+        return fails
+
+    rows: dict[str, str] = {}
+    for ln in lines[start:]:
+        if not ln.startswith("|"):
+            break
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if len(cells) >= 2:
+            rows[cells[0]] = cells[1]
+    if len(rows) != len(expects):
+        fails.append(
+            f"{tag} 「默认话题」表 {len(rows)} 行，配置声明 {len(expects)} 个场地"
+        )
+    for label, topics in expects.items():
+        if label not in rows:
+            fails.append(f"{tag} 「默认话题」表缺 {label} 行")
+            continue
+        # 按分隔符切开再比整词：说明列与话题列都是自然语言，`Lecture` 是
+        # `Lecture orale` 的子串，整串包含判断会把改名照样放过。
+        cell = re.split(r"[·/、,]", rows[label])
+        tokens = [x.strip() for x in cell if x.strip()]
+        fails.extend(
+            f"{tag} {label} 行缺默认话题 {topic!r}"
+            for topic in topics
+            if topic not in tokens
+        )
+    fails.extend(
+        f"{tag} 「默认话题」表多出 {label} 行（未声明 topics）"
+        for label in rows
+        if label not in expects
+    )
     return fails
 
 
@@ -469,6 +552,8 @@ def audit(cfg: dict, md: str) -> list[str]:
 
     fails.extend(audit_field_visit(cfg, md))
     fails.extend(audit_grammar_hints(cfg, md))
+    fails.extend(audit_venues(cfg, md))
+    fails.extend(audit_scenario_topics(cfg, md))
     return fails
 
 

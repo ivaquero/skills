@@ -114,6 +114,10 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `topic_dimensions`   | array[Option]                     | 话题生成维度（方法论参考），含 `desc`                                                                                                                                  |
 | `topic_pool`         | array[Option]                     | Q5 话题题库（选题库 / 🎲 随机 / 自定义来源），含 `desc`                                                                                                                |
 | `scenarios`          | array[Scenario]                   | Q1 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆），含 `desc`、`recommended_grammar` 与非圆桌场地的 `topics`；首项为默认场地                                        |
+| `cities`             | array[City]                       | **Q2 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                         |
+| `venues`             | array[Venue]                      | **Q3 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                     |
+| `cities`             | array[City]                       | **Q2 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                         |
+| `venues`             | array[Venue]                      | **Q3 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                     |
 | `field_visit`        | object                            | 实地场景参数：`applies_to` / `stations` / `minutes_per_station` / `questions_per_station` / `station_rhythm[]` / `time_allocation[]`；整键缺省即未启用                 |
 | `time_allocation`    | array[TimeSlot]                   | 固定 90 分钟环节分配（phase/label/pct/minutes）                                                                                                                        |
 | `vocab_targets`      | object{level:[min,max]}           | 各水平生词量区间                                                                                                                                                       |
@@ -184,22 +188,28 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `source`           | 选项来源表达式：`scenarios` / `grammar_points(keys)` / `grammar_points[chosen].children` / `participant_levels` / `scales` / `topic_pool` |
 | `max_choices`      | 最多选几个（`null`=不限）                                                                                                                 |
 | `depends_on`       | 依赖的**语义键**（如 `grammar_primary`），用于动态选项与 skip 判断                                                                        |
+| `ask_if`           | 条件提问：`{key, in[]}`，前置键命中其中任一取值才问；与 `depends_on`（选项依赖）分工不同                                                  |
 | `allow_custom`     | 是否允许用户自定义                                                                                                                        |
 | `mode`             | `select`（询问）或 `auto_recommend`（自动推荐）                                                                                           |
 | `allow_random`     | 为 true 时在选项首位追加「🎲 随机选一个」哨兵项（`__random__`），由 `expand_choices()` 展开为题库随机话题                                 |
 
-> 本包 `question_plan` 的六题：Q1 场地（`source: "scenarios"`，单选，取首项圆桌为默认）→
-> Q2 一级语法点（该场地的推荐项置顶）→ Q3 二级条目（依赖 Q2）→ Q4 水平 →
-> Q5 话题（`ask:true, mode:"select"`，选项来自 `topic_pool`，同时开启 `allow_custom` 与 `allow_random`）→ Q6 规模。
+> 本包 `question_plan` 的八题：Q1 场地（`source: "scenarios"`，单选，取首项圆桌为默认）→
+> Q2 城市（`source: "cities"`，`ask_if` 限定三类博物馆，可自填）→
+> Q3 场馆（`source: "venues"`，按场地类型与城市过滤，可自填）→
+> Q4 一级语法点（该场地的推荐项置顶）→ Q5 二级条目（依赖 Q4）→ Q6 水平 →
+> Q7 话题（`ask:true, mode:"select"`，选项来自 `topic_pool`，同时开启 `allow_custom` 与 `allow_random`）→ Q8 规模。
 >
-> 场地排第一位是有意的：语法点、水平、话题、规模在两种场景下都要用，先问不会白问；而它一旦选定，Q2 的推荐顺序与产出结构（30 题圆桌 / 五站路线）随之切换，简报里的阶段与结构行也跟着换。
+> 场地排第一位是有意的：语法点、水平、话题、规模在两种场景下都要用，先问不会白问；而它一旦选定，
+> 城市与场馆是否出现、Q4 的推荐顺序、产出结构（30 题圆桌 / 五站路线）随之切换，简报里的阶段与结构行也跟着换。
 >
-> 若日后要改为不询问，把该问题设为 `ask:false, mode:"auto_recommend"` —— 此时由
-> `ask_next()` 调用 `auto_recommend_choices()` 按 source 填值（topic_pool 走随机推荐，其它源取前 N 个候选），
-> 解析层无需改动。
+> `ask_if` 与 `depends_on` 分工不同：`depends_on` 说「这题的选项依赖谁」，`ask_if` 说「这题问不问」。
+> 少了 `ask_if`，圆桌与户外也会被追问城市 —— 而它们根本没有场馆题库。
+>
+> 场馆还决定题库文件名：`venue_bank_slug()` 拼出「场地-城市-场馆」，已知场馆一律走配置 id，
+> 自填的退化为 slug 化标签。简报里给出完整路径，宿主据此复用或新建题库。
 >
 > 非圆桌场地本来就不问话题：`scenarios[].topics` 声明默认话题，`ask_next()` 先用
-> `derive_scenario_answers()` 写进 state，Q5 随之跳过 —— 六问变五问，圆桌不受影响。
+> `derive_scenario_answers()` 写进 state，Q7 随之跳过 —— 圆桌不受影响。
 
 ### `style.i18n`（文案外置的关键）
 
@@ -243,22 +253,24 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 
 ### 顶层键的消费方
 
-| JSON 顶层键          | 内容                                                                      | 消费方 / 对应章节                                      |
-| -------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `meta`               | 技能名、版本、简报文件名                                                  | `scripts/corner_skill.py` 落盘命名                     |
-| `constraints`        | 人数、时长、选项上限、分组大小、提示词条数                                | 校验 / SKILL.md「交互契约」的选项分组规则              |
-| `grammar_points`     | 一级章节 → 二级条目树                                                     | Q2、Q3                                                 |
-| `participant_levels` | 水平档位（含「混合」）                                                    | Q4                                                     |
-| `scales`             | 规模（人数区间 + 总时长）                                                 | Q6、时间分配校验                                       |
-| `topic_dimensions`   | 三个通用生活维度                                                          | SKILL.md「话题生成方法」                               |
-| `topic_pool`         | 话题题库（可选题库 / 🎲 随机一个 / 自定义输入）                           | Q5                                                     |
-| `scenarios`          | 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）+ 推荐语法点 / 默认话题 | Q1、Q2 排序、Q5 跳过、简报「场景」「推荐」「话题」三行 |
-| `field_visit`        | 站点数、单站时长、每站题量、站内节奏、环节分配                            | 实地场景的时间表与题库校验                             |
-| `time_allocation`    | 环节占比与分钟数                                                          | 简报、SKILL.md「环节时间分配与规模备注」               |
-| `vocab_targets`      | 各水平词汇量区间                                                          | 简报、SKILL.md「生成生词表」                           |
-| `exam`               | DELE 等级、标注规则、rubric                                               | 简报、SKILL.md「30 题生成规则」                        |
-| `question_plan`      | 提问编排（顺序 / 类型 / 依赖 / 上限 / 模式）                              | intake 状态机、SKILL.md「交互契约」                    |
-| `style`              | 纯西文、无 `---`、输出路径模板、POS 分组、阶段名、i18n 文案               | 简报渲染、SKILL.md「风格约定」                         |
+| JSON 顶层键          | 内容                                                                                  | 消费方 / 对应章节                                      |
+| -------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `meta`               | 技能名、版本、简报文件名                                                              | `scripts/corner_skill.py` 落盘命名                     |
+| `constraints`        | 人数、时长、选项上限、分组大小、提示词条数                                            | 校验 / SKILL.md「交互契约」的选项分组规则              |
+| `grammar_points`     | 一级章节 → 二级条目树                                                                 | Q2、Q3                                                 |
+| `participant_levels` | 水平档位（含「混合」）                                                                | Q4                                                     |
+| `scales`             | 规模（人数区间 + 总时长）                                                             | Q6、时间分配校验                                       |
+| `topic_dimensions`   | 三个通用生活维度                                                                      | SKILL.md「话题生成方法」                               |
+| `topic_pool`         | 话题题库（可选题库 / 🎲 随机一个 / 自定义输入）                                       | Q5                                                     |
+| `scenarios`          | 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）+ 推荐语法点 / 默认话题             | Q1、Q2 排序、Q5 跳过、简报「场景」「推荐」「话题」三行 |
+| `cities`             | 城市列表（两级定位第一级）                                                            | Q2、简报「城市」行、题库文件名中段                     |
+| `venues`             | 场馆列表（类型 × 城市）                                                               | Q3、`venue_bank_slug()`、题库 `meta` 核对              |
+| `field_visit`        | 站点数、单站时长、每站题量、站内节奏、环节分配                                        | 实地场景的时间表与题库校验                             |
+| `time_allocation`    | 环节占比与分钟数                                                                      | 简报、SKILL.md「环节时间分配与规模备注」               |
+| `vocab_targets`      | 各水平词汇量区间                                                                      | 简报、SKILL.md「生成生词表」                           |
+| `exam`               | DELE 等级、标注规则、rubric                                                           | 简报、SKILL.md「30 题生成规则」                        |
+| `question_plan`      | 提问编排（顺序 / 类型 / 依赖 / 上限 / 模式）                                          | intake 状态机、SKILL.md「交互契约」                    |
+| `style`              | 纯西文、无 `---`、输出路径模板、POS 分组、阶段名、i18n 文案                           | 简报渲染、SKILL.md「风格约定」                         |
 
 ## 解析层 `scripts/corner_config.py`
 
@@ -288,6 +300,10 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `primary_grammar_options()`                               | `list[Option]` —— Q2 选项                                                    |
 | `secondary_grammar_options(primary_ids)`                  | `list[Option]` —— Q3（依赖 Q2，去重）                                        |
 | `level_options()` / `scale_options()` / `topic_options()` | `list[Option]`；`topic_options()` 亦可作为 `source: "topic_dimensions"` 使用 |
+| `city_options()` / `venue_options(scenario, city)` | `list[Option]` —— Q2 / Q3 选项（场馆按城市过滤，无同城项时回落到该类型全部） |
+| `venue_bank_slug(scenario, city, venue)` | 题库文件名（类型-城市-场馆）；自填值 slug 化 |
+| `question_applies(q, state)` | `ask_if` 判据：这题在当前 state 下问不问 |
+| `label_of_city(id)` / `label_of_venue(id)` | id → 展示标签 |
 | `auto_recommend_choices(q, state) -> list[str]`           | 为 `ask=false` 节点生成自动推荐值（topic 源走随机推荐，其它源取前 N 个候选） |
 | `vocab_range(level) -> (min,max)`                         | 生词量区间                                                                   |
 | `time_slots() -> list[TimeSlot]`                          | 环节时间分配                                                                 |
@@ -439,11 +455,12 @@ python scripts/corner_audit.py                         # schema 引用 + 身份 
 | `meta.brief_filename`       | `es-corner-brief.md`                                                                                                                           |
 | `grammar_points`（一级 id） | `adj_adv` / `indicativo` / `pronombres` / `relativas_conj` / `modos` / `no_finitas_pasiva` / `fragmentos`（各含西语二级条目）                  |
 | `exam.levels`               | `DELE B1` / `DELE B2` / `DELE C1` / `DELE C2`                                                                                                  |
-| `question_plan`             | Q1 场地 → Q2 一级语法点 → Q3 二级条目 → Q4 水平 → **Q5 话题 `ask:true, source:"topic_pool", allow_random`**（选题库 / 随机 / 自定义）→ Q6 规模 |
+| `question_plan`             | Q1 场地 → Q2 城市 → Q3 场馆 → Q4 一级语法点 → Q5 二级条目 → Q6 水平 → **Q7 话题 `ask:true, source:"topic_pool", allow_random`** → Q8 规模      |
 | `style.pure_spanish`        | `true`（产出语言：西班牙语）                                                                                                                   |
 | `style.phase_labels`        | `Apertura` / `Rompehielos` / `Tema` / `Discusión` / `Cierre` / `Acogida` / `Estación`                                                          |
-| `scenarios`                 | `table` 圆桌讨论（室内） / `outdoor` 户外行走 / `museum` 博物馆 / `gallery` 艺术馆 / `science` 科技馆                                          |
+| `scenarios`                 | `table` 圆桌讨论（室内） / `outdoor` 户外行走 / `museum` 历史博物馆 / `gallery` 艺术博物馆 / `science` 科技博物馆                              |
 | `field_visit`               | `applies_to = [outdoor, museum, gallery, science]`；5 站 / 每站 14 分钟 / 每站 2–3 题；环节 8 + 70 + 12 = 90 分钟                              |
+| `cities` / `venues`         | `paris` / `beijing` / `shanghai` 三城；九馆按类型 × 城市挂在 `venues`，题库文件名 = 类型-城市-场馆                                             |
 | `style.pos_groups`          | `Sustantivos` / `Verbos` / `Adjetivos` / `Adverbios` / `Preposiciones·Conjunciones` / `Pronombres` / `Otros`                                   |
 | `style.i18n`                | 所有简报展示文案（标题、约束、已收集参数、产出要求、rubric 行等）均为西语，由解析层统一渲染                                                    |
 

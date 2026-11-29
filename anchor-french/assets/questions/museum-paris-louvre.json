@@ -1,0 +1,265 @@
+{
+  "$schema": "./question-bank.schema.v1.json",
+  "meta": {
+    "skill_name": "anchor-french",
+    "lang": "fr",
+    "kind": "field_script",
+    "slug": "museum-paris-louvre",
+    "topic_id": null,
+    "topic_in_pool": false,
+    "topic_label": "Musée du Louvre",
+    "title": "Le Louvre en cinq stations",
+    "source_doc": "docs/fr-museum-paris-louvre.md",
+    "source_title": "French Corner — Le Louvre en cinq stations",
+    "extracted_on": "2026-11-29",
+    "exam_family": "DELF/DALF",
+    "levels": [
+      "DELF B1",
+      "DELF B2"
+    ],
+    "level_span": "B1–B2",
+    "cefr_span": "B1–B2",
+    "grammar": [
+      "passé composé vs imparfait",
+      "voix passive",
+      "conditionnel"
+    ],
+    "hint_label": "Mots-clés",
+    "hint_count_range": [
+      3,
+      5
+    ],
+    "question_count": 12,
+    "part_count": 5,
+    "scenario": "museum",
+    "city": "paris",
+    "venue": "louvre"
+  },
+  "phases": [
+    {
+      "id": "station",
+      "label": "Visite",
+      "order": 1,
+      "question_count": 12
+    }
+  ],
+  "parts": [
+    {
+      "index": 1,
+      "label": "La pyramide et la cour Napoléon",
+      "heading": "### Station 1 — La pyramide et la cour Napoléon",
+      "question_ids": [
+        1,
+        2
+      ]
+    },
+    {
+      "index": 2,
+      "label": "Les antiquités égyptiennes",
+      "heading": "### Station 2 — Les antiquités égyptiennes",
+      "question_ids": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "index": 3,
+      "label": "La Victoire de Samothrace",
+      "heading": "### Station 3 — La Victoire de Samothrace",
+      "question_ids": [
+        6,
+        7
+      ]
+    },
+    {
+      "index": 4,
+      "label": "La Joconde et la salle des États",
+      "heading": "### Station 4 — La Joconde et la salle des États",
+      "question_ids": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "index": 5,
+      "label": "La galerie d'Apollon",
+      "heading": "### Station 5 — La galerie d'Apollon",
+      "question_ids": [
+        11,
+        12
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "src_no": null,
+      "phase": "station",
+      "part": 1,
+      "text": "En arrivant dans la cour, qu'est-ce qui attire d'abord votre regard : la pyramide de verre ou la façade du palais ?",
+      "cefr": "B1",
+      "hints": [
+        "la pyramide",
+        "la façade",
+        "la lumière",
+        "la foule"
+      ]
+    },
+    {
+      "id": 2,
+      "src_no": null,
+      "phase": "station",
+      "part": 1,
+      "text": "Le verre et la pierre se répondent : si vous aviez dû choisir l'emplacement de l'entrée en 1989, auriez-vous fait le même choix ?",
+      "cefr": "B2",
+      "hints": [
+        "le contraste",
+        "l'audace",
+        "la polémique",
+        "le symbole"
+      ]
+    },
+    {
+      "id": 3,
+      "src_no": null,
+      "phase": "station",
+      "part": 2,
+      "text": "Dans cette salle, quels objets vous semblent avoir le plus voyagé avant d'arriver ici ?",
+      "cefr": "B1",
+      "hints": [
+        "le sphinx",
+        "les stèles",
+        "le papyrus",
+        "le sarcophage"
+      ]
+    },
+    {
+      "id": 4,
+      "src_no": null,
+      "phase": "station",
+      "part": 2,
+      "text": "Que nous apprend un objet vieux de quatre mille ans sur la vie quotidienne de son époque ?",
+      "cefr": "B1",
+      "hints": [
+        "les outils",
+        "les rites",
+        "l'écriture",
+        "le commerce"
+      ]
+    },
+    {
+      "id": 5,
+      "src_no": null,
+      "phase": "station",
+      "part": 2,
+      "text": "Faut-il rendre à un pays les pièces emportées il y a deux siècles ?",
+      "cefr": "B2",
+      "hints": [
+        "la restitution",
+        "le musée universel",
+        "la loi",
+        "le public"
+      ]
+    },
+    {
+      "id": 6,
+      "src_no": null,
+      "phase": "station",
+      "part": 3,
+      "text": "Regardez la Victoire de loin, puis de près : qu'est-ce qui change dans votre perception ?",
+      "cefr": "B1",
+      "hints": [
+        "les ailes",
+        "le mouvement",
+        "le marbre",
+        "la mise en scène"
+      ]
+    },
+    {
+      "id": 7,
+      "src_no": null,
+      "phase": "station",
+      "part": 3,
+      "text": "Une statue sans tête ni bras reste célèbre : qu'est-ce qui fait sa force aujourd'hui ?",
+      "cefr": "B2",
+      "hints": [
+        "le fragment",
+        "l'imaginaire",
+        "l'équilibre",
+        "la restauration"
+      ]
+    },
+    {
+      "id": 8,
+      "src_no": null,
+      "phase": "station",
+      "part": 4,
+      "text": "La foule devant ce tableau change-t-elle votre façon de le regarder ?",
+      "cefr": "B1",
+      "hints": [
+        "la file",
+        "les écrans",
+        "le silence",
+        "le format"
+      ]
+    },
+    {
+      "id": 9,
+      "src_no": null,
+      "phase": "station",
+      "part": 4,
+      "text": "Pourquoi ce portrait, et pas un autre, est-il devenu l'image du musée ?",
+      "cefr": "B2",
+      "hints": [
+        "le sourire",
+        "le vol de 1911",
+        "la publicité",
+        "la technique"
+      ]
+    },
+    {
+      "id": 10,
+      "src_no": null,
+      "phase": "station",
+      "part": 4,
+      "text": "Si le tableau était accroché seul dans une petite salle, le regarderiez-vous autrement ?",
+      "cefr": "B2",
+      "hints": [
+        "l'intimité",
+        "le cadre",
+        "la distance",
+        "le rythme"
+      ]
+    },
+    {
+      "id": 11,
+      "src_no": null,
+      "phase": "station",
+      "part": 5,
+      "text": "Entre les bijoux de la couronne et le plafond peint, qu'est-ce qui raconte le mieux le pouvoir royal ?",
+      "cefr": "B1",
+      "hints": [
+        "les pierres",
+        "le plafond",
+        "l'or",
+        "la mise en scène"
+      ]
+    },
+    {
+      "id": 12,
+      "src_no": null,
+      "phase": "station",
+      "part": 5,
+      "text": "En repartant, quelle image garderiez-vous de cette visite, et pourquoi ?",
+      "cefr": "B2",
+      "hints": [
+        "une salle",
+        "une œuvre",
+        "une lumière",
+        "une rencontre"
+      ]
+    }
+  ]
+}

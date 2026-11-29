@@ -237,7 +237,7 @@ The intake is the point here, not the wording: it asks for the venue first, then
 
 ### anchor-spanish
 
-Triggers: *Spanish corner, outdoor / museum / gallery / science-museum Spanish corner, visita al museo, plus the Chinese phrases for the Spanish corner, hosting it, spoken Spanish, Spanish discussion and Spanish topics.*
+Triggers: *Spanish corner, outdoor / history / art / science-museum Spanish corner, visita al museo, plus the Chinese phrases for the Spanish corner, hosting it, spoken Spanish, Spanish discussion and Spanish topics.*
 
 ```text
 Help me prepare this week's Spanish corner — we are practising the subjunctive.
@@ -257,8 +257,10 @@ This one is at the science museum — five stations, practising the passive.
 
 It shares the architecture with `anchor-french` and differs mainly in the exam ladder
 — DELE here, DELF/DALF there — and in its own topic pool and grammar-point ids.
-Both packages ask the site first (round table / outdoor / museum / gallery /
-science museum), float that site's recommended grammar points to the top,
+Both packages ask the site first (round table / outdoor / history museum / art museum /
+science museum), float that site's recommended grammar points to the top; the three museum
+sites also ask for a city (IP geolocation by default) and then a venue, which fixes the
+question-bank file name,
 switch everything but the round table to a five-station route, and take the
 venue's default topic (La lectura / La tecnología) instead of asking for one.
 The third prompt answers all but the site; the fourth names the site,
