@@ -72,7 +72,7 @@ class SkillSession:
         # 不接受配置里没有的选项：非法 id 会一路静默退化（level 变 mixed、
         # 场地回落圆桌），简报上看不出「没问」与「选了默认项」的区别。
         if not spec.allow_custom:
-            legal = {o.id for o in self.config._resolve_options(spec, self.answers)}
+            legal = {o.id for o in self.config.options_for(spec, self.answers)}
             illegal = [c for c in choices if c not in legal]
             if illegal:
                 raise ConfigError(

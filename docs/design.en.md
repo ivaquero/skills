@@ -359,9 +359,11 @@ They are the same package ported to two languages, so they share a file layout (
 | `python scripts/corner_skill.py`  | Drive the intake state machine and export the brief              |
 | `python scripts/corner_audit.py`  | Audit schema, identity, docs ↔ config, and cross-language purity |
 
-`corner_skill.py selftest` checks the recommendation pairings instead of starting an intake.
+`corner_skill.py selftest` checks the recommendation pairings and the intake rules (no brief before the site is answered, recommendations never write state) instead of starting an intake.
 
 **The intake asks before it writes.** The question plan — order, type, dependency, per-question cap and the split into sub-questions past six options — comes from the config, not from the model's judgement. Every option is clickable, the second-level grammar question is only expanded once the first level is answered, and if you already stated a parameter in your message that question is skipped rather than asked again.
+
+**Defaults never stand in for answers.** The first scenario and the `mixed` level are ordinary config values, not fallbacks: `preview_brief()` raises and names the missing question when Q1 is unanswered, and `submit()` rejects any id that is not in the config.
 
 ### anchor-french
 
@@ -547,6 +549,7 @@ python scripts/sm_selftest.py              # Scoop skills: full self-check
 python scripts/check_style.py --selfcheck  # project-tex: script ↔ rule table, both ways
 python scripts/corner_audit.py             # anchor-*: identity, schema, docs ↔ config, purity
 python scripts/corner_bank.py check        # anchor-*: the bank is the source of truth
+python scripts/corner_skill.py selftest    # anchor-*: recommendation pairings + intake rules
 python scripts/verify.py .                 # skill-draft: gate every file + package self-checks
 ```
 

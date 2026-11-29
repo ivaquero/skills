@@ -323,8 +323,10 @@ loop:
 
 - `ask_next()` 一次返回**当前问题所有分组**（`Q1` 超 5 选项 → `[Q1#1, Q1#2]`）。
   宿主须对**全部分组**作答后再调用下一次 `ask_next()`。
-- `submit(question_id, choices)`：`question_id` 形如 `Q1` 或 `Q1#2`，自动归并到父 `key`。
+- `submit(question_id, choices, origin="user")`：`question_id` 形如 `Q1` 或 `Q1#2`，自动归并到父 `key`。
   `choices` 是选中项的 **`value`（id）** 列表；多分组去重合并；超 `max_choices` 抛 `ConfigError`。
+  `origin` 只收 `user` / `message`：置顶的「★ 推荐」是排序提示，不能当答案来源。
+  不接受配置里没有的 id（`allow_custom=true` 的题除外）——非法取值会静默退化成默认项。
 - `allow_random` 的 Q4：选项首位是「🎲 随机选一个」哨兵。
   `submit()` 调用 `expand_choices()` 把哨兵展开为题库随机话题、把题库 id 转为可读标签，
   用户自定义输入原样保留。
@@ -339,6 +341,9 @@ if session.is_intake_done():
     brief_path = session.export_brief()  # -> 写出 meta.brief_filename
 ```
 
+`preview_brief()` 与 `export_brief()` 共用同一道前置校验：缺题、空答案、非法 id 一律抛
+`ConfigError` 并点名题号 —— 不会拿 `scenarios[0]` 或 `mixed` 顶替。
+
 > 设计要点：**完全不依赖任何 LLM / openai**。intake 只负责「参数收集」，产出的 Markdown 简报文件交给
 > skill 主体读取并据此生成主持脚本，从而把「参数收集」与「内容生成」彻底解耦，也便于人工核对收集到的参数。
 
@@ -349,13 +354,15 @@ if session.is_intake_done():
 | `ask_next() -> list[dict]`             | 返回当前问题**全部分组**负载；`[]` 表示 intake 完成                                      |
 | `submit(question_id, choices) -> None` | 提交某分组答案（value/id 列表）；跨分组去重合并；超 `max_choices` 抛 `ConfigError`       |
 | `is_intake_done() -> bool`             | 全部问题已收集返回 `True`（用于 `export_brief` 守卫，与 `ask_next()==[]` 同源）          |
-| `preview_brief() -> str`               | 返回与 `export_brief()` 相同的 Markdown 简报字符串，**不落盘**，便于调试预览             |
+| `preview_brief() -> str`               | 返回与 `export_brief()` 相同的 Markdown 简报字符串，**不落盘**；intake 未完成时抛错      |
 | `export_brief(path=None) -> str`       | 落盘 `meta.brief_filename`（默认写到**调用方 cwd**）并返回路径；未完成时抛 `ConfigError` |
 | `init_skill(*, config_path=None)`      | 构造本包 `SkillSession`（默认读 assets 内的本包配置）                                    |
 
 ### 选项 value/label 约定（关键）
 
-- `build_ask_payload` 每个选项带 `{"value": <id>, "label": <展示>, "description": <备注>}`；
+- `build_ask_payload` 每个选项带
+  `{"value": <id>, "label": <展示>, "description": <备注>, "recommended": <bool>}`；
+  `recommended` 只表示「该场地的推荐项被置顶」，答案仍须用户勾选。
 - 宿主回传**选中的 `value`（id）** 给 `submit`；
 - 若宿主（如原生 AskUserQuestion）只回传 `label`，需在桥接层做 `label→value` 映射后再 `submit`。
 

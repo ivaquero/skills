@@ -824,6 +824,14 @@ class SkillConfig:
         ]
         return sorted(tagged, key=lambda o: rank.get(o.id, len(rank)))
 
+    def options_for(self, q: QuestionSpec, state: dict) -> list[Option]:
+        """某题在当前 state 下的可选项（公共入口）。
+
+        `submit()` 要用它校验回传的 id 是否合法；公开而不是让调用方去碰
+        `_resolve_options`，免得私有名一改就断。
+        """
+        return self._resolve_options(q, state)
+
     def _resolve_options(self, q: QuestionSpec, state: dict) -> list[Option]:
         if q.source == "grammar_points(keys)":
             return self.grammar_options_with_hint(state)

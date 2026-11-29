@@ -363,9 +363,11 @@ flowchart TD
 | `python scripts/corner_skill.py`  | 驱动 intake 状态机并导出简报               |
 | `python scripts/corner_audit.py`  | 审计 schema、身份、文档 ↔ 配置、跨语言纯度 |
 
-`corner_skill.py selftest` 检查推荐配对，而不是启动一次 intake。
+`corner_skill.py selftest` 检查推荐配对与 intake 纪律（未答不出稿、推荐不写 state），而不是启动一次 intake。
 
 **intake 先问后写。** 提问编排——顺序、类型、依赖、每题上限，以及超过六个选项时如何拆成子问题——来自配置而非模型自行判断。所有选项都可点击勾选，二级语法题只有在一级已回答后才展开，而你若在消息里已经给出某个参数，对应那一问会被跳过而不是再问一遍。
+
+**默认值不顶替答案。** 场地的第一个场景、`mixed` 档都只是配置里的正常取值，不会在未答时被当成答案：缺 Q1 就生成简报，`preview_brief()` 会抛错并点名题号；回传配置里没有的 id 也会被 `submit()` 拒绝。
 
 ### anchor-french
 
@@ -551,6 +553,7 @@ python scripts/sm_selftest.py              # Scoop 系：完整自检
 python scripts/check_style.py --selfcheck  # project-tex：脚本与规则表双向核对
 python scripts/corner_audit.py             # anchor-*：身份、schema、文档 ↔ 配置、纯度
 python scripts/corner_bank.py check        # anchor-*：题库是真源，md 只是呈现
+python scripts/corner_skill.py selftest    # anchor-*：推荐配对 + intake 纪律
 python scripts/verify.py .                 # skill-draft：逐文件门禁 + 包内自检
 ```
 
