@@ -211,14 +211,14 @@
     },
     "scenarios": {
       "type": "array",
-      "description": "Q6 场景（圆桌 / 户外 / 场馆）；解析层不限定取值，由各包 assets 提供。首项为默认场景。",
+      "description": "Q1 场地（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）；解析层不限定取值，由各包 assets 提供。首项为默认场地。",
       "items": {
-        "$ref": "#/$defs/option"
+        "$ref": "#/$defs/scenario"
       }
     },
     "field_visit": {
       "type": "object",
-      "description": "实地场景（户外 / 场馆）的站点参数与环节分配；整键缺省表示本包未启用实地场景，解析层与审计据此跳过，不做任何假定。",
+      "description": "实地场景（户外 / 博物馆 / 艺术馆 / 科技馆）的站点参数与环节分配；整键缺省表示本包未启用实地场景，解析层与审计据此跳过，不做任何假定。",
       "required": [
         "applies_to",
         "stations",
@@ -436,7 +436,54 @@
         }
       }
     },
-    "scale": {
+    "grammarHint": {
+      "type": "object",
+      "required": [
+        "id",
+        "short"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "grammar_points 中某项或其子项的 id（一级、二级皆可）。"
+        },
+        "short": {
+          "type": "string",
+          "minLength": 1,
+          "description": "短标签（进 Q1 选项描述与 Q2 的「★ 推荐」行），不是语法点全称。"
+        }
+      },
+      "description": "场地推荐语法点：只影响 Q2 的排序与标注，不改变可选项集合。"
+    },
+    "scenario": {
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "选项值：提交给 submit() 的 value。"
+        },
+        "label": {
+          "type": "string",
+          "description": "展示文案（产出语言）。"
+        },
+        "desc": {
+          "type": "string",
+          "description": "场地描述；推荐摘要由解析层追加在其后。"
+        },
+        "recommended_grammar": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/grammarHint"
+          },
+          "description": "该场地的推荐语法点，按侧重排序；Q2 据此置顶并标注。缺省即不推荐。"
+        }
+      },
+      "description": "Q1 场地：值 / 标签 / 描述 / 推荐语法点。"
+    },    "scale": {
       "type": "object",
       "required": [
         "id",

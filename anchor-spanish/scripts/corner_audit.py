@@ -292,6 +292,45 @@ def audit_field_visit(cfg: dict, md: str) -> list[str]:
     return fails
 
 
+def audit_grammar_hints(cfg: dict, md: str) -> list[str]:
+    """场地推荐语法点：正文必须有按场地分行的表，行内逐条兑现配置的 short。
+
+    推荐只是排序提示，拼错不会让任何脚本报错 —— 只会让 Q2 的「★ 推荐」静默
+    消失。故在此把「配置里的 short」与「正文表格同一行的文字」对上：写漏一个
+    标签、漏掉一个场地，都在这里变红。
+
+    配置没有 `scenarios` 或推荐全空（未启用该功能）时整段跳过 —— 引擎三件套
+    跨语言包字节相同，不能假定别包也有这份数据。
+    """
+    tag = f"[{SKILL_NAME}/{LANG}]"
+    fails: list[str] = []
+    scenarios = cfg.get("scenarios") or []
+    if not any(s.get("recommended_grammar") for s in scenarios):
+        return fails
+    for s in scenarios:
+        label = str(s.get("label") or "")
+        hints = s.get("recommended_grammar") or []
+        if len(hints) < 2:
+            fails.append(
+                f"{tag} scenarios[{s.get('id')}].recommended_grammar 少于 2 条"
+            )
+            continue
+        row = re.search(rf"^\|\s*{re.escape(label)}\s*\|([^\n]*)$", md, re.MULTILINE)
+        if not row:
+            fails.append(f"{tag} 「按场地推荐语法点」表缺 {label} 行")
+            continue
+        line = row.group(1)
+        for h in hints:
+            short = str(h.get("short") or "")
+            if not short:
+                fails.append(
+                    f"{tag} scenarios[{s.get('id')}] 推荐项 {h.get('id')} 缺 short"
+                )
+            elif short not in line:
+                fails.append(f"{tag} {label} 行缺推荐标签 {short!r}")
+    return fails
+
+
 def audit(cfg: dict, md: str) -> list[str]:
     """本包「SKILL.md ↔ 配置」逐项比对；`md` 由 `main()` 读好传进来。"""
     tag = f"[{SKILL_NAME}/{LANG}]"
@@ -426,6 +465,7 @@ def audit(cfg: dict, md: str) -> list[str]:
         fails.append(f"{tag} {rel} 引用了其它语言的配置 {name!r}")
 
     fails.extend(audit_field_visit(cfg, md))
+    fails.extend(audit_grammar_hints(cfg, md))
     return fails
 
 

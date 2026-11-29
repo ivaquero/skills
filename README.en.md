@@ -213,7 +213,7 @@ The first exercises the four-column README and the Chinese display-name column t
 
 ### anchor-french
 
-Triggers: *French corner, plus the Chinese phrases for the French corner, hosting it, spoken French, French discussion, French topics, French conversation, an outdoor French corner, a museum French corner, a venue visit and visite au musée.*
+Triggers: *French corner, plus the Chinese phrases for the French corner, hosting it, spoken French, French discussion, French topics, French conversation, an outdoor French corner, a museum French corner, an art-gallery French corner, a science-museum French corner, a venue visit and visite au musée.*
 
 ```text
 Prepare next week's French corner — we are practising the conditional.
@@ -231,7 +231,7 @@ This week's French corner is on the environment; the group is mixed level.
 No round table this time — meet at the city art museum gate, five stops.
 ```
 
-The intake is the point here, not the wording: it asks about the grammar point, the level, the group size and the setting before writing anything, and it will not invent a grammar point for you. The first prompt supplies one and skips that question; the second exercises the random-topic source; the third jumps past the level question by naming a level outright; the fourth names a venue, which settles the setting — the output switches from a 30-question round table to a five-station route.
+The intake is the point here, not the wording: it asks for the venue first, then the grammar point, the level and the group size, and it will not invent a grammar point for you. The first prompt supplies one and skips that question; the second exercises the random-topic source; the third jumps past the level question by naming a level outright; the fourth names a venue, which settles the setting and floats that venue's recommended grammar points to the top of the grammar question — the output switches from a 30-question round table to a five-station route.
 
 ### anchor-spanish
 
@@ -309,21 +309,21 @@ Five defects, one deterministic script each: dangling polylines, anchor projecti
 
 ## Contents
 
-| Group               | Skill                                     | One line                                                  |
-| :------------------ | :---------------------------------------- | :-------------------------------------------------------- |
-| Tooling             | [`skill-draft`](#skill-draft)             | Build a skill package and gate every file in it           |
-| Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan |
-| Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io: embed, or rebuild                         |
-| Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                       |
-| Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks              |
-| Tooling             | [`drawio-repair`](#drawio-repair)         | Repair edges and layout of svg2drawio output              |
-| Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty           |
-| Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation              |
-| Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile             |
-| Language corners    | [`anchor-french`](#anchor-french)         | French conversation-circle host kit                       |
-| Language corners    | [`anchor-spanish`](#anchor-spanish)       | Spanish conversation-circle host kit                      |
-| Scoop buckets       | [`scoop-main-plus`](#scoop-main-plus)     | Manifests for the Main-Plus bucket                        |
-| Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                      |
-| Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                        |
+| Group               | Skill                                     | One line                                                  | Design                                        |
+| :------------------ | :---------------------------------------- | :-------------------------------------------------------- | :-------------------------------------------- |
+| Tooling             | [`skill-draft`](#skill-draft)             | Build a skill package and gate every file in it           | [Design](docs/design.en.md#skill-draft)       |
+| Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan | [Design](docs/design.en.md#media-merge)       |
+| Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io: embed, or rebuild                         | [Design](docs/design.en.md#svg2drawio)        |
+| Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                       | [Design](docs/design.en.md#typ2drawio)        |
+| Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks              | [Design](docs/design.en.md#drawio2vsdx)       |
+| Tooling             | [`drawio-repair`](#drawio-repair)         | Repair edges and layout of svg2drawio output              | [Design](docs/design.en.md#drawio-repair)     |
+| Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty           | [Design](docs/design.en.md#project-py)        |
+| Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation              | [Design](docs/design.en.md#project-tex)       |
+| Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile             | [Design](docs/design.en.md#project-typ)       |
+| Language corners    | [`anchor-french`](#anchor-french)         | French conversation-circle host kit                       | [Design](docs/design.en.md#anchor-french)     |
+| Language corners    | [`anchor-spanish`](#anchor-spanish)       | Spanish conversation-circle host kit                      | [Design](docs/design.en.md#anchor-spanish)    |
+| Scoop buckets       | [`scoop-main-plus`](#scoop-main-plus)     | Manifests for the Main-Plus bucket                        | [Design](docs/design.en.md#scoop-main-plus)   |
+| Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                      | [Design](docs/design.en.md#scoop-extras-plus) |
+| Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                        | [Design](docs/design.en.md#scoop-extras-cn)   |
 
-Trigger words and invocation examples for every skill are in "Using a skill" above; design principles, implementation trade-offs, algorithms and flowcharts live in [docs/design.en.md](docs/design.en.md).
+Trigger words and invocation examples for every skill are in "Using a skill" above; design principles, implementation trade-offs, algorithms and flowcharts live in [docs/design.en.md](docs/design.en.md); the last column of that table links straight to each section.

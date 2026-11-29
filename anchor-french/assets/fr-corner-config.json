@@ -2,7 +2,7 @@
   "$schema": "./corner-config.schema.v1.json",
   "meta": {
     "skill_name": "anchor-french",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "display_name": "法语角主持助手",
     "display_name_en": "French Corner Host",
     "config_owner": "skills/anchor-french/SKILL.md",
@@ -331,23 +331,64 @@
     {
       "id": "table",
       "label": "圆桌讨论（室内）",
-      "desc": "室内围坐，30 题 3 部分，平等圆桌（默认）"
+      "desc": "室内围坐，30 题 3 部分，平等圆桌（默认）",
+      "recommended_grammar": [
+        { "id": "mode_subjonctif_9", "short": "观点与让步" },
+        { "id": "rel_concession", "short": "让步反驳" },
+        { "id": "pro_double_order", "short": "回指与承接" }
+      ]
     },
     {
       "id": "outdoor",
       "label": "户外行走",
-      "desc": "城市漫步 / 公园 / 集市：5 站，边走边谈，音量与安全优先"
+      "desc": "城市漫步 / 公园 / 集市：5 站，边走边谈，音量与安全优先",
+      "recommended_grammar": [
+        { "id": "pro_demonstrative_ci_la", "short": "现场指认" },
+        { "id": "adj_comparative", "short": "横向比较" },
+        { "id": "mode_conditionnel", "short": "假设与建议" },
+        { "id": "indic_present_common", "short": "即时描述" }
+      ]
     },
     {
-      "id": "venue",
-      "label": "场馆参观",
-      "desc": "博物馆 / 艺术馆 / 科技馆：按展线走 5 站，每站先观察再讨论"
+      "id": "museum",
+      "label": "博物馆",
+      "desc": "按展线走 5 站，年代与藏品背景为主，每站先观察再讨论",
+      "recommended_grammar": [
+        { "id": "indic_pc_vs_imp", "short": "年代与背景" },
+        { "id": "nf_passif_4", "short": "藏品被动态" },
+        { "id": "rel_5_pronouns", "short": "限定展品" },
+        { "id": "pro_demonstrative_ci_la", "short": "指认单件" }
+      ]
+    },
+    {
+      "id": "gallery",
+      "label": "艺术馆",
+      "desc": "按展厅走 5 站，构图与色彩为主，每站先观察再讨论",
+      "recommended_grammar": [
+        { "id": "adj_multi_order", "short": "形容词叠用" },
+        { "id": "adj_comparative", "short": "作品对比" },
+        { "id": "pro_demonstrative_ci_la", "short": "并置两幅" },
+        { "id": "mode_subjonctif_9", "short": "感受与评价" }
+      ]
+    },
+    {
+      "id": "science",
+      "label": "科技馆",
+      "desc": "按展区走 5 站，原理与装置为主，每站先观察再讨论",
+      "recommended_grammar": [
+        { "id": "mode_si_3", "short": "原理推演" },
+        { "id": "mode_conditionnel", "short": "假设实验" },
+        { "id": "nf_passif_4", "short": "装置被动态" },
+        { "id": "indic_futur_simple", "short": "应用前景" }
+      ]
     }
   ],
   "field_visit": {
     "applies_to": [
       "outdoor",
-      "venue"
+      "museum",
+      "gallery",
+      "science"
     ],
     "stations": 5,
     "minutes_per_station": 14,
@@ -478,8 +519,22 @@
   "question_plan": [
     {
       "id": "Q1",
-      "key": "grammar_primary",
+      "key": "scenario",
       "order": 1,
+      "ask": true,
+      "type": "single",
+      "title": "场地（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）",
+      "header": "场地",
+      "source": "scenarios",
+      "max_choices": 1,
+      "depends_on": null,
+      "allow_custom": false,
+      "mode": "select"
+    },
+    {
+      "id": "Q2",
+      "key": "grammar_primary",
+      "order": 2,
       "ask": true,
       "type": "multi",
       "title": "核心一级语法点",
@@ -491,9 +546,9 @@
       "mode": "select"
     },
     {
-      "id": "Q2",
+      "id": "Q3",
       "key": "grammar_secondary",
-      "order": 2,
+      "order": 3,
       "ask": true,
       "type": "multi",
       "title": "核心二级语法点",
@@ -505,9 +560,9 @@
       "mode": "select"
     },
     {
-      "id": "Q3",
+      "id": "Q4",
       "key": "level",
-      "order": 3,
+      "order": 4,
       "ask": true,
       "type": "single",
       "title": "参与者水平",
@@ -519,9 +574,9 @@
       "mode": "select"
     },
     {
-      "id": "Q4",
+      "id": "Q5",
       "key": "topics",
-      "order": 4,
+      "order": 5,
       "ask": true,
       "type": "multi",
       "title": "话题（选题库 / 随机一个 / 自定义）",
@@ -530,32 +585,17 @@
       "max_choices": 2,
       "depends_on": null,
       "allow_custom": true,
-      "allow_random": true,
       "mode": "select"
     },
     {
-      "id": "Q5",
+      "id": "Q6",
       "key": "scale",
-      "order": 5,
+      "order": 6,
       "ask": true,
       "type": "single",
       "title": "规模",
       "header": "规模",
       "source": "scales",
-      "max_choices": 1,
-      "depends_on": null,
-      "allow_custom": false,
-      "mode": "select"
-    },
-    {
-      "id": "Q6",
-      "key": "scenario",
-      "order": 6,
-      "ask": true,
-      "type": "single",
-      "title": "场景（圆桌 / 户外 / 场馆）",
-      "header": "场景",
-      "source": "scenarios",
       "max_choices": 1,
       "depends_on": null,
       "allow_custom": false,
@@ -594,7 +634,7 @@
       "brief_title": "# French Corner 主持简报（brief）",
       "brief_intro": "> 由 `corner_skill.py` 依据 intake 收集的参数自动生成，供 French-Corner skill 主体读取并据此产出完整主持脚本（法语）。",
       "constraints_header": "## 基础约束",
-      "constraint_form": "- 形式：平等参与（≤10 人 / 90 分钟），无教学、无作业；室内圆桌 / 户外 / 场馆三选一",
+      "constraint_form": "- 形式：平等参与（≤10 人 / 90 分钟），无教学、无作业；圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆五选一",
       "constraint_output_lang": "- 产出语言：法语（pure_french）",
       "exam_label": "评分体系标签",
       "collected_header": "## 已收集参数",
@@ -616,6 +656,8 @@
       "rubric_line": "- **{level}**：{abilities}（{feature}）",
       "no_hr_rule": "- 不要使用 `---` 分隔线；不要整行加粗标题",
       "scenario_line": "- **Scénario（场景）**：{v}",
+    "recommend_line": "- **推荐语法点（{site}）**：{v}",
+    "recommend_tag": "★ 推荐：{v}",
       "structure_line_field": "结构：Accueil → {v} → Clôture；每站先观察再讨论，题文与提示词同样先入题库（现场约束见 references/field-visit.md）",
       "field_note_line": "实地场景：音量、人流、展品与雨天备选见 references/field-visit.md"
     }

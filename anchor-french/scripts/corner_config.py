@@ -155,6 +155,45 @@ class GrammarPoint:
 
 
 @dataclass(frozen=True)
+class GrammarHint:
+    """场地推荐语法点：指向 grammar_points 里的 id + 一句短标签（进选项描述）。"""
+
+    id: str
+    short: str
+
+    @classmethod
+    def from_dict(cls, d: dict) -> GrammarHint:
+        if "id" not in d:
+            raise ConfigError(f"GrammarHint 缺少 id: {d!r}")
+        return cls(id=str(d["id"]), short=str(d.get("short") or ""))
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """Q1 场地：值/标签/描述 + 该场地的推荐语法点（Q2 选项据此置顶）。
+
+    推荐只是排序与标注，不改变选项集合 —— 用户仍可勾选任何语法点。
+    """
+
+    id: str
+    label: str
+    desc: str | None = None
+    recommended: tuple[GrammarHint, ...] = ()
+
+    @classmethod
+    def from_dict(cls, d: dict) -> Scenario:
+        _require_id_label(d, "Scenario")
+        return cls(
+            id=str(d["id"]),
+            label=str(d["label"]),
+            desc=d.get("desc"),
+            recommended=tuple(
+                GrammarHint.from_dict(h) for h in d.get("recommended_grammar", [])
+            ),
+        )
+
+
+@dataclass(frozen=True)
 class Scale:
     """规模选项，含人数区间与总时长（供校验/呈现）。"""
 
@@ -262,7 +301,7 @@ class SkillConfig:
     scales: tuple[Scale, ...]
     topic_dimensions: tuple[Option, ...]
     topic_pool: tuple[Option, ...]  # Q4 话题题库（可选题库 / 随机 / 自定义）
-    scenarios: tuple[Option, ...]  # Q6 场景（圆桌 / 户外 / 场馆）
+    scenarios: tuple[Scenario, ...]  # Q1 场地（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）
     time_allocation: tuple[TimeSlot, ...]
     vocab_targets: dict
     exam: dict  # 本包的评分/等级体系（levels / rules / rubric），值由 assets 提供
@@ -284,13 +323,13 @@ class SkillConfig:
     # ─────────────── 选项查询 API ───────────────
 
     def primary_grammar_options(self) -> list[Option]:
-        """Q1：一级语法点选项（最多 max_grammar_primary 个）。"""
+        """Q2：一级语法点选项（最多 max_grammar_primary 个）。"""
         return [Option(g.id, g.label) for g in self.grammar_points]
 
     def secondary_grammar_options(self, primary_ids: list[str]) -> list[Option]:
-        """Q2：依据 Q1 所选一级点，汇集其下二级条目（去重）。
+        """Q3：依据 Q2 所选一级点，汇集其下二级条目（去重）。
 
-        全部命中失败时回退到**全部**二级条目，避免「Q1 全为自定义输入」导致
+        全部命中失败时回退到**全部**二级条目，避免「Q2 全为自定义输入」导致
         Q2 无选项，进而让 ask_next() 返回空与 is_intake_done() 互相矛盾的
         死锁（详见 build_ask_payload 与 skill 主体约束）。
         """
@@ -336,8 +375,33 @@ class SkillConfig:
         return list(self.topic_pool)
 
     def scenario_options(self) -> list[Option]:
-        """Q6 场景选项（圆桌 / 户外 / 场馆）。默认取首项（圆桌）。"""
-        return list(self.scenarios)
+        """Q1 场地选项；desc 末尾附该场地的推荐语法点摘要。首项为默认场地。"""
+        out: list[Option] = []
+        for s in self.scenarios:
+            short = " · ".join(h.short for h in s.recommended if h.short)
+            desc = s.desc
+            if short:
+                desc = f"{desc}　推荐：{short}" if desc else f"推荐：{short}"
+            out.append(Option(id=s.id, label=s.label, desc=desc))
+        return out
+
+    def recommended_grammar(self, sid: str) -> tuple[GrammarHint, ...]:
+        """取某场地的推荐语法点；场地未声明则返回空元组（不报错）。"""
+        for s in self.scenarios:
+            if s.id == sid:
+                return s.recommended
+        return ()
+
+    def label_of_grammar_any(self, gid: str) -> str:
+        """按 id 取一级或二级语法点的标签；未知 id 原样返回。"""
+        gp = self._grammar_index.get(gid)
+        if gp:
+            return gp.label
+        for g in self.grammar_points:
+            for c in g.children:
+                if c.id == gid:
+                    return c.label
+        return gid
 
     def label_of_scenario(self, sid: str) -> str:
         for o in self.scenarios:
@@ -552,6 +616,10 @@ class SkillConfig:
         return {
             "scenario_id": scenario_id,
             "scenario_label": self.label_of_scenario(scenario_id),
+            "recommend_labels": [
+                self.label_of_grammar_any(h.id)
+                for h in self.recommended_grammar(scenario_id)
+            ],
             "is_field": is_field,
             "field_summary": field_summary,
             "level_label": self.label_of_level(level),
@@ -608,6 +676,13 @@ class SkillConfig:
             )
         )
         L.append(t("scenario_line", "- **场景**：{v}").format(v=r["scenario_label"]))
+        rec = r["recommend_labels"]
+        if rec:
+            L.append(
+                t("recommend_line", "- **推荐语法点（{site}）**：{v}").format(
+                    site=r["scenario_label"], v="、".join(rec)
+                )
+            )
         L.append(t("level_line", "- **水平**：{v}").format(v=r["level_label"]))
         gp1 = ", ".join(r["grammar_primary_labels"]) or "—"
         L.append(t("grammar1_line", "- **一级语法点**：{v}").format(v=gp1))
@@ -671,9 +746,50 @@ class SkillConfig:
 
     # ─────────────── 内部工具 ───────────────
 
+    def grammar_options_with_hint(self, state: dict) -> list[Option]:
+        """Q2 选项：场地已答时，把该场地推荐语法点的**所属一级点**置顶并标注。
+
+        配置里的推荐点多半是二级条目（«多重形容词排序»、«被动全时态» 才是真正
+        要练的东西），而 Q2 只列一级点。故按父级聚合：一个一级点下有几条被推荐，
+        描述里就并列几条短标签（«★ 推荐：形容词叠用 · 作品对比»）。
+
+        只调顺序与描述，不删选项 —— 用户仍可选任何语法点；场地未答、未声明
+        推荐、或推荐 id 拼错时原样返回（拼错由加载期 `_validate_scenarios` 拦）。
+        """
+        opts = self.primary_grammar_options()
+        picked = state.get("scenario") or []
+        hints = self.recommended_grammar(picked[0]) if picked else ()
+        if not hints:
+            return opts
+        parent_of = {c.id: g.id for g in self.grammar_points for c in g.children}
+        # 推荐 id → 所属一级点；一级点自身被推荐时归属自己
+        grouped: dict[str, list[str]] = {}
+        ordered: list[str] = []
+        for h in hints:
+            pid = parent_of.get(h.id, h.id)
+            if pid not in grouped:
+                grouped[pid] = []
+                ordered.append(pid)
+            grouped[pid].append(h.short or self.label_of_grammar_any(h.id))
+        i18n = self.style.get("i18n", {}) or {}
+        tag = i18n.get("recommend_tag", "★ 推荐：{v}")
+        rank = {pid: i for i, pid in enumerate(ordered)}
+        tagged = [
+            Option(
+                id=o.id,
+                label=o.label,
+                note=o.note,
+                desc=tag.format(v=" · ".join(grouped[o.id]))
+                if o.id in grouped
+                else o.desc,
+            )
+            for o in opts
+        ]
+        return sorted(tagged, key=lambda o: rank.get(o.id, len(rank)))
+
     def _resolve_options(self, q: QuestionSpec, state: dict) -> list[Option]:
         if q.source == "grammar_points(keys)":
-            return self.primary_grammar_options()
+            return self.grammar_options_with_hint(state)
         if q.source == "grammar_points[chosen].children":
             dep = q.depends_on
             chosen = state.get(dep, []) if dep else []
@@ -825,6 +941,38 @@ def _validate_field_visit(config: SkillConfig) -> None:
         )
 
 
+def _validate_scenarios(config: SkillConfig) -> None:
+    """场地推荐语法点校验：推荐只是排序提示，但必须指向真实存在的语法点。
+
+    id 拼错不会让任何闸门变红 —— 它只会让 Q2 的「★ 推荐」静默消失。故在此
+    逐条反查 grammar_points（一级与二级皆可），并要求每个场地至少 2 条、同场地
+    内不重复、short 非空（选项描述要用它）。
+    """
+    known = {g.id for g in config.grammar_points}
+    known |= {c.id for g in config.grammar_points for c in g.children}
+    for s in config.scenarios:
+        if len(s.recommended) < 2:
+            raise ConfigError(
+                f"scenarios[{s.id}].recommended_grammar 少于 2 条，"
+                "Q2 无法体现该场地的语法侧重"
+            )
+        seen: list[str] = []
+        for h in s.recommended:
+            if h.id not in known:
+                raise ConfigError(
+                    f"scenarios[{s.id}].recommended_grammar 引用了未知语法点 {h.id!r}"
+                )
+            if h.id in seen:
+                raise ConfigError(
+                    f"scenarios[{s.id}].recommended_grammar 重复引用 {h.id!r}"
+                )
+            if not h.short:
+                raise ConfigError(
+                    f"scenarios[{s.id}].recommended_grammar[{h.id}] 缺 short"
+                )
+            seen.append(h.id)
+
+
 # i18n 模板渲染用占位符超集；验证时全部提供即可，多余键会被 str.format 忽略
 _I18N_DUMMY: dict = {
     "v": "X",
@@ -833,6 +981,7 @@ _I18N_DUMMY: dict = {
     "level": "X",
     "abilities": "X",
     "feature": "X",
+    "site": "X",
 }
 
 
@@ -952,7 +1101,7 @@ def load_config(path: str | Path | None = None) -> SkillConfig:
                 Option.from_dict(o) for o in raw.get("topic_dimensions", [])
             ),
             topic_pool=tuple(Option.from_dict(o) for o in raw.get("topic_pool", [])),
-            scenarios=tuple(Option.from_dict(o) for o in raw.get("scenarios", [])),
+            scenarios=tuple(Scenario.from_dict(o) for o in raw.get("scenarios", [])),
             time_allocation=time_alloc,
             vocab_targets=raw.get("vocab_targets", {}),
             exam=raw.get("exam", {}),
@@ -968,6 +1117,7 @@ def load_config(path: str | Path | None = None) -> SkillConfig:
     _validate_required_data(config)
     _validate_i18n(config)
     _validate_question_plan(config)
+    _validate_scenarios(config)
     _validate_field_visit(config)
     return config
 

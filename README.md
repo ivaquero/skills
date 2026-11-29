@@ -213,7 +213,7 @@ extras-plus 里哪些包的版本和 URL 已经对不上了？
 
 ### anchor-french
 
-触发词：*法语角、French corner、主持法语角、法语口语、法语讨论、法语话题、法语会话、户外法语角、博物馆法语角、场馆参观、visite au musée。*
+触发词：*法语角、French corner、主持法语角、法语口语、法语讨论、法语话题、法语会话、户外法语角、博物馆法语角、艺术馆法语角、科技馆法语角、场馆参观、visite au musée。*
 
 ```text
 下周的法语角帮我准备一下，练条件式。
@@ -231,7 +231,7 @@ extras-plus 里哪些包的版本和 URL 已经对不上了？
 这次不坐圆桌了，约在市立美术馆门口，五站走完。
 ```
 
-这里的重点是 intake 而非措辞：它在动笔之前先问语法点、水平、规模和场景，而且不会替你脑补语法点。第一条自己给了语法点，于是跳过该题；第二条走 `🎲 随机` 话题来源；第三条直接点明水平，跳过水平那一问；第四条点了场地，场景随定 —— 产出从 30 题圆桌换成五站路线。
+这里的重点是 intake 而非措辞：它在动笔之前先问场地，再问语法点、水平与规模，而且不会替你脑补语法点。第一条自己给了语法点，于是跳过该题；第二条走 `🎲 随机` 话题来源；第三条直接点明水平，跳过水平那一问；第四条点了场地，场地随定，语法点题里该场地的推荐项自动置顶 —— 产出从 30 题圆桌换成五站路线。
 
 ### anchor-spanish
 
@@ -309,21 +309,21 @@ vsdx 里某个形状不对，定位到规则表再修。
 
 ## 目录
 
-| 分组         | Skill                                     | 一句话                                 |
-| :----------- | :---------------------------------------- | :------------------------------------- |
-| 工具         | [`skill-draft`](#skill-draft)             | 构建 skill 包，并为其中每个文件设门禁  |
-| 工具         | [`media-merge`](#media-merge)             | 音视频拼接：先出表再问，按组最省地合并 |
-| 工具         | [`svg2drawio`](#svg2drawio)               | SVG 转 draw.io：内嵌与重建两条工序     |
-| 工具         | [`typ2drawio`](#typ2drawio)               | Typst 讲义批量生成 draw.io 思维导图    |
-| 工具         | [`drawio2vsdx`](#drawio2vsdx)             | draw.io 导图保真转 Visio .vsdx         |
-| 工具         | [`drawio-repair`](#drawio-repair)         | 修 svg2drawio 反推图的连线与版式       |
-| 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty  |
-| 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号       |
-| 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译           |
-| 语言角       | [`anchor-french`](#anchor-french)         | 法语角主持资料包                       |
-| 语言角       | [`anchor-spanish`](#anchor-spanish)       | 西班牙语角主持资料包                   |
-| Scoop bucket | [`scoop-main-plus`](#scoop-main-plus)     | Main-Plus bucket 的 manifest           |
-| Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest         |
-| Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest           |
+| 分组         | Skill                                     | 一句话                                 | 设计                                     |
+| :----------- | :---------------------------------------- | :------------------------------------- | :--------------------------------------- |
+| 工具         | [`skill-draft`](#skill-draft)             | 构建 skill 包，并为其中每个文件设门禁  | [设计](docs/design.md#skill-draft)       |
+| 工具         | [`media-merge`](#media-merge)             | 音视频拼接：先出表再问，按组最省地合并 | [设计](docs/design.md#media-merge)       |
+| 工具         | [`svg2drawio`](#svg2drawio)               | SVG 转 draw.io：内嵌与重建两条工序     | [设计](docs/design.md#svg2drawio)        |
+| 工具         | [`typ2drawio`](#typ2drawio)               | Typst 讲义批量生成 draw.io 思维导图    | [设计](docs/design.md#typ2drawio)        |
+| 工具         | [`drawio2vsdx`](#drawio2vsdx)             | draw.io 导图保真转 Visio .vsdx         | [设计](docs/design.md#drawio2vsdx)       |
+| 工具         | [`drawio-repair`](#drawio-repair)         | 修 svg2drawio 反推图的连线与版式       | [设计](docs/design.md#drawio-repair)     |
+| 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty  | [设计](docs/design.md#project-py)        |
+| 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号       | [设计](docs/design.md#project-tex)       |
+| 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译           | [设计](docs/design.md#project-typ)       |
+| 语言角       | [`anchor-french`](#anchor-french)         | 法语角主持资料包                       | [设计](docs/design.md#anchor-french)     |
+| 语言角       | [`anchor-spanish`](#anchor-spanish)       | 西班牙语角主持资料包                   | [设计](docs/design.md#anchor-spanish)    |
+| Scoop bucket | [`scoop-main-plus`](#scoop-main-plus)     | Main-Plus bucket 的 manifest           | [设计](docs/design.md#scoop-main-plus)   |
+| Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest         | [设计](docs/design.md#scoop-extras-plus) |
+| Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest           | [设计](docs/design.md#scoop-extras-cn)   |
 
-上面每个 skill 的触发词与调用示例都在「调用 skill」；设计原则、实现取舍、算法细节与流程图收在 [docs/design.md](docs/design.md)。
+上面每个 skill 的触发词与调用示例都在「调用 skill」；设计原则、实现取舍、算法细节与流程图收在 [docs/design.md](docs/design.md)，表格末列直达各自的节。

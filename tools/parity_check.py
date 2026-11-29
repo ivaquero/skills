@@ -284,6 +284,15 @@ DOC_DIVERGENCES: dict[str, dict[str, str]] = {
             "the engine (corner_bank / corner_audit) already handles both packages "
             "and skips the block when the keys are absent"
         ),
+        "按场地推荐语法点": (
+            "the per-venue grammar hint table belongs to the French package's five "
+            "sites (table / outdoor / museum / gallery / science): its config carries "
+            "`scenarios[].recommended_grammar` and `corner_config.py` reorders Q2 from "
+            "it. anchor-spanish has no `scenarios` key at all, so the table would "
+            "document data that does not exist there. Reconcile by porting "
+            "`scenarios` plus `scenarios[].recommended_grammar` to anchor-spanish; "
+            "then this entry goes away with the field-visit one"
+        ),
     },
 }
 
