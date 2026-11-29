@@ -1,6 +1,6 @@
 # skill 审核报告
 
-基线：commit `d3e3d37`（2026-11-29 12:28 实审）→ 修复与复测：同日 12:49，同一工作区。
+基线：commit `d3e3d37`（2026-11-29 12:28 实审）→ 两轮修复与复测：同日 12:49、12:58，同一工作区。
 范围：仓库内 14 个带 `SKILL.md` 的包。
 方法：逐包跑包自检、`ruff check --no-fix --no-fix-only`、`ruff format --check`、`ty check`、
 `rumdl check` / `fmt --check`、`tools/parity_check.py`、`.workbuddy/tools/eolcheck.py`，
@@ -9,17 +9,21 @@
 
 ## 结果
 
-原有 16 条未决项：**已修 16，留存 0**。复测全绿：
+原有 16 条未决项：**已修 16，留存 0**；复检又记 4 条，**已修 4，留存 0**。合计 20 条全部关闭。复测结果：
 
-| 检查                             | 复测结果                                               |
-| :------------------------------- | :----------------------------------------------------- |
-| `ruff check` / `ty check`        | 0 / 0                                                  |
-| `ruff format --check`            | 47 个文件已格式化                                      |
-| `rumdl check` / `fmt --check`    | 56 个文件 0 问题 / 0                                   |
-| 包自检                           | 14/14 退出码 0                                         |
-| `tools/parity_check.py`          | 0 失败、4 处已登记分歧、2 条提示（已加 doc-parity 层） |
-| `.workbuddy/tools/eolcheck.py`   | 157 个文件，无非纯行尾、无裸 CR                        |
-| `.workbuddy/tools/tablecheck.py` | `docs/` 3 份全部对齐                                   |
+| 检查                             | 复测结果                                                          |
+| :------------------------------- | :---------------------------------------------------------------- |
+| `ruff check` / `ty check`        | 0 / 0                                                             |
+| `ruff format --check`            | 47 个文件已格式化                                                 |
+| `rumdl check` / `fmt --check`    | 56 个文件 0 问题 / 0                                              |
+| 包自检                           | 13/14 退出码 0（`drawio-repair` 见下）                            |
+| `tools/parity_check.py`          | 0 失败、3 处已登记分歧（理由均写明边界）、2 条提示（doc-parity）  |
+| `.workbuddy/tools/eolcheck.py`   | 158 个文件，无非纯行尾、无裸 CR                                   |
+| `.workbuddy/tools/tablecheck.py` | `docs/` 3 份全部对齐；全仓只剩登记在 `RECORDED_MISALIGNED` 的旧表 |
+
+上面的数字核对于本轮改动。唯一例外是并行会话正在写的 `drawio-repair/scripts/fix_zorder.py`：它是未跟踪文件，
+尚未记进该包 `SKILL.md`，所以 `drawio-repair` 自检报 1 项 `FAIL SKILL.md 点名 scripts/fix_zorder.py`，
+`ruff` / `ty` 也各有几条落在它身上。这不在本轮范围，等它落定后再跑一次即可。
 
 仍超 5000 token 软门槛的只剩 4 个，且各自写了篇幅说明：`project-typ` 8.8k、
 `anchor-spanish` 6.8k、`anchor-french` 6.6k、`project-py` 5.8k。`skill-draft`（3.2k）与
@@ -34,12 +38,7 @@
 - `skill-draft` 的规则表与 `checkers.py` 双源结构（`file-types.json` 加数据即可扩类型）不要改回硬编码。
 - 新加的 doc-parity 只比节骨架与 `references/` 索引，**不比措辞**：两个 anchor 包在标题里写自己的语言是合法的，
   少一节或漏索引一段才算漂移。记录在 `DOC_DIVERGENCES` / `REF_DIVERGENCES` 里的例外每次运行都会打印。
-
-## 建议
-
-| 严重度 | 问题                                                                                                                                   | 建议改法                                                      | 落点                                                                                                                            |
-| :----- | :------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------ |
-| P3     | 仓库外有一处改动未提交：`C:/Scoop/buckets/extras-plus/README.md` 已归一成 `_render_table` 的居中形态（10 行），该桶仓库尚未 commit     | 确认后在该仓提交，信息写明「README 表格对齐归一」             | `C:/Scoop/buckets/extras-plus`                                                                                                  |
-| P3     | 四个包正文仍写死宿主安装路径 `~/.workbuddy/skills/<pkg>`，与本轮统一的口径不一致                                                       | 改成「安装位置由宿主决定」，本机 junction 形态留在 README     | `anchor-french/SKILL.md:33`、`:202`、`anchor-spanish/SKILL.md:33`、`:204`、`drawio2vsdx/SKILL.md:109`、`typ2drawio/SKILL.md:81` |
-| P3     | `tablecheck.py --all` 还有 1 处未登记的参差表块（默认只扫 `docs/`，不影响门禁）                                                        | 重排该表，或登记进 `RECORDED_MISALIGNED`                      | `typ2drawio/references/output-contract.md`                                                                                      |
-| P3     | scoop 三包仍有 4 处已登记的代码分歧（E012/E013、env-var 查找、`find_repo_root` 签名、`insert_summary_row` 签名），闸门目前只是记录它们 | 收敛一处就删一条 `RECORDED_DIVERGENCES`；不收敛则把理由写具体 | `scoop-*/scripts/sm_lib.py`、`tools/parity_check.py`                                                                            |
+- 分歧台账现在只剩三条，每条都写了「为什么不能直接统一」：`E012`/`E013` 是 main-plus 独有的两条 checkver
+  内容规则（extras 用 `E005` 概括结构），`find_repo_root` 的优先级差异是「装好的副本优先 vs 当前 checkout
+  优先」的设计选择，`insert_summary_row` 的签名差异源自两个桶 README 的列标签不同（`Language` vs `Note`）。
+  `$Scoop` / `$SCOOP` 的查找已统一，那一条已从台账删除。

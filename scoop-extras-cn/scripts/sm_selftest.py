@@ -180,7 +180,7 @@ HARDCODED_SCOOP_ROOT = re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/](?![\\/])[^\s]*[S
 
 
 def check_paths(check: Checker) -> None:
-    print("\n[2] bucket resolution ($env:Scoop, no hard-coded root)")
+    print("\n[2] bucket resolution ($Scoop, no hard-coded root)")
     root = L.skill_root()
     text_files = [
         root / "SKILL.md",
@@ -195,7 +195,7 @@ def check_paths(check: Checker) -> None:
     ]
     check.expect(
         not hard,
-        "no hard-coded Scoop root in the package ($env:Scoop is read at run time)",
+        "no hard-coded Scoop root in the package ($Scoop / $SCOOP is read at run time)",
         "; ".join(hard) if hard else f"{len(text_files)} files scanned",
     )
 
@@ -203,8 +203,9 @@ def check_paths(check: Checker) -> None:
         installed = Path(tmp) / L.BUCKETS_SUBDIR / L.BUCKET_NAME
         (installed / "bucket").mkdir(parents=True)
         (installed / "README.md").write_text("# stub\n", encoding="utf-8")
-        saved = os.environ.get(L.SCOOP_ENV_VAR)
-        os.environ[L.SCOOP_ENV_VAR] = tmp
+        saved = {name: os.environ.get(name) for name in L.SCOOP_ENV_VARS}
+        for name in L.SCOOP_ENV_VARS:
+            os.environ[name] = tmp
         try:
             resolved = L.find_repo_root()
             check.expect(
@@ -233,10 +234,11 @@ def check_paths(check: Checker) -> None:
                 rejected, "--repo rejects a directory that is not a bucket root"
             )
         finally:
-            if saved is None:
-                os.environ.pop(L.SCOOP_ENV_VAR, None)
-            else:
-                os.environ[L.SCOOP_ENV_VAR] = saved
+            for name, value in saved.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
 
 
 def check_render(check: Checker) -> None:

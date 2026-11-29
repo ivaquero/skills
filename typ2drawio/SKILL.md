@@ -78,4 +78,4 @@ python scripts/selfcheck.py
 
 ## 安装约定
 
-技能包写进主源仓库后用 junction 接入 `~/.workbuddy/skills/typ2drawio`，目录名、`SKILL.md` 的 `name`、junction 名三者必须一致。会话中途新建的技能目录不会立即注册，需重启客户端才可见。
+安装位置由宿主决定：技能包写进主源仓库后接入宿主的技能目录（本机用 junction，命令见仓库根 `README.md`），目录名、`SKILL.md` 的 `name`、接入名三者必须一致。会话中途新建的技能目录不会立即注册，需重启客户端才可见。

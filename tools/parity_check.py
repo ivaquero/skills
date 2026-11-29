@@ -208,17 +208,26 @@ VALUE_CHECKS = {
 # reconcile a fork, delete the entry (the tool tells you when one is now unified).
 RECORDED_DIVERGENCES = {
     "scoop lint rule-id set (sm_lib.py)": (
-        "accidental drift (main-plus grew E012/E013); reconcile when unifying"
-    ),
-    "scoop env-var lookup (sm_lib.py)": (
-        "borderline: main-plus reads SCOOP+Scoop, extras read Scoop only"
+        "not portable as-is: main-plus implements E012 (`checkver: github` but the "
+        "homepage is not a GitHub repository) and E013 (a checkver field has a type "
+        "Scoop's schema rejects), while the extras forks validate the same structure "
+        "under the single E005 umbrella. Porting the two content rules needs its own "
+        "pass -- every extras manifest carrying checkver has to be re-linted against "
+        "them before the rule set can be declared shared"
     ),
     "scoop find_repo_root signature (sm_lib.py)": (
-        "documented: main-plus (start) vs extras (explicit, start); different "
-        "resolution precedence"
+        "by design: main-plus takes only (start), resolves --repo by walking up from "
+        "it, and prefers the cwd over $Scoop so a run inside a checkout edits that "
+        "checkout. The extras forks take (explicit, start), require --repo to already "
+        "be a bucket root, and prefer $Scoop over the cwd so the installed copy -- the "
+        "one Scoop reads -- wins from any directory"
     ),
     "scoop insert_summary_row signature (sm_lib.py)": (
-        "accidental drift: main-plus dict form vs extras positional; reconcile"
+        "the buckets' summary tables are labelled differently (main-plus "
+        "App/Language/Auto-Update, extras App/Auto-Update/Note), so main-plus takes a "
+        "slot-keyed mapping and leaves a cell it was not given alone, while extras "
+        "take three positional cells and refuse a header that is not that trio rather "
+        "than write into the wrong column"
     ),
 }
 

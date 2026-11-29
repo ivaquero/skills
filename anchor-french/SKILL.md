@@ -29,8 +29,8 @@ agent_created: true
 
 ## 技能包结构与运行
 
-本包是**自包含技能包**（skill-creator 标准结构）：脚本、参考文档、数据资产齐备，只服务法语，可整体复制到
-`~/.workbuddy/skills/` 使用。
+本包是**自包含技能包**（skill-creator 标准结构）：脚本、参考文档、数据资产齐备，只服务法语，可整体复制进
+宿主的技能目录使用。
 
 标准布局、各文件的职责边界、运行时管线（谁解析、谁收集、谁产出）与顶层字段的消费方，都在
 `references/corner-architecture.md`（「技能包标准布局」与「顶层键的消费方」两节；本包实例取值见「本包实例取值」）。本节只留跑得起来的那部分。
@@ -198,8 +198,8 @@ python scripts/corner_pdf.py docs/fr-vie-urbaine.md --keep-typ
 - **演示模式会把简报写进当前工作目录。**
   现象：跑 `python scripts/corner_skill.py`（不带 `selftest`）后，当前目录多出一份
   `fr-corner-brief.md`。
-  原因：`export_brief()` 按 `Path.cwd()` 落盘 —— 包目录要能整体同步进
-  `~/.workbuddy/skills/`，运行产物不能写回包内。
+  原因：`export_brief()` 按 `Path.cwd()` 落盘 —— 包目录要能整体复制进宿主的技能目录，
+  运行产物不能写回包内。
   对策：只想看演示就换到临时目录跑，或跑 `selftest`（它在导出前退出，不落盘）。
 - **`corner_audit.py` 只能当文件执行，不能被 import。**
   现象：`import scripts.corner_audit` 报 `No module named 'corner_config'`。

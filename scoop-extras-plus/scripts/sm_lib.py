@@ -74,7 +74,7 @@ def references_dir() -> Path:
 # installed. The location is read from the environment at run time -- the docs
 # spell it `$env:Scoop/buckets/extras-plus`, and a literal drive path never
 # appears in this package.
-SCOOP_ENV_VAR = "Scoop"
+SCOOP_ENV_VARS = ("SCOOP", "Scoop")
 BUCKET_NAME = "extras-plus"
 BUCKETS_SUBDIR = "buckets"
 
@@ -85,11 +85,12 @@ def is_bucket_root(path: Path) -> bool:
 
 
 def scoop_bucket_root() -> Path | None:
-    """`$env:Scoop/buckets/extras-plus`, or None when Scoop is not installed."""
-    home = os.environ.get(SCOOP_ENV_VAR, "").strip()
-    if not home:
-        return None
-    return Path(home) / BUCKETS_SUBDIR / BUCKET_NAME
+    """`$Scoop/buckets/extras-plus`, or None when Scoop is not installed."""
+    for name in SCOOP_ENV_VARS:
+        home = os.environ.get(name, "").strip()
+        if home:
+            return Path(home) / BUCKETS_SUBDIR / BUCKET_NAME
+    return None
 
 
 def find_repo_root(explicit: Path | None = None, start: Path | None = None) -> Path:
@@ -118,7 +119,7 @@ def find_repo_root(explicit: Path | None = None, start: Path | None = None) -> P
             return candidate
     raise SmError(
         "bucket repo not found: no ancestor of the cwd holds both bucket/ and "
-        f"README.md, and {installed or SCOOP_ENV_VAR} is not such a directory. "
+        f"README.md, and {installed or '$Scoop'} is not such a directory. "
         "Set the Scoop environment variable, pass --repo, or run from inside the repo."
     )
 

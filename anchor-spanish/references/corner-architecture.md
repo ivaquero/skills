@@ -13,7 +13,7 @@
 
 ## 技能包标准布局
 
-本包是**自包含技能包**（skill-creator 标准结构），可整体复制到 `~/.workbuddy/skills/` 使用：
+本包是**自包含技能包**（skill-creator 标准结构），可整体复制进宿主的技能目录使用：
 
 ```text
 anchor-spanish/

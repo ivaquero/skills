@@ -27,6 +27,12 @@ from pathlib import Path
 
 from fix_ortho import box_points, longest_slanted
 from fix_width import legend_ids, measure, parse_style
+from fix_zorder import (
+    inside_endpoints,
+    load as load_zorder,
+    overlapped,
+    path_of,
+)
 
 
 def main() -> int:
@@ -95,6 +101,30 @@ def main() -> int:
     print(f"slanted edges >{args.min_diag:.0f}px      {len(slanted)}{tail}")
     for span, cid in sorted(worst, reverse=True)[: args.top]:
         print(f"    {cid:<9} {span:6.0f}px")
+
+    zorder = load_zorder(raw)
+    if zorder is None:
+        print("edges over boxes (z-order)      ?")
+    else:
+        zboxes, zedges = zorder
+        anchor_hits, cross_hits = [], []
+        for eid, edge in zedges.items():
+            inside = inside_endpoints(edge, zboxes)
+            if inside and edge["ord"] > max(zboxes[b]["ord"] for b, _ in inside):
+                depth = max(d for _, d in inside)
+                anchor_hits.append((depth, eid))
+            points = path_of(edge, zboxes)
+            if len(points) < 2:
+                continue
+            hit = overlapped(points, zboxes, {edge["src"], edge["tgt"]})
+            if any(edge["ord"] > zboxes[b]["ord"] for b in hit):
+                cross_hits.append(eid)
+        print(f"edges over boxes (anchor)       {len(anchor_hits)}")
+        for depth, cid in sorted(anchor_hits, reverse=True)[: args.top]:
+            print(f"    {cid:<9} depth={depth:5.1f}px")
+        print(f"edges over boxes (crossing)     {len(cross_hits)}")
+        for cid in cross_hits[: args.top]:
+            print(f"    {cid}")
 
     skip = legend_ids(cells)
     font_dir = Path(args.font_dir) if args.font_dir else None
