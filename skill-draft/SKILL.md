@@ -154,8 +154,11 @@ with no code change.
 5. A package that ships `scripts/selfcheck.py`, `sm_selftest.py`,
    `corner_audit.py`, `corner_bank.py`, `check_style.py` or `checkers.py` is
    run through `package_selfcheck`, so the gate also fails when that script
-   exits non-zero, holds no assertion primitive, or prints nothing. End the
-   run with a summary line; a silent exit 0 counts as a broken self-check.
+   exits non-zero, holds no failure primitive, has no `__main__` guard, or
+   prints nothing. A failure primitive is any of: an `assert` statement, a
+   `check*()` / `expect()` / `fail()` call, a `fails` or `failures` list that
+   is appended to, or a literal non-zero exit. End the run with a summary
+   line; a silent exit 0 counts as a broken self-check.
 
 `report_savings: true` makes the engine report byte counts before and
 after optimization, which is useful for compression tools.

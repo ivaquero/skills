@@ -269,8 +269,9 @@ def package_selfcheck(path: Path) -> list[str]:
     child on the same interpreter as the gate.
 
     A registered entry only counts when it can fail and says something: a script
-    with no assertion primitive anywhere is a library someone named wrongly, and
-    a script that prints nothing tells you nothing even when it exits 0.
+    with no failure primitive anywhere is a library someone named wrongly, one
+    without a `__main__` guard never runs its own code, and a script that prints
+    nothing tells you nothing even when it exits 0.
     """
     scripts = path.parent / "scripts"
     if not scripts.is_dir():
@@ -280,11 +281,18 @@ def package_selfcheck(path: Path) -> list[str]:
         entry = scripts / name
         if not entry.is_file():
             continue
-        if not _has_assertion(entry):
+        if not _failure_form(entry):
             problems.append(
-                f"{name}: registered as a self-check but has no assertion "
-                "(assert/check/expect/fail) and no __main__ — it cannot fail, so "
-                "a green run proves nothing"
+                f"{name}: registered as a self-check but holds no failure "
+                f"primitive ({FAILURE_FORMS_HINT}) — it cannot fail, so a green "
+                "run proves nothing"
+            )
+            continue
+        if not _has_main_guard(entry):
+            problems.append(
+                f"{name}: registered as a self-check but has no "
+                '`if __name__ == "__main__":` block, so running it directly '
+                "executes none of the checks"
             )
             continue
         try:
@@ -315,15 +323,46 @@ def package_selfcheck(path: Path) -> list[str]:
     return problems
 
 
-ASSERTION_RE = re.compile(r"assert\s|\w*check\w*\s*\(|\bexpect\s*\(|\bfail\s*\(")
+# 能报出失败的形态，每个都带一句用于 finding 的措辞。这张表刻意是闭合的：自检
+# 用其中任意一种即可，新形态要加到这里，而不是在运行期猜。
+FAILURE_FORMS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("an assert statement", re.compile(r"\bassert\s")),
+    ("a check() call", re.compile(r"\b\w*check\w*\s*\(")),
+    ("an expect() call", re.compile(r"\bexpect\s*\(")),
+    ("a fail() call", re.compile(r"\bfail\s*\(")),
+    # 名字就叫「失败」且被 append 的列表：`corner_audit.py` / `corner_bank.py` 收进
+    # `fails`，由 `_report` 把非空列表翻成退出码 1。刻意不收 `problems.append(` ——
+    # 那是辅助函数返回的东西，收进来等于让任何库都自称自检。
+    (
+        "a `fails`/`failures` list",
+        re.compile(r"\b(?:fails|failures)\s*\.\s*append\s*\("),
+    ),
+    (
+        "a literal non-zero exit",
+        re.compile(r"\b(?:sys\.exit|SystemExit)\s*\(\s*[1-9]\d*\s*\)"),
+    ),
+)
+FAILURE_FORMS_HINT = ", ".join(form for form, _ in FAILURE_FORMS)
+MAIN_GUARD_RE = re.compile(r"""if\s+__name__\s*==\s*['"]__main__['"]\s*:""")
 
 
-def _has_assertion(entry: Path) -> bool:
-    """True when the script contains something that can actually report a failure."""
+def _failure_form(entry: Path) -> str:
+    """第一条命中的失败原语名称；一条都没有时返回空串。"""
+    source, problems = _read_text(entry)
+    if problems:
+        return ""
+    for form, pattern in FAILURE_FORMS:
+        if pattern.search(source):
+            return form
+    return ""
+
+
+def _has_main_guard(entry: Path) -> bool:
+    """True when `python <script>` actually runs the script's own code."""
     source, problems = _read_text(entry)
     if problems:
         return False
-    return ASSERTION_RE.search(source) is not None
+    return MAIN_GUARD_RE.search(source) is not None
 
 
 CHECKERS: dict[str, Checker] = {
@@ -457,6 +496,43 @@ def self_check() -> int:
         fake = work / "fake.png"
         fake.write_bytes(b"not a png")
         _check(png_integrity(fake) != [], "a non-PNG is flagged", results)
+
+        # 失败原语的边界：收集到 `fails` 里算数，返回 `problems` 的辅助函数不算。
+        # 这两个样本是这条规则的正反两面，缺一面就会往任意一个方向漂。
+        collector = work / "collector.py"
+        collector.write_text(
+            "def main():\n"
+            "    fails = []\n"
+            "    fails.append('x')\n"
+            "    print('ok')\n"
+            "    return 1 if fails else 0\n"
+            "\n\n"
+            "if __name__ == '__main__':\n"
+            "    raise SystemExit(main())\n",
+            encoding="utf-8",
+        )
+        _check(
+            _failure_form(collector) != "",
+            "a `fails.append` collector counts as a failure primitive",
+            results,
+        )
+        _check(_has_main_guard(collector), "a `__main__` guard is recognised", results)
+
+        helper = work / "helper.py"
+        helper.write_text(
+            "def collect(problems):\n    problems.append('x')\n    return problems\n",
+            encoding="utf-8",
+        )
+        _check(
+            _failure_form(helper) == "",
+            "a `problems.append` helper is not a failure primitive",
+            results,
+        )
+        _check(
+            not _has_main_guard(helper),
+            "a script without a `__main__` guard is flagged",
+            results,
+        )
 
     failed = [label for ok, label in results if not ok]
     print(f"skill-draft self-check: {len(results) - len(failed)}/{len(results)} passed")
