@@ -21,7 +21,8 @@ agent_created: true
   不含任何辅导 / 教学环节，无分组讨论，不布置作业；不讲解语法、不做一对一纠正、不充当教师。
 - **语言范围**：**仅法语**。本技能包只加载 `assets/fr-corner-config.json`，不含西语数据与逻辑。
   西语角请用独立技能包 `anchor-spanish`。
-- **规模与时长**：**≤10 人 / 固定 90 分钟**（来自 `constraints.max_participants`、`constraints.duration_minutes`）。
+- **规模与时长**：**≤10 人 / 固定 90 分钟**（来自 `constraints.max_participants`、`constraints.duration_minutes`）；
+  Q6 只有两档 —— **2–4 人（默认）** 与 **>4 人**。
 - **水平范围**：B1–C2（含「混合（B1–C2）」），不出现 A1 / A2。
 - **产出物**：单页 Markdown 主持脚本，路径模板见 `style.output_path_template`（`docs/fr-{topic}.md`）；
   外加本次问题的题库 `assets/questions/<slug>.json` —— 问题先入库，md 里的问题全部由它取出并回查。
@@ -436,11 +437,11 @@ Q1 选「户外行走 / 博物馆 / 艺术馆 / 科技馆」时走本节；「�
 | 结语（Clôture）                     | 11.1% | 10   |
 
 > 规格固定为 **≤10 人 / 90 分钟** 的平等圆桌，**不含辅导 / 教学环节、无分组讨论**。
-> 小班（2–4 人）可加重讨论、压缩开场；大班（9–10 人）可改为全员轮流发言。
+> 规模只有两档，**2–4 人是默认**：小班可加重讨论、压缩开场；超过 4 人则改为全员轮流发言，主持人少讲、多点名。
 
 ## 篇幅说明
 
-本文档 454 行 / 估算 ~9.5k token，超「5000 token / 500 行」的软门槛。**不拆的理由：附录 A 是审计的比对基准。**
+本文档 455 行 / 估算 ~9.5k token，超「5000 token / 500 行」的软门槛。**不拆的理由：附录 A 是审计的比对基准。**
 `corner_audit.py` 把正文里的取值与 `assets/fr-corner-config.json` 逐条对照，附录 A 的表格正是被对照的那一份；
 搬进 `references/` 之后审计扫不到，等于拆掉「配置改了、正文没跟上」的唯一拦截点。可下沉的已经下沉：
 「按语法点的题型骨架」在 `references/corner-architecture.md`，风格约定只保留可判定的条目；

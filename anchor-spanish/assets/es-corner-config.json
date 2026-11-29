@@ -2,7 +2,7 @@
   "$schema": "./corner-config.schema.v1.json",
   "meta": {
     "skill_name": "anchor-spanish",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "display_name": "西班牙语角主持助手",
     "display_name_en": "Spanish Corner Host",
     "config_owner": "skills/anchor-spanish/SKILL.md",
@@ -270,23 +270,15 @@
       "people_min": 2,
       "people_max": 4,
       "minutes": 90,
-      "note": "小班，全员互动"
+      "note": "小班，全员互动（默认）"
     },
     {
-      "id": "s_5_8",
-      "label": "5–8 人 / 90 分钟",
+      "id": "s_gt_4",
+      "label": ">4 人 / 90 分钟",
       "people_min": 5,
-      "people_max": 8,
-      "minutes": 90,
-      "note": "中班，圆桌交流"
-    },
-    {
-      "id": "s_9_10",
-      "label": "9–10 人 / 90 分钟",
-      "people_min": 9,
       "people_max": 10,
       "minutes": 90,
-      "note": "大班，轮流发言"
+      "note": "中班与大班，圆桌交流或轮流发言"
     }
   ],
   "topic_dimensions": [
