@@ -8,6 +8,7 @@
     "sodiumMgPerDay": 2000,
     "sodiumMaxPerDishMg": 800,
     "proteinMinPerDishG": 20,
+    "weakMainsMax": 12,
     "maxRecipesPerWeek": 7,
     "semiFromWeek": 7,
     "plate": {"vegetable": "半盘，生重 150–250 g", "protein": "四分之一，生重 100–150 g", "staple": "四分之一，生米 60–75 g 或干意面 70–80 g 或土豆 200 g"}
@@ -737,5 +738,5 @@
     {"name": "蒜香酸奶", "ratio": "无糖酸奶 50 g + 蒜泥 + 柠檬 + 盐 0.3 g", "pair": "烤肉、烤蔬菜"},
     {"name": "番茄底", "ratio": "番茄膏 5 g + 橄榄油 + 蒜 + 煮面水", "pair": "意面、炖菜"}
   ],
-  "_notes": ["周数不写死：每周最多 7 道，块内按组顺序与时长排序后均分，当前共 9 周", "stats 为本周菜谱的每份均值（非全餐），用于检查单菜是否落在 250–650 kcal、蛋白 ≥ 20 g、钠 ≤ 800 mg", "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本周菜谱实际需求量（含份数）", "水果行另算：每日 200 g 可食部 × 7 天 ÷ 中位可食率，与菜谱需求无关，见 references/fruit.md", "week 0 无菜谱，采购是为后续铺料，人工指定", "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则"]
+  "_notes": ["周数不写死：每周最多 7 道，块内按组顺序与时长排序后均分，当前共 9 周", "stats 为本周菜谱的每份均值（非全餐），判据看 standards：主菜蛋白 ≥ 20 g、加盐 ≤ 800 mg、主菜蛋白不足的条目总数 ≤ weakMainsMax（棘轮，只许降）。单道菜不设热量区间——库里每份从 57 kcal 到 678 kcal 都有，热量该按一餐的四道菜核，不按单道核", "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本周菜谱实际需求量（含份数）", "水果行另算：每日 200 g 可食部 × 7 天 ÷ 中位可食率，与菜谱需求无关，见 references/fruit.md", "week 0 无菜谱，采购是为后续铺料，人工指定", "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则"]
 }

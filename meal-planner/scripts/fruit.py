@@ -110,7 +110,10 @@ def compose(month, days=None, d=None):
     """
     dd = d or load()
     b = basis(dd)
-    days = days or b["weekDays"]
+    days = b["weekDays"] if days is None else days
+    if days < 1:
+        # `days or weekDays` 会把 0 静默当成 7 天——宁可不回答，也不给一个假的周方案
+        raise ValueError(f"--days 必须 ≥ 1，实为 {days}")
     target = b["dailyG"] * days
 
     vs = [v for v in dd["varieties"] if obtainable(v, month)]
@@ -473,6 +476,9 @@ def main(argv=None):
                 if a.json
                 else render_pick(res)
             )
+    except ValueError as e:
+        print(f"参数不对：{e}")
+        return 2
     except KeyError as e:
         print(f"参数不对：{e.args[0]}")
         return 1

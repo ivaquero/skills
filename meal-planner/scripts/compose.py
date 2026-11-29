@@ -245,7 +245,11 @@ def diagnose(have, allow_semi):
         # 一格空说「这一格」，两格以上说「这几格」——「主食这几格」是明显的语病
         which = "这一格" if len(empty) == 1 else "这几格"
         return f"{'、'.join(empty)}{which}凑不出来——冰箱里的食材不够，先换一格或去采购"
-    return "三格都有菜，但组合过不了判据：先放宽用时，再放宽单菜钠"
+    return (
+        "三格都有菜，但组合过不了判据：先放宽用时；仍不行就是钠或蛋白卡住了——"
+        "库里每道菜的钠是 1 g 盐（400 mg），--sodium-max 低于它必然无解，"
+        "蛋白下限也要看最强的单道菜够不够"
+    )
 
 
 def main(argv=None):

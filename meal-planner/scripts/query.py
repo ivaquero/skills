@@ -155,7 +155,10 @@ def pad(s, n, right=False):
 def main_table(rows):
     """把筛选结果打成表；主料列只取前三味，看细节用 --json。"""
     if not rows:
-        return "没有符合全部条件的菜。先放宽时间，再放宽热量，最后才放宽钠。"
+        return (
+            "没有符合全部条件的菜。先放宽时间，再放宽热量；"
+            "钠别再往下调——库里每道菜按 1 g 盐（400 mg）记，低于它的上限必然无解。"
+        )
     head = ["名称", "组", "分", "移", "kcal", "蛋白", "钠"]
     cells = [head]
     for r in rows:

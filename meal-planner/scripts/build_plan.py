@@ -38,6 +38,11 @@ SODIUM_MAX_PER_DISH_MG = 800
 PROTEIN_MIN_PER_DISH_G = 20
 # 单人一周能反复练的菜数上限：再多就变成赶进度，练不出手感
 MAX_RECIPES_PER_WEEK = 7
+# 主菜蛋白不足（每份 < 20 g）的条目上限。这是棘轮，只许降不许升：
+# 现阶段 12 道，集中在鸡蛋与半成品主题——这两类本来就难到 20 g。
+# 新加这类菜时要么把它补到 20 g 以上，要么改大这个数并写明为什么，
+# 否则「已知」会慢慢变成「默认」，阈值就白设了。
+WEAK_MAIN_MAX = 12
 # 半成品第 7 周起引入（references/semi.md）
 SEMI_FROM_WEEK = 7
 
@@ -310,6 +315,7 @@ if first_semi is not None and first_semi < SEMI_FROM_WEEK:
 
 # ---------------------------------------------------------------- 采购与统计
 FRUIT_DAILY_G = 200  # 与 ingredients.servingBasis.fruit_g 一致
+KCAL_SPREAD = sorted(RECIPE[r]["nutrition"]["kcal"] for r in RECIPE)
 
 FRUIT_WEEK_DAYS = 7
 FRUIT_EDIBLE = 0.78  # 12 个月组合的中位加权可食率，见 references/fruit.md
@@ -388,6 +394,7 @@ plan = {
         "sodiumMgPerDay": SODIUM_PER_DAY_MG,
         "sodiumMaxPerDishMg": SODIUM_MAX_PER_DISH_MG,
         "proteinMinPerDishG": PROTEIN_MIN_PER_DISH_G,
+        "weakMainsMax": WEAK_MAIN_MAX,
         "maxRecipesPerWeek": MAX_RECIPES_PER_WEEK,
         "semiFromWeek": SEMI_FROM_WEEK,
         "plate": {
@@ -400,7 +407,12 @@ plan = {
     "sauces": SAUCES,
     "_notes": [
         f"周数不写死：每周最多 {MAX_RECIPES_PER_WEEK} 道，块内按组顺序与时长排序后均分，当前共 {len(weeks)} 周",
-        "stats 为本周菜谱的每份均值（非全餐），用于检查单菜是否落在 250–650 kcal、蛋白 ≥ 20 g、钠 ≤ 800 mg",
+        (
+            "stats 为本周菜谱的每份均值（非全餐），判据看 standards：主菜蛋白 ≥ 20 g、"
+            "加盐 ≤ 800 mg、主菜蛋白不足的条目总数 ≤ weakMainsMax（棘轮，只许降）。"
+            f"单道菜不设热量区间——库里每份从 {KCAL_SPREAD[0]} kcal 到 "
+            f"{KCAL_SPREAD[-1]} kcal 都有，热量该按一餐的四道菜核，不按单道核"
+        ),
         "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本周菜谱实际需求量（含份数）",
         "水果行另算：每日 200 g 可食部 × 7 天 ÷ 中位可食率，与菜谱需求无关，见 references/fruit.md",
         "week 0 无菜谱，采购是为后续铺料，人工指定",
