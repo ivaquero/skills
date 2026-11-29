@@ -138,3 +138,5 @@ python scripts/shelf.py week --week 3
 ```bash
 python scripts/selfcheck.py
 ```
+
+五段依次核：id 闭合、计划不变式、钠折算、价格表、保鲜期。

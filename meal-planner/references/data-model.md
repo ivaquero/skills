@@ -58,7 +58,7 @@ overseas.seasonings[].id         ←  sodium.items[].overseasId
 | `scripts/compose.py`    | `ingredients` / `recipes` / `plan`             | 不写文件，组一餐                       | 要「今晚吃什么」             |
 | `scripts/price.py`      | `market.json`、`ingredients.json`、`plan.json` | 不写文件，折价与自检                   | 要金额、要判断这周换什么     |
 | `scripts/shelf.py`      | `ingredients.json`、`plan.json`                | 不写文件，时限与分装清单               | 要处理时限、要分装清单       |
-| `scripts/selfcheck.py`  | 全部                                           | 不写文件，自检                         | 改完数据或脚本               |
+| `scripts/selfcheck.py`  | 全部                                           | 不写文件，五段自检                     | 改完数据或脚本               |
 
 全部只用标准库，路径都从 `Path(__file__)` 推出来，换机器不用改。
 
@@ -113,8 +113,7 @@ rules.meal_anchor({...})         # 一餐锚点，传每 100 g 热量表
 
 1. 改 `scripts/gen.py` 里对应的内联表（品类、包装、营养、火候），不要直接改 JSON。
 2. 跑 `gen.py`，再跑 `build_plan.py`。
-3. 跑 `selfcheck.py`，它会校验 id 闭合、计划不变式与钠的折算。
-   动过价格表的话，再跑 `python scripts/price.py --check` 核价格表与采购表是否闭合。
-   动过保鲜期的话，再跑 `python scripts/shelf.py` 核温区天数与采购项是否闭合。
+3. 跑 `python scripts/selfcheck.py`。五段：id 闭合、计划不变式、钠折算、价格表、保鲜期。
+   价格与保鲜期的判据就在 `price.py` 与 `shelf.py` 里，这里只调用，不用单独再跑。
 
 反过来（先改 JSON 再补 gen.py）下次重跑就被覆盖了——JSON 是产物，不是源。

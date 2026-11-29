@@ -15,6 +15,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
+from typing import TypedDict
 
 import price
 import query
@@ -23,6 +25,13 @@ import shelf
 
 WEEK_CHECK_KEYS = ("sodiumWithinBudget", "weakMains", "semiAllowed")
 SODIUM_TOLERANCE_MG = 1.0
+
+
+class StageResult(TypedDict):
+    stage: str
+    ok: bool
+    detail: str
+    errors: list[str]
 
 
 def _ingredients():
@@ -57,9 +66,11 @@ def check_ids():
     for w in plan["weeks"]:
         for row in w.get("purchase") or []:
             need(row["item"], f"plan.weeks[{w['week']}].purchase")
-        for rid in w.get("recipes") or []:
-            if rid not in recipe_ids:
-                errs.append(f"plan.weeks[{w['week']}] 引用了不存在的菜 {rid}")
+        errs.extend(
+            f"plan.weeks[{w['week']}] 引用了不存在的菜 {rid}"
+            for rid in w.get("recipes") or []
+            if rid not in recipe_ids
+        )
 
     for o in overseas["ingredients"]:
         ref = o.get("refId")
@@ -72,25 +83,30 @@ def check_ids():
                 need(ref, f"overseas.seasonings[{s.get('id')}]")
 
     for p in overseas["semiProducts"]:
-        for rid in p.get("recipeIds") or []:
-            if rid not in recipe_ids:
-                errs.append(f"overseas.semiProducts[{p.get('id')}] 引用了不存在的菜 {rid}")
+        errs.extend(
+            f"overseas.semiProducts[{p.get('id')}] 引用了不存在的菜 {rid}"
+            for rid in p.get("recipeIds") or []
+            if rid not in recipe_ids
+        )
 
     for s in sodium["items"]:
         if s.get("pantryId"):
             need(s["pantryId"], f"sodium[{s['id']}].pantryId")
 
     season_ids = {s["id"] for s in overseas["seasonings"]}
-    for s in sodium["items"]:
-        oid = s.get("overseasId")
-        if oid and oid not in season_ids:
-            errs.append(f"sodium[{s['id']}].overseasId 指向不存在的对照 {oid}")
+    errs.extend(
+        f"sodium[{s['id']}].overseasId 指向不存在的对照 {s.get('overseasId')}"
+        for s in sodium["items"]
+        if s.get("overseasId") and s["overseasId"] not in season_ids
+    )
 
     batch_ids = {b["id"] for b in equip["batches"]}
-    for w in plan["weeks"]:
-        for bid in w.get("equipmentBatches") or []:
-            if bid not in batch_ids:
-                errs.append(f"plan.weeks[{w['week']}] 引用了不存在的厨具批次 {bid}")
+    errs.extend(
+        f"plan.weeks[{w['week']}] 引用了不存在的厨具批次 {bid}"
+        for w in plan["weeks"]
+        for bid in w.get("equipmentBatches") or []
+        if bid not in batch_ids
+    )
 
     detail = (
         f"{len(items)} 项食材 + {len(pantry)} 项调料、"
@@ -120,9 +136,9 @@ def check_plan():
         chk = w.get("checks") or {}
         dishes = w.get("recipes") or []
 
-        for key in WEEK_CHECK_KEYS:
-            if key not in chk:
-                errs.append(f"第 {n} 周缺 checks.{key}")
+        errs.extend(
+            f"第 {n} 周缺 checks.{key}" for key in WEEK_CHECK_KEYS if key not in chk
+        )
         if chk.get("sodiumWithinBudget") is not True:
             errs.append(f"第 {n} 周有菜超过单菜钠上限 {std['sodiumMaxPerDishMg']} mg")
         if chk.get("semiAllowed") is not True:
@@ -130,26 +146,35 @@ def check_plan():
 
         weak = chk.get("weakMains")
         if not isinstance(weak, int) or weak < 0 or weak > len(dishes):
-            errs.append(f"第 {n} 周 checks.weakMains={weak!r} 不是 0–{len(dishes)} 的整数")
+            errs.append(
+                f"第 {n} 周 checks.weakMains={weak!r} 不是 0–{len(dishes)} 的整数"
+            )
 
         if len(dishes) > std["maxRecipesPerWeek"]:
-            errs.append(f"第 {n} 周 {len(dishes)} 道菜，超过上限 {std['maxRecipesPerWeek']}")
+            errs.append(
+                f"第 {n} 周 {len(dishes)} 道菜，超过上限 {std['maxRecipesPerWeek']}"
+            )
 
         stats = w.get("stats") or {}
         if stats and stats.get("dishes") != len(dishes):
-            errs.append(f"第 {n} 周 stats.dishes={stats.get('dishes')} 与菜谱数 {len(dishes)} 不符")
+            errs.append(
+                f"第 {n} 周 stats.dishes={stats.get('dishes')} 与菜谱数 {len(dishes)} 不符"
+            )
         if stats and stats.get("weakMains") != weak:
             errs.append(f"第 {n} 周 stats.weakMains 与 checks.weakMains 不符")
 
-        for row in w.get("purchase") or []:
-            units = row.get("units")
-            if not isinstance(units, int) or units < 1:
-                errs.append(f"第 {n} 周采购 {row['item']} 的 units 不是正整数：{units!r}")
+        errs.extend(
+            f"第 {n} 周采购 {row['item']} 的 units 不是正整数：{row.get('units')!r}"
+            for row in w.get("purchase") or []
+            if not isinstance(row.get("units"), int) or row["units"] < 1
+        )
 
         if n < std["semiFromWeek"]:
-            for rid in dishes:
-                if rid in by_id and by_id[rid]["line"] == "semi":
-                    errs.append(f"第 {n} 周早于半成品起始周 {std['semiFromWeek']}，却排了 {rid}")
+            errs.extend(
+                f"第 {n} 周早于半成品起始周 {std['semiFromWeek']}，却排了 {rid}"
+                for rid in dishes
+                if rid in by_id and by_id[rid]["line"] == "semi"
+            )
 
     total = sum(len(w.get("recipes") or []) for w in weeks)
     weak = sum((w.get("checks") or {}).get("weakMains") or 0 for w in weeks)
@@ -196,22 +221,34 @@ def check_sodium():
         for mg in (lo, hi):
             back = rules.sodium_to_salt(mg) * rules.SALT_TO_SODIUM
             if abs(back - mg) > SODIUM_TOLERANCE_MG:
-                errs.append(f"sodium[{it['id']}] 盐钠往返偏差：{mg} mg 折回 {back:.1f} mg")
+                errs.append(
+                    f"sodium[{it['id']}] 盐钠往返偏差：{mg} mg 折回 {back:.1f} mg"
+                )
 
-    return errs, f"{len(sodium['items'])} 项调料，按 1 g 盐 = {rules.SALT_TO_SODIUM} mg 钠往返核对"
+    return (
+        errs,
+        f"{len(sodium['items'])} 项调料，按 1 g 盐 = {rules.SALT_TO_SODIUM} mg 钠往返核对",
+    )
 
 
 def check_price():
     """价格表与采购表的闭合，判据在 price.py 里。"""
     errs = price.check()
+    if errs:
+        return errs, "价格表未闭合，跳过统计"
     _, priced, _ = price.indexes()
     m = price.load()
-    return errs, f"{len(priced)} 项价格、{len(m['classes'])} 个品类的渠道 / 季节 / 天气系数"
+    return (
+        errs,
+        f"{len(priced)} 项价格、{len(m['classes'])} 个品类的渠道 / 季节 / 天气系数",
+    )
 
 
 def check_shelf():
     """保鲜期字段的闭合，判据在 shelf.py 里。"""
     errs = shelf.check()
+    if errs:
+        return errs, "保鲜期字段未闭合，跳过统计"
     d = shelf.load()
     b = shelf.basis(d)
     need = sum(
@@ -219,10 +256,13 @@ def check_shelf():
         for it in d["items"]
         if shelf.effective_days(it, b) < b["weeklyWindowDays"] and shelf.freezeable(it)
     )
-    return errs, f"{len(d['items'])} 项温区、{len(shelf.RISKS)} 档风险折价，{need} 项撑不到下轮采购"
+    return (
+        errs,
+        f"{len(d['items'])} 项温区、{len(shelf.RISKS)} 档风险折价，{need} 项撑不到下轮采购",
+    )
 
 
-STAGES = (
+STAGES: tuple[tuple[str, Callable[[], tuple[list[str], str]]], ...] = (
     ("id 闭合", check_ids),
     ("计划不变式", check_plan),
     ("钠折算", check_sodium),
@@ -236,10 +276,12 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="打印 JSON")
     a = ap.parse_args(argv)
 
-    results = []
+    results: list[StageResult] = []
     for name, fn in STAGES:
         errs, detail = fn()
-        results.append({"stage": name, "ok": not errs, "detail": detail, "errors": errs})
+        results.append(
+            {"stage": name, "ok": not errs, "detail": detail, "errors": errs}
+        )
 
     ok = all(r["ok"] for r in results)
     if a.json:
@@ -249,7 +291,9 @@ def main(argv=None):
     label_w = max(query.width(r["stage"]) for r in results)
     for k, r in enumerate(results, 1):
         mark = "✓" if r["ok"] else "✗"
-        print(f"[{k}/{len(results)}] {query.pad(r['stage'], label_w)}  {mark}  {r['detail']}")
+        print(
+            f"[{k}/{len(results)}] {query.pad(r['stage'], label_w)}  {mark}  {r['detail']}"
+        )
         for e in r["errors"]:
             print(f"{' ' * (label_w + 10)}· {e}")
 

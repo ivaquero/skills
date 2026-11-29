@@ -88,4 +88,4 @@
 | 校验保鲜期字段闭合   | `python scripts/shelf.py`                |
 
 `--week` 对应 `data/plan.json` 的 `weeks[].week`，不带参数运行即为自检。
-加 `--json` 输出结构，供其他脚本消费。
+加 `--json` 输出结构，供其他脚本消费。要连价格、计划、钠一起核，跑 `python scripts/selfcheck.py`。
