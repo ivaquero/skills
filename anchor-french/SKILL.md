@@ -39,7 +39,7 @@ agent_created: true
 ```bash
 # 在技能包根目录执行
 python scripts/corner_config.py          # 加载并校验 assets/fr-corner-config.json
-python scripts/corner_skill.py           # 驱动 intake 并导出简报
+python scripts/corner_skill.py           # 驱动 intake 并导出简报（落到 $CORNER_STATE_DIR）
 python scripts/corner_bank.py check      # 校验 assets/questions/ 下全部题库
 python scripts/corner_pdf.py docs/fr-x.md # 可选：md → 朗读版 PDF（需 typst）
 python scripts/corner_audit.py           # schema / 身份 / 文档 ↔ 配置 / 纯度审计
@@ -50,7 +50,7 @@ python scripts/corner_audit.py           # schema / 身份 / 文档 ↔ 配置 /
 
 ## 交互契约（intake）
 
-用 **AskUserQuestion** 收集；编排由 `question_plan` 驱动，**逐题询问（一问一答）**。若用户在消息里已给全，可跳过对应题。
+用 **AskUserQuestion** 收集；编排由 `question_plan` 驱动，**一轮多题**：`ask_next()` 一次返回最多 `questions_max_per_call`（4）个子问题，互不依赖的题同屏问完。若用户在消息里已给全，可跳过对应题。
 
 | #  | 语义键              | 内容           | 类型 | 上限 | 依赖 | 询问方式                                                 |
 | -- | ------------------- | -------------- | ---- | ---- | ---- | -------------------------------------------------------- |
@@ -68,20 +68,22 @@ python scripts/corner_audit.py           # schema / 身份 / 文档 ↔ 配置 /
 - 选项一律**鼠标可勾选**。
 - 单题选项数超过 `constraints.ask_options_per_question`（6）时，按「每 ≤6 个一组」拆成多个子问题 ——
   同一语义键，标题标注 `（i/n）`。
+- **同屏条件**：只有选项已定型的题才会合并（`SkillConfig.options_ready()`）—— 场馆要等城市、二级语法点要等一级、语法点要等场地（推荐顺序）。
+  这些题本轮跳过，前置题落 state 后再单独问。
 - 优先用选项给出推荐，同时允许用户自定义（"Other"）。
 - **不要替用户脑补语法点**；Q4 未答则 Q5 不展开。
 - **场地先定，语法点再选**：Q1 定场地，Q4 把该场地的推荐语法点置顶并标「★ 推荐」；
   选定圆桌以外的场地后，30 题改走五站路线；三类博物馆还要再定城市与场馆（见「城市 → 场馆两级」）。先问场地是为了让推荐和选项落在同一屏，
   不是替用户拍板 —— 推荐只改顺序，不删选项。
-- **城市与场馆记着上次**：每次提交后写进 `anchor-french-location.json`，下次把那一项置顶并标「上次」——
-  只改顺序、不代答（见「记住上次：城市与场馆会落盘」）。
+- **上次选过的会置顶**：城市 / 场馆、水平、规模提交后写进 `anchor-french-memory.json`，下次把那一项置顶并标「上次」——
+  只改顺序、不代答（见「记住上次：选择会落盘」）。
 - **话题三种来源（Q7，仅圆桌逐题询问）**：
   - ① 从 `topic_pool` 题库勾选；
   - ② 选「🎲 随机选一个」，由 `random_topics()` 从题库抽取；
   - ③ 直接输入自定义话题（`allow_custom`）。
   用户若在消息里已给话题，以其为准，不再追问。
 - **非圆桌不问话题**：Q1 选定户外 / 历史博物馆 / 艺术博物馆 / 科技博物馆后，话题取该场地的默认值，
-  Q7 直接跳过（见「默认话题（非圆桌场地）」）；要换就 `submit("Q7", [...], replace=True)`。
+  Q7 直接跳过（见「默认话题（非圆桌场地）」）；要换就 `submit("topics", [...], replace=True)`。
 
 ## 按场地推荐语法点
 
@@ -118,7 +120,7 @@ Q1 定场地后，Q4 的选项按表重排：推荐项置顶，描述写成「�
 | 科技博物馆 | Technologie | 装置与原理天然接「数字生活、人工智能」 |
 
 - **派生不等于锁定**：默认值进简报，行内标「（由场地派生，可改）」；用户点名话题时
-  用 `submit("Q7", [...], replace=True)` 换掉 —— 不带 `replace` 会追加，变成两个话题。
+  用 `submit("topics", [...], replace=True)` 换掉 —— 不带 `replace` 会追加，变成两个话题。
 - **圆桌不受影响**：`table` 未声明 `topics`，Q7 照旧问，圆桌是唯一逐题问话题的场地。
 - **这张表被审计逐行比对**：`audit_scenario_topics` 核对行数、场地名与话题名，
   改配置不改正文（或反之）都会报错。
@@ -127,8 +129,8 @@ Q1 定场地后，Q4 的选项按表重排：推荐项置顶，描述写成「�
 
 ### 读取简报
 
-先读**当前工作目录**下的 `fr-corner-brief.md`（文件名见 `meta.brief_filename`，由 `scripts/corner_skill.py` 的
-`export_brief()` 落盘），从中取得：
+先读**记忆目录**（`$CORNER_STATE_DIR`，默认 `~/.workbuddy/anchor-state/`）下的 `fr-corner-brief.md`（文件名见 `meta.brief_filename`，由 `export_brief()`
+落盘；包内只读，简报不写回包），从中取得：
 
 - 水平、一 / 二级语法点
 - 话题、规模、词汇量目标
@@ -263,7 +265,7 @@ Q1 选「户外行走 / 历史博物馆 / 艺术博物馆 / 科技博物馆」�
 
 - `meta.kind` 写 `field_script`；`parts` 是**站点**不是讨论部分，
   `label` 用法文站名（`Hall d'entrée`、`Salle des cartes`）。
-- `parts` 恰好 5 项、每站 2–3 题；站点数与题量区间由 `corner_bank.py check` 对着 `field_visit` 核对。
+- `parts` 最多 5 项、每站 2–3 题（雨天可缩到四站，不能加站）；站点数与题量区间由 `corner_bank.py check` 对着 `field_visit` 核对。
 - 三类博物馆的题库另带 `scenario` / `city` / `venue` 三段，`meta.slug` 必须正好等于文件名，
   且要能在配置的 `venues` 里查到该场馆 —— 否则同一家馆每用一次就多一份题库。
 - 观察指令与解说属主持词，**不入题库**；题库只存讨论题，`dump` / `verify` 的用法与圆桌完全一致。
@@ -291,18 +293,22 @@ Q1 选「户外行走 / 历史博物馆 / 艺术博物馆 / 科技博物馆」�
 slug 化标签命名（`museum-vienne-kunsthistorisches-museum.json`），命名规则只此一条。
 圆桌与户外不问这两级，路径不变。
 
-#### 记住上次：城市与场馆会落盘
+#### 记住上次：选择会落盘
 
-每次提交城市 / 场馆后，`SkillSession.submit()` 把这一对写进用户目录的 `anchor-french-location.json`
-（目录默认 `~/.workbuddy/anchor-state/`，用 `$CORNER_STATE_DIR` 可改）。下次再问到这两题，
-那一项排在最前、备注写成「上次 · …」。
+每次提交城市 / 场馆、水平、规模后，`SkillSession.submit()` 把选择写进用户目录的
+`anchor-french-memory.json`（目录默认 `~/.workbuddy/anchor-state/`，用 `$CORNER_STATE_DIR` 可改）。
+下次再问到同一些题，那一项排在最前、备注写成「上次 · …」。
 
 - **只置顶、不代答**：与「★ 推荐」同一条纪律 —— 顺序变了、备注多了，题照问、答照收。
 - **记忆落在包外**：`assets/` 里不出现状态文件。整包会被同步到宿主技能目录，把某台机器的
-  偏好当资产带走不合适；`corner_audit.py` 对「正文没写落点」与「包内多出状态文件」两头都报。
+  偏好当资产带走不合适；`corner_audit.py` 对「正文没写落点」与「包内多出状态 / 简报文件」两头都报。
 - **换城市就作废**：旧场馆属于上一个城市，不会跨城置顶。
+- **按场地分桶**：水平与规模只在同一场地类型下置顶，换了场地就不掺和。语法点已有「★ 推荐」
+  占着置顶位、话题在 state 里存的是标签而不是 id，这两处刻意不记。
 - **自填值也记得**：没有配置 id 时按标签造一个合成选项置顶，题库文件名届时走 slug 化。
-- **坏文件当没记**：缺失、截断、旧版本一律读成空记忆，不拦流程；写不进去也只当没记。
+- **坏文件当没记**：缺失、截断、更高版本一律读成空记忆，不拦流程；旧名 `-location.json` 仍会读，
+  下次写盘自然迁到新名；写不进去也只当没记。
+- **简报也在这里**：`export_brief()` 默认写到同一目录，显式给包内路径直接报错。
 - **演示与自检不写真实记忆**：`python scripts/corner_skill.py` 会把记忆目录指到临时区 ——
   它模拟的是「选首选项」，不该替你记下一个没被选过的城市。
 
@@ -327,12 +333,13 @@ slug 化标签命名（`museum-vienne-kunsthistorisches-museum.json`），命名
 
 都是这套包与它自己闸门的实际行为，不是偏好。发现一个加一个，写成「现象 → 原因 → 对策」。
 
-- **演示模式会把简报写进当前工作目录。**
-  现象：跑 `python scripts/corner_skill.py`（不带 `selftest`）后，当前目录多出一份
-  `fr-corner-brief.md`。
-  原因：`export_brief()` 按 `Path.cwd()` 落盘 —— 包目录要能整体复制进宿主的技能目录，
-  运行产物不能写回包内。
-  对策：只想看演示就换到临时目录跑，或跑 `selftest`（它在导出前退出，不落盘）。
+- **简报默认写到记忆目录，不写当前工作目录。**
+  现象：跑 `python scripts/corner_skill.py` 后，包目录里不再多出 `fr-corner-brief.md`；
+  它在 `~/.workbuddy/anchor-state/`（或 `$CORNER_STATE_DIR`）下。
+  原因：`export_brief()` 原先按 `Path.cwd()` 落盘，而正文让你「在技能包根目录执行」——
+  默认路径正好写进包内；包会被整体同步到宿主技能目录，运行产物不能留在里面。
+  对策：要指定位置就 `export_brief("/abs/path.md")`；给包内路径会直接抛 `ConfigError`，
+  不会悄悄写进去。
 - **`corner_audit.py` 只能当文件执行，不能被 import。**
   现象：`import scripts.corner_audit` 报 `No module named 'corner_config'`。
   原因：脚本用同目录平级导入，只有直接执行脚本文件时，解释器才会把 `scripts/` 放进
@@ -477,7 +484,7 @@ slug 化标签命名（`museum-vienne-kunsthistorisches-museum.json`），命名
 
 ## 篇幅说明
 
-本文档 491 行 / 估算 ~9.5k token，超「5000 token / 500 行」的软门槛。**不拆的理由：附录 A 是审计的比对基准。**
+本文档 498 行 / 估算 ~10.7k token，超「5000 token / 500 行」的软门槛。**不拆的理由：附录 A 是审计的比对基准。**
 `corner_audit.py` 把正文里的取值与 `assets/fr-corner-config.json` 逐条对照，附录 A 的表格正是被对照的那一份；
 搬进 `references/` 之后审计扫不到，等于拆掉「配置改了、正文没跟上」的唯一拦截点。可下沉的已经下沉：
 「按语法点的题型骨架」在 `references/corner-architecture.md`，风格约定只保留可判定的条目；

@@ -108,16 +108,16 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `$schema`            | string                            | 本目录内 JSON Schema（`corner-config.schema.v1.json`）的相对路径，供编辑器做补全与实时校验；审计会校验它能解析到真实文件                                               |
 | `meta`               | object                            | 元信息：`skill_name` / `version` / `display_name` / `config_owner` / `source_of_truth` / `brief_filename` / `note`                                                     |
 | `constraints`        | object                            | 全局硬约束（见下）                                                                                                                                                     |
-| `grammar_points`     | object{id: {id,label,children[]}} | **`grammar_primary` → `grammar_secondary`（一级 → 二级）** 的嵌套映射，是依赖解析的核心                                                                                                           |
-| `participant_levels` | array[Option]                     | `level` 水平选项（B1/B2/C1/C2/混合）                                                                                                                                        |
-| `scales`             | array[Option]                     | `scale` 规模选项（含 people_min/max/minutes）                                                                                                                               |
+| `grammar_points`     | object{id: {id,label,children[]}} | **`grammar_primary` → `grammar_secondary`（一级 → 二级）** 的嵌套映射，是依赖解析的核心                                                                                |
+| `participant_levels` | array[Option]                     | `level` 水平选项（B1/B2/C1/C2/混合）                                                                                                                                   |
+| `scales`             | array[Option]                     | `scale` 规模选项（含 people_min/max/minutes）                                                                                                                          |
 | `topic_dimensions`   | array[Option]                     | 话题生成维度（方法论参考），含 `desc`                                                                                                                                  |
-| `topic_pool`         | array[Option]                     | `topics` 话题题库（选题库 / 🎲 随机 / 自定义来源），含 `desc`                                                                                                                |
-| `scenarios`          | array[Scenario]                   | `scenario` 场地选项（圆桌 / 户外 / 历史博物馆 / 艺术博物馆 / 科技博物馆），含 `desc`、`recommended_grammar` 与非圆桌场地的 `topics`；首项为默认场地                                        |
-| `cities`             | array[City]                       | **`city` 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                         |
-| `venues`             | array[Venue]                      | **`venue` 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                     |
-| `cities`             | array[City]                       | **`city` 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                         |
-| `venues`             | array[Venue]                      | **`venue` 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                     |
+| `topic_pool`         | array[Option]                     | `topics` 话题题库（选题库 / 🎲 随机 / 自定义来源），含 `desc`                                                                                                          |
+| `scenarios`          | array[Scenario]                   | `scenario` 场地选项（圆桌 / 户外 / 历史博物馆 / 艺术博物馆 / 科技博物馆），含 `desc`、`recommended_grammar` 与非圆桌场地的 `topics`；首项为默认场地                    |
+| `cities`             | array[City]                       | **`city` 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                     |
+| `venues`             | array[Venue]                      | **`venue` 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                |
+| `cities`             | array[City]                       | **`city` 城市**（场馆两级定位的第一级）：`id` / `label` / `note`；未收录城市由 `allow_custom` 兜底                                                                     |
+| `venues`             | array[Venue]                      | **`venue` 场馆**：`id` / `scenario` / `city` / `label` / `note`，三段一起决定题库文件名                                                                                |
 | `field_visit`        | object                            | 实地场景参数：`applies_to` / `stations` / `minutes_per_station` / `questions_per_station` / `station_rhythm[]` / `time_allocation[]`；整键缺省即未启用                 |
 | `time_allocation`    | array[TimeSlot]                   | 固定 90 分钟环节分配（phase/label/pct/minutes）                                                                                                                        |
 | `vocab_targets`      | object{level:[min,max]}           | 各水平生词量区间                                                                                                                                                       |
@@ -182,7 +182,7 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 | `id`               | 问题编号（Q1–Q6），仅用于展示与日志                                                                                                       |
 | `key`              | **语义键**，写入 `SkillSession.answers` 的索引（如 `grammar_primary`）                                                                    |
 | `order`            | 提问顺序                                                                                                                                  |
-| `ask`              | 是否向用户提问（`false`=自动产出，如 auto_recommend 的话题题）                                                                               |
+| `ask`              | 是否向用户提问（`false`=自动产出，如 auto_recommend 的话题题）                                                                            |
 | `type`             | `multi` / `single`                                                                                                                        |
 | `title` / `header` | 展示标题 / 工具分组标签                                                                                                                   |
 | `source`           | 选项来源表达式：`scenarios` / `grammar_points(keys)` / `grammar_points[chosen].children` / `participant_levels` / `scales` / `topic_pool` |
@@ -253,24 +253,24 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 
 ### 顶层键的消费方
 
-| JSON 顶层键          | 内容                                                                                  | 消费方 / 对应章节                                      |
-| -------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `meta`               | 技能名、版本、简报文件名                                                              | `scripts/corner_skill.py` 落盘命名                     |
-| `constraints`        | 人数、时长、选项上限、分组大小、提示词条数                                            | 校验 / SKILL.md「交互契约」的选项分组规则              |
-| `grammar_points`     | 一级章节 → 二级条目树                                                                 | `grammar_primary`、`grammar_secondary`                                                 |
-| `participant_levels` | 水平档位（含「混合」）                                                                | `level`                                                     |
-| `scales`             | 规模（人数区间 + 总时长）                                                             | `scale`、时间分配校验                                       |
-| `topic_dimensions`   | 三个通用生活维度                                                                      | SKILL.md「话题生成方法」                               |
-| `topic_pool`         | 话题题库（可选题库 / 🎲 随机一个 / 自定义输入）                                       | `topics`                                                     |
+| JSON 顶层键          | 内容                                                                                  | 消费方 / 对应章节                                                      |
+| -------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `meta`               | 技能名、版本、简报文件名                                                              | `scripts/corner_skill.py` 落盘命名                                     |
+| `constraints`        | 人数、时长、选项上限、分组大小、提示词条数                                            | 校验 / SKILL.md「交互契约」的选项分组规则                              |
+| `grammar_points`     | 一级章节 → 二级条目树                                                                 | `grammar_primary`、`grammar_secondary`                                 |
+| `participant_levels` | 水平档位（含「混合」）                                                                | `level`                                                                |
+| `scales`             | 规模（人数区间 + 总时长）                                                             | `scale`、时间分配校验                                                  |
+| `topic_dimensions`   | 三个通用生活维度                                                                      | SKILL.md「话题生成方法」                                               |
+| `topic_pool`         | 话题题库（可选题库 / 🎲 随机一个 / 自定义输入）                                       | `topics`                                                               |
 | `scenarios`          | 场地选项（圆桌 / 户外 / 博物馆 / 艺术馆 / 科技馆）+ 推荐语法点 / 默认话题             | `scenario`、语法点题排序、话题题跳过、简报「场景」「推荐」「话题」三行 |
-| `cities`             | 城市列表（两级定位第一级）                                                            | `city`、简报「城市」行、题库文件名中段                     |
-| `venues`             | 场馆列表（类型 × 城市）                                                               | `venue`、`venue_bank_slug()`、题库 `meta` 核对              |
-| `field_visit`        | 站点数、单站时长、每站题量、站内节奏、环节分配                                        | 实地场景的时间表与题库校验                             |
-| `time_allocation`    | 环节占比与分钟数                                                                      | 简报、SKILL.md「环节时间分配与规模备注」               |
-| `vocab_targets`      | 各水平词汇量区间                                                                      | 简报、SKILL.md「生成生词表」                           |
-| `exam`               | DELE 等级、标注规则、rubric                                                           | 简报、SKILL.md「30 题生成规则」                        |
-| `question_plan`      | 提问编排（顺序 / 类型 / 依赖 / 上限 / 模式）                                          | intake 状态机、SKILL.md「交互契约」                    |
-| `style`              | 纯西文、无 `---`、输出路径模板、POS 分组、阶段名、i18n 文案                           | 简报渲染、SKILL.md「风格约定」                         |
+| `cities`             | 城市列表（两级定位第一级）                                                            | `city`、简报「城市」行、题库文件名中段                                 |
+| `venues`             | 场馆列表（类型 × 城市）                                                               | `venue`、`venue_bank_slug()`、题库 `meta` 核对                         |
+| `field_visit`        | 站点数、单站时长、每站题量、站内节奏、环节分配                                        | 实地场景的时间表与题库校验                                             |
+| `time_allocation`    | 环节占比与分钟数                                                                      | 简报、SKILL.md「环节时间分配与规模备注」                               |
+| `vocab_targets`      | 各水平词汇量区间                                                                      | 简报、SKILL.md「生成生词表」                                           |
+| `exam`               | DELE 等级、标注规则、rubric                                                           | 简报、SKILL.md「30 题生成规则」                                        |
+| `question_plan`      | 提问编排（顺序 / 类型 / 依赖 / 上限 / 模式）                                          | intake 状态机、SKILL.md「交互契约」                                    |
+| `style`              | 纯西文、无 `---`、输出路径模板、POS 分组、阶段名、i18n 文案                           | 简报渲染、SKILL.md「风格约定」                                         |
 
 ## 解析层 `scripts/corner_config.py`
 
@@ -295,30 +295,30 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 
 返回 **`SkillConfig`** 实例，对外暴露稳定查询 API（返回值均为普通 Python 对象）：
 
-| API                                                                       | 返回                                                                         |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `primary_grammar_options()`                                               | `list[Option]` —— 语法点选项（`grammar_primary`）                                                    |
-| `secondary_grammar_options(primary_ids)`                                  | `list[Option]` —— 二级条目（依赖 `grammar_primary`，去重）                                        |
-| `level_options()` / `scale_options()` / `topic_options()`                 | `list[Option]`；`topic_options()` 亦可作为 `source: "topic_dimensions"` 使用 |
+| API                                                                       | 返回                                                                            |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `primary_grammar_options()`                                               | `list[Option]` —— 语法点选项（`grammar_primary`）                               |
+| `secondary_grammar_options(primary_ids)`                                  | `list[Option]` —— 二级条目（依赖 `grammar_primary`，去重）                      |
+| `level_options()` / `scale_options()` / `topic_options()`                 | `list[Option]`；`topic_options()` 亦可作为 `source: "topic_dimensions"` 使用    |
 | `city_options(scenario, memory=None)` / `venue_options(..., memory=None)` | `list[Option]` —— 城市 / 场馆选项（场馆按城市过滤，无同城项时回落到该类型全部） |
-| `venue_bank_slug(scenario, city, venue)`                                  | 题库文件名（类型-城市-场馆）；自填值 slug 化                                 |
-| `question_applies(q, state)`                                              | `ask_if` 判据：这题在当前 state 下问不问                                     |
-| `label_of_city(id)` / `label_of_venue(id)`                                | id → 展示标签                                                                |
-| `load_memory(path=None)`                                         | 读记忆文件；缺失 / 坏 JSON / 旧版本一律返回空记忆，不抛异常                  |
-| `save_memory(mem, path=None)`                                    | 原子写入 `memory_path()`；返回是否成功，失败不抛                              |
-| `remember_location(mem, *, scenario, city, venue)`                        | 并入一次选择（换城市则清掉该场景旧场馆），返回新实例                         |
-| `memory_path()` / `state_dir()`                                            | 记忆文件与目录（`$CORNER_STATE_DIR` 可改道）                                 |
-| `auto_recommend_choices(q, state) -> list[str]`                           | 为 `ask=false` 节点生成自动推荐值（topic 源走随机推荐，其它源取前 N 个候选） |
-| `vocab_range(level) -> (min,max)`                                         | 生词量区间                                                                   |
-| `time_slots() -> list[TimeSlot]`                                          | 环节时间分配                                                                 |
-| `next_question(state) -> QuestionSpec \| None`                            | intake 下一题（含 auto_recommend 节点）                                      |
-| `build_ask_payload(state) -> list[dict]`                                  | AskUserQuestion 兼容负载（含 ≤5 分组）                                       |
-| `topic_pool_options() -> list[Option]`                                    | `topics` 题库选项（不含随机哨兵）                                                  |
-| `random_topics(count=1, exclude=None) -> list[str]`                       | 从题库随机抽取话题标签（避开 exclude）                                       |
-| `expand_choices(choices) -> list[str]`                                    | 哨兵→随机话题、题库 id→label、自定义文本原样保留                             |
-| `build_markdown_brief(answers) -> str`                                    | **Markdown 简报（交给 skill 主体读取）**，文案全部取自 `style.i18n`          |
-| `label_of_level(id)` / `label_of_scale(id)`                               | id → 展示标签                                                                |
-| `scenario_topics(sid)` / `derive_scenario_answers()`                      | 场地默认话题；派生值只填空位，state 里写过话题即跳过                         |
+| `venue_bank_slug(scenario, city, venue)`                                  | 题库文件名（类型-城市-场馆）；自填值 slug 化                                    |
+| `question_applies(q, state)`                                              | `ask_if` 判据：这题在当前 state 下问不问                                        |
+| `label_of_city(id)` / `label_of_venue(id)`                                | id → 展示标签                                                                   |
+| `load_memory(path=None)`                                                  | 读记忆文件；缺失 / 坏 JSON / 旧版本一律返回空记忆，不抛异常                     |
+| `save_memory(mem, path=None)`                                             | 原子写入 `memory_path()`；返回是否成功，失败不抛                                |
+| `remember_location(mem, *, scenario, city, venue)`                        | 并入一次选择（换城市则清掉该场景旧场馆），返回新实例                            |
+| `memory_path()` / `state_dir()`                                           | 记忆文件与目录（`$CORNER_STATE_DIR` 可改道）                                    |
+| `auto_recommend_choices(q, state) -> list[str]`                           | 为 `ask=false` 节点生成自动推荐值（topic 源走随机推荐，其它源取前 N 个候选）    |
+| `vocab_range(level) -> (min,max)`                                         | 生词量区间                                                                      |
+| `time_slots() -> list[TimeSlot]`                                          | 环节时间分配                                                                    |
+| `next_question(state) -> QuestionSpec \| None`                            | intake 下一题（含 auto_recommend 节点）                                         |
+| `build_ask_payload(state) -> list[dict]`                                  | AskUserQuestion 兼容负载（含 ≤5 分组）                                          |
+| `topic_pool_options() -> list[Option]`                                    | `topics` 题库选项（不含随机哨兵）                                               |
+| `random_topics(count=1, exclude=None) -> list[str]`                       | 从题库随机抽取话题标签（避开 exclude）                                          |
+| `expand_choices(choices) -> list[str]`                                    | 哨兵→随机话题、题库 id→label、自定义文本原样保留                                |
+| `build_markdown_brief(answers) -> str`                                    | **Markdown 简报（交给 skill 主体读取）**，文案全部取自 `style.i18n`             |
+| `label_of_level(id)` / `label_of_scale(id)`                               | id → 展示标签                                                                   |
+| `scenario_topics(sid)` / `derive_scenario_answers()`                      | 场地默认话题；派生值只填空位，state 里写过话题即跳过                            |
 
 > 上面是 `SkillConfig`（corner_config.py）的查询 API。
 > 下方 `SkillSession`（corner_skill.py）的公开方法见「交互收集」与「导出简报」。其中 `preview_brief()` 返回与
@@ -331,11 +331,11 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
 
 城市 / 场馆与「上次选的选项」记在包外的一个 JSON 里，下次把那一项置顶并标「上次」。
 
-| 项     | 值                                                                              |
-| ------ | ------------------------------------------------------------------------------- |
-| 目录   | `$CORNER_STATE_DIR`；未设时 `~/.workbuddy/anchor-state/`                        |
-| 文件   | `<SKILL_NAME>-memory.json`，一个包一份，同族语言包互不覆盖                      |
-| 写入方 | `SkillSession.submit()`：来源为 `cities` / `venues` 的题，以及 `level` / `scale` |
+| 项     | 值                                                                                 |
+| ------ | ---------------------------------------------------------------------------------- |
+| 目录   | `$CORNER_STATE_DIR`；未设时 `~/.workbuddy/anchor-state/`                           |
+| 文件   | `<SKILL_NAME>-memory.json`，一个包一份，同族语言包互不覆盖                         |
+| 写入方 | `SkillSession.submit()`：来源为 `cities` / `venues` 的题，以及 `level` / `scale`   |
 | 读取方 | `city_options()` / `venue_options()` / `_with_last_pick()`（`memory=None` 时读盘） |
 
 结构（`known: false` 表示用户当时自填、配置里没有这个 id；`answers` 只存配置 id）：

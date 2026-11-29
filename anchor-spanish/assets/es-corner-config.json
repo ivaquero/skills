@@ -2,7 +2,7 @@
   "$schema": "./corner-config.schema.v1.json",
   "meta": {
     "skill_name": "anchor-spanish",
-    "version": "1.10.0",
+    "version": "1.11.0",
     "display_name": "西班牙语角主持助手",
     "display_name_en": "Spanish Corner Host",
     "config_owner": "skills/anchor-spanish/SKILL.md",

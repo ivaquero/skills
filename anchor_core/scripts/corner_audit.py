@@ -359,12 +359,13 @@ def audit_reference_refs(cfg: dict, docs: dict[str, str]) -> list[str]:
     known = [str(v.get("label") or "") for v in (cfg.get("venues") or [])]
     for name, text in sorted(docs.items()):
         body = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
-        for m in sorted(set(re.findall(r"\bQ(\d+)\b", body)), key=int):
-            if f"Q{m}" not in ids:
-                fails.append(
-                    f"{tag} references/{name} 引用了不存在的题号 Q{m}；"
-                    f"现有 {ids}。题号会随加题顺延，正文请改用语义键。"
-                )
+        found = sorted(set(re.findall(r"\bQ(\d+)\b", body)), key=int)
+        stale = [m for m in found if f"Q{m}" not in ids]
+        fails.extend(
+            f"{tag} references/{name} 引用了不存在的题号 Q{m}；"
+            f"现有 {ids}。题号会随加题顺延，正文请改用语义键。"
+            for m in stale
+        )
         if name == "field-visit.md" and known:
             missing = [label for label in known if label not in body]
             if missing:

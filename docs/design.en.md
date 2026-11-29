@@ -369,9 +369,11 @@ They are the same package ported to two languages, so they share a file layout (
 
 Host kit for a French conversation circle, tagged against DELF / DALF (B1–C2). The question
 plan runs eight questions — site, city and venue (the three museum sites only; the city
-defaults to IP geolocation, and the last pair is floated back to the top), first-level grammar (up to two, with that site's picks floated
+defaults to IP geolocation, and the last city and venue are floated back to the top, and so are the last level and group size), first-level grammar (up to two, with that site's picks floated
 to the top), second-level grammar derived from it, participant level, topic, and group size.
 The topic question offers three routes: pick from the pool, take a random one, or type your own.
+Independent questions (grammar, level, group size) share one round; a dependent one (venue after
+city, second-level grammar after first-level) waits until its input is in state.
 The topic question only appears at the round table: pick outdoor, the history, art or
 science museum and the topic comes from that site's default (`scenarios[].topics`),
 flagged as derived in the brief.
@@ -391,7 +393,7 @@ flowchart TD
     Q7 -->|from the pool| Q8
     Q7 -->|a random one| Q8
     Q7 -->|your own| Q8
-    Q8["Q8 group size"] --> B["corner_skill.py exports fr-corner-brief.md"]
+    Q8["Q8 group size"] --> B["corner_skill.py exports fr-corner-brief.md into the state dir"]
     B --> C["Read the brief, never re-ask what it already fixes"]
     C --> D["One page of host script: 30 questions in 3 parts indoors, 5 stations of 2-3 elsewhere"]
     D --> E["3–5 hint words on their own line under each question"]
@@ -421,7 +423,7 @@ flowchart TD
     Q7 -->|from the pool| Q8
     Q7 -->|a random one| Q8
     Q7 -->|your own| Q8
-    Q8["Q8 group size"] --> B["corner_skill.py exports es-corner-brief.md"]
+    Q8["Q8 group size"] --> B["corner_skill.py exports es-corner-brief.md into the state dir"]
     B --> C["Read the brief, never re-ask what it already fixes"]
     C --> D["One page of host script: 30 questions in 3 parts indoors, 5 stations of 2-3 elsewhere"]
     D --> E["3–5 hint words on their own line under each question"]

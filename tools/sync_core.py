@@ -83,9 +83,7 @@ def asset_files() -> list[Path]:
 
 def pairs() -> list[tuple[Path, str]]:
     """(主源文件, 包内子目录) 清单：引擎进 scripts/，schema 进 assets/。"""
-    return [(p, SCRIPTS) for p in engine_files()] + [
-        (p, ASSETS) for p in asset_files()
-    ]
+    return [(p, SCRIPTS) for p in engine_files()] + [(p, ASSETS) for p in asset_files()]
 
 
 def forks() -> list[Path]:
@@ -173,7 +171,8 @@ def _summary() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="sync_core", description="anchor 引擎 + schema：主源 -> 各语言包（默认写盘）"
+        prog="sync_core",
+        description="anchor 引擎 + schema：主源 -> 各语言包（默认写盘）",
     )
     parser.add_argument(
         "--check", action="store_true", help="只比对不写盘；有漂移退出 1"

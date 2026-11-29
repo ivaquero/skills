@@ -441,7 +441,11 @@ def _primary_phase(cfg, kind: str) -> tuple[str, str]:
     labels = cfg.style.get("phase_labels", {}) or {}
     if kind == "field_script":
         slots = [
-            (str(s["phase"]), str(s.get("label") or s["phase"]), int(s.get("minutes") or 0))
+            (
+                str(s["phase"]),
+                str(s.get("label") or s["phase"]),
+                int(s.get("minutes") or 0),
+            )
             for s in (cfg.field_visit.get("time_allocation") or [])
         ]
     else:
@@ -469,7 +473,11 @@ def build_skeleton(
             f"slug {slug!r} 只能由小写字母 / 数字 / 连字符 / 中日韩字符组成"
         )
     venue = next(
-        (v for v in cfg.venues if cfg.venue_bank_slug(v.scenario, v.city, v.id) == slug),
+        (
+            v
+            for v in cfg.venues
+            if cfg.venue_bank_slug(v.scenario, v.city, v.id) == slug
+        ),
         None,
     )
     pool = {o.id: o.label for o in cfg.topic_pool}
@@ -485,7 +493,9 @@ def build_skeleton(
         topic_id, label = None, slug
 
     levels = [
-        str(lv) for lv in cfg.exam.get("levels", []) if "→" not in str(lv) and "->" not in str(lv)
+        str(lv)
+        for lv in cfg.exam.get("levels", [])
+        if "→" not in str(lv) and "->" not in str(lv)
     ]
     bands = [LEVEL_BANDS.findall(lv) for lv in levels]
     flat = [b[0] for b in bands if b]
@@ -530,7 +540,7 @@ def build_skeleton(
             "title": label,
             "source_doc": f"docs/{LANG}-{slug}.md",
             "source_title": f"{SKILL_NAME} — {label}",
-            "extracted_on": date.today().isoformat(),
+            "extracted_on": date.today().isoformat(),  # noqa: DTZ011 —— 抄录日期按本地日历记
             "exam_family": "/".join(families),
             "levels": levels,
             "level_span": span,
@@ -792,9 +802,7 @@ def main(argv: list[str] | None = None) -> int:
             return _report([str(exc)], "", code=2)
         target = assets_dir() / QUESTIONS_DIRNAME / f"{slug}.json"
         if target.exists() and "--force" not in rest:
-            return _report(
-                [f"{target.name} 已存在；确认覆盖就加 --force"], "", code=2
-            )
+            return _report([f"{target.name} 已存在；确认覆盖就加 --force"], "", code=2)
         target.parent.mkdir(parents=True, exist_ok=True)
         payload = json.dumps(bank, ensure_ascii=False, indent=2).replace("\n", "\r\n")
         target.write_bytes((payload + "\r\n").encode("utf-8"))

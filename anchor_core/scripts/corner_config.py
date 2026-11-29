@@ -841,6 +841,19 @@ class SkillConfig:
                 return q.key
         return None
 
+    def options_ready(self, q: QuestionSpec, state: dict) -> bool:
+        """该题的选项此刻是否已经定型 —— 能不能和别的题拼进同一轮。
+
+        - `depends_on` 指向的键还没落 state：二级语法点、场馆都属此类；
+        - 语法点题（`grammar_points(keys)`）还要等场地：选项顺序按场地推荐重排，
+          场地没答就问，等于让用户对着旧顺序挑。
+
+        只是「能不能同屏」的判据，不影响单独提问 —— `next_question()` 不看它。
+        """
+        if q.depends_on and q.depends_on not in state:
+            return False
+        return q.source != "grammar_points(keys)" or bool(self.scenario_of(state))
+
     def scenario_of(self, state: dict) -> str:
         """当前 state 里已选的场地 id；未答返回空串。
 
@@ -1056,14 +1069,21 @@ class SkillConfig:
 
     # ─────────────── 流程 / 依赖 API ───────────────
 
-    def next_question(self, state: dict) -> QuestionSpec | None:
+    def next_question(
+        self, state: dict, skip: set[str] | None = None
+    ) -> QuestionSpec | None:
         """依据已答 state（{语义key: [choice_ids]}），返回下一个待问问题；
         全部完成（含 auto_recommend）则返回 None。
 
         注意：state 以 question_plan 的 `key`（语义键）为索引，而非 `id`，
         与 submit() 写入的键保持一致。depends_on 也引用语义键。
+
+        `skip` 是「这一轮已经拼进负载、还没回填」的语义键：`ask_next()` 一轮
+        多题时靠它推进到下一道，而不是反复拿到同一题。
         """
         for q in sorted(self.question_plan, key=lambda x: x.order):
+            if skip and q.key in skip:
+                continue
             if not self.question_applies(q, state):
                 continue
             if q.ask is False:
@@ -1095,6 +1115,14 @@ class SkillConfig:
         q = self.next_question(state)
         if q is None:
             return []
+        return self.payload_for(q, state)
+
+    def payload_for(self, q: QuestionSpec, state: dict) -> list[dict]:
+        """构造**指定问题**的 AskUserQuestion 负载（含 ≤5 选项分组）。
+
+        与 `build_ask_payload()` 的分工：那个取「下一题」，这个只把一道已知的题
+        渲染出来 —— `ask_next()` 一轮拼多题时要用它。
+        """
         options = self._resolve_options(q, state)
         # 兜底：next_question 返回了非空问题，但解析器算不出选项。这通常意味着
         # 运行时输入全为非法自定义、或 source/depends_on 配置错误。返回 [] 会被

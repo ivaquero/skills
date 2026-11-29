@@ -53,26 +53,48 @@ class SkillSession:
 
     # ---------- intake 流程 ----------
 
-    def ask_next(self) -> list[dict]:
-        """返回下一题的 AskUserQuestion 兼容负载；空列表表示 intake 完成。
+    def ask_next(self, *, batch: bool = True) -> list[dict]:
+        """返回这一轮的 AskUserQuestion 兼容负载；空列表表示 intake 完成。
 
         进入下一题前先落场地派生的默认话题（如「博物馆 → Lecture」）：写进 state
         后话题那一题就不再向用户提问，非圆桌场地的 intake 少问一题。
         对 ask=false 的节点（auto_recommend），自动填值并继续取下一题。
+
+        `batch=True` 时一轮拼多题，上限是 `constraints.questions_max_per_call`
+        （按子问题数算，不是按题数）。只拼**选项已定型**的题（见
+        `SkillConfig.options_ready()`）：场馆要等城市、二级语法点要等一级、语法点
+        要等场地（推荐顺序），提前渲染出来的都是一份会变的选项；这些题本轮跳过、
+        等前置题落 state 后再单问。`batch=False` 退回一问一答（调试用）。
         """
         self.config.derive_scenario_answers(self.answers)
-        nxt = self.config.next_question(self.answers)
-        if nxt is None:
-            return []
-        # 自动产出节点：以 `ask is False` 触发（与 next_question 同一判据，
-        # 不依赖 mode），由 auto_recommend_choices 依据 source 填值，不向用户提问。
-        if nxt.ask is False:
-            self.answers[nxt.key] = self.config.auto_recommend_choices(
-                nxt, self.answers
-            )
-            # 自动填值完成后，重新取下一个（真正的待问问题）
-            return self.ask_next()
-        return self.config.build_ask_payload(self.answers)
+        budget = 1 if not batch else self.config.constraints.questions_max_per_call
+        payload: list[dict] = []
+        taken: set[str] = set()
+        while len(payload) < budget:
+            nxt = self.config.next_question(self.answers, skip=taken)
+            if nxt is None:
+                break
+            # 自动产出节点：以 `ask is False` 触发（与 next_question 同一判据，
+            # 不依赖 mode），由 auto_recommend_choices 依据 source 填值，不向用户提问。
+            if nxt.ask is False:
+                self.answers[nxt.key] = self.config.auto_recommend_choices(
+                    nxt, self.answers
+                )
+                continue
+            if not self.config.options_ready(nxt, self.answers):
+                # 本轮不问，但也不该卡住后面独立的题：记进 skip 继续往下找。
+                taken.add(nxt.key)
+                continue
+            group = self.config.payload_for(nxt, self.answers)
+            # 单题自己就超预算的情况由 build_ask_payload 报错；这里只保证
+            # 「已经拼了一题」时不再叠加超限的组 —— 否则尾部选项不可达。
+            if payload and len(payload) + len(group) > budget:
+                # 这一题的组数放不进本轮：留给下一轮，不截断尾部选项。
+                taken.add(nxt.key)
+                continue
+            payload.extend(group)
+            taken.add(nxt.key)
+        return payload
 
     def submit(
         self,
@@ -104,9 +126,7 @@ class SkillSession:
         parent = question_ref.split("#", 1)[0] if "#" in question_ref else question_ref
         spec = next((q for q in self.config.question_plan if q.id == parent), None)
         if spec is None:
-            spec = next(
-                (q for q in self.config.question_plan if q.key == parent), None
-            )
+            spec = next((q for q in self.config.question_plan if q.key == parent), None)
         if spec is None:
             raise ConfigError(
                 f"未知的题目 {question_ref!r}；可用语义键 "
@@ -284,32 +304,32 @@ if __name__ == "__main__":
         `verbose=True` 逐题打印取到的分组与选择（演示用）；自检只要最终答案。
         """
         while True:
-            payload = s.ask_next()  # 一次返回当前问题的所有分组(chunk)
+            payload = s.ask_next()  # 一轮可能含多题，每题又有多个分组(chunk)
             if not payload:
                 break
-            first = payload[0]
-            if verbose:
-                print(f"· 提问 {first['id']} ({first['header']}): {first['question']}")
-            spec = next(
-                q
-                for q in s.config.question_plan
-                if q.id == first["id"].split("#", 1)[0]
-            )
-            budget = spec.max_choices or 1
-            already = len(s.answers.get(spec.key, []))
+            groups: dict[str, list[dict]] = {}
             for chunk in payload:
-                chosen = [chunk["options"][0]["value"]]
-                if already >= budget:
-                    if verbose:
-                        print(
-                            f"    · 分组 {chunk['id']} → 跳过（已达 "
-                            f"{spec.key} 上限 {budget}）"
-                        )
-                    continue
+                groups.setdefault(chunk["id"].split("#", 1)[0], []).append(chunk)
+            for parent_id, chunks in groups.items():
+                spec = next(q for q in s.config.question_plan if q.id == parent_id)
+                budget = spec.max_choices or 1
+                already = len(s.answers.get(spec.key, []))
                 if verbose:
-                    print(f"    · 分组 {chunk['id']} → 模拟选择: {chosen}")
-                s.submit(chunk["id"], chosen)
-                already += 1
+                    head = chunks[0]
+                    print(f"· 提问 {head['id']} ({head['header']}): {head['question']}")
+                for chunk in chunks:
+                    chosen = [chunk["options"][0]["value"]]
+                    if already >= budget:
+                        if verbose:
+                            print(
+                                f"    · 分组 {chunk['id']} → 跳过（已达 "
+                                f"{spec.key} 上限 {budget}）"
+                            )
+                        continue
+                    if verbose:
+                        print(f"    · 分组 {chunk['id']} → 模拟选择: {chosen}")
+                    s.submit(chunk["id"], chosen)
+                    already += 1
 
     def _qid(key: str) -> str:
         """按语义键取题号：自检不写死 Qn —— 加减问题后题号会整体顺延。"""
@@ -493,13 +513,9 @@ if __name__ == "__main__":
             probe = probes / "loc.json"
 
             # 1) 缺文件 / 坏 JSON → 空记忆且不抛：记忆坏了不能拦 intake
-            _check(
-                load_memory(probe).last_city is None, "缺失文件应读成空记忆"
-            )
+            _check(load_memory(probe).last_city is None, "缺失文件应读成空记忆")
             probe.write_text("{ 这不是 json", encoding="utf-8")
-            _check(
-                load_memory(probe).last_city is None, "坏 JSON 应读成空记忆"
-            )
+            _check(load_memory(probe).last_city is None, "坏 JSON 应读成空记忆")
 
             # 2) 往返：城市与场馆都能落盘再读回
             sid_m = mem_scen[0]
@@ -669,6 +685,30 @@ if __name__ == "__main__":
         else:
             _check(False, "未知语义键被 submit 接受")
         print("  ✓ submit 认语义键；未知键报 ConfigError")
+
+        s_b1 = SkillSession(cfg_s)
+        first = s_b1.ask_next()
+        _check(
+            first and first[0]["parent_key"] == "scenario",
+            f"首轮第一题应是场地，实为 {[p['id'] for p in first]}",
+        )
+        _check(
+            "grammar_primary" not in {p["parent_key"] for p in first},
+            "场地未答就问语法点（推荐顺序还没算出来）",
+        )
+        s_b1.submit("scenario", ["table"])
+        nxt = s_b1.ask_next()
+        keys = {p["parent_key"] for p in nxt}
+        _check(
+            {"grammar_primary", "level"} <= keys,
+            f"互不依赖的题没有合并提问：{sorted(keys)}",
+        )
+        _check(
+            len(nxt) <= cfg_s.constraints.questions_max_per_call,
+            f"一轮 {len(nxt)} 个子问题，超过 questions_max_per_call",
+        )
+        _check("grammar_secondary" not in keys, "一级点未答就问了二级条目")
+        print(f"  ✓ 一轮多题：{sorted(keys)}")
 
         scen_with_topics = [s for s in cfg_s.scenarios if s.topics]
         scen_plain = [s for s in cfg_s.scenarios if not s.topics]
