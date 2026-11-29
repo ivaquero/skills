@@ -27,7 +27,6 @@ def fmt(o):
     return json.dumps(o, ensure_ascii=False, indent=2)
 
 
-
 def dump(name, obj):
     p = OUT / name
     p.write_text(fmt(obj) + "\n", encoding="utf-8", newline="\n")

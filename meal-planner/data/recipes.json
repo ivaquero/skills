@@ -1,7 +1,14 @@
 {
   "schemaVersion": 2,
-  "generatedFrom": ["references/menu.md", "references/seasoning.md"],
-  "portabilityScale": {"3": "海外超市可直接买到全部原料，做法不受火力限制", "2": "需要亚超补充 1 项", "1": "依赖中式食材或猛火，仅作过渡"},
+  "generatedFrom": [
+    "references/menu.md",
+    "references/seasoning.md"
+  ],
+  "portabilityScale": {
+    "3": "海外超市可直接买到全部原料，做法不受火力限制",
+    "2": "需要亚超补充 1 项",
+    "1": "依赖中式食材或猛火，仅作过渡"
+  },
   "roleRule": "group=staple 记 staple；蛋白组（蛋/禽/红肉/鱼）记 main，蔬菜记 side；半成品按「每份 ≥ 350 kcal 或蛋白 ≥ 20 g」记 main，其余 side——一份披萨能当一餐，一份沙拉不能。proteinAdequate 另标每份蛋白是否达 20 g",
   "items": [
     {
@@ -10,12 +17,19 @@
       "line": "raw",
       "group": "egg",
       "ingredients": [
-        {"id": "eggs", "qty": "2 枚", "g": 100}
+        {
+          "id": "eggs",
+          "qty": "2 枚",
+          "g": 100
+        }
       ],
       "method": "蒸煎",
       "minutes": 5,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper"],
+      "seasoning": [
+        "salt",
+        "black-pepper"
+      ],
       "key": "冷锅 + 15 ml 水 + 盖盖",
       "params": "中小火 4 分钟",
       "nutrition": {
@@ -37,12 +51,18 @@
       "line": "raw",
       "group": "egg",
       "ingredients": [
-        {"id": "eggs", "qty": "2 枚", "g": 100}
+        {
+          "id": "eggs",
+          "qty": "2 枚",
+          "g": 100
+        }
       ],
       "method": "煮",
       "minutes": 8,
       "portability": 3,
-      "seasoning": ["salt"],
+      "seasoning": [
+        "salt"
+      ],
       "key": "沸水 6 分 30 秒 + 冰水 2 分钟",
       "params": "计时从重新沸腾算",
       "nutrition": {
@@ -64,12 +84,18 @@
       "line": "raw",
       "group": "egg",
       "ingredients": [
-        {"id": "eggs", "qty": "2 枚", "g": 100}
+        {
+          "id": "eggs",
+          "qty": "2 枚",
+          "g": 100
+        }
       ],
       "method": "煮",
       "minutes": 11,
       "portability": 3,
-      "seasoning": ["salt"],
+      "seasoning": [
+        "salt"
+      ],
       "key": "蛋黄边缘不发绿即为合格",
       "params": "9 分钟 + 冰水 2 分钟",
       "nutrition": {
@@ -91,13 +117,23 @@
       "line": "raw",
       "group": "egg",
       "ingredients": [
-        {"id": "eggs", "qty": "2 枚", "g": 100},
-        {"id": "tomato", "qty": "2 个", "g": 220}
+        {
+          "id": "eggs",
+          "qty": "2 枚",
+          "g": 100
+        },
+        {
+          "id": "tomato",
+          "qty": "2 个",
+          "g": 220
+        }
       ],
       "method": "炒",
       "minutes": 12,
       "portability": 3,
-      "seasoning": ["salt"],
+      "seasoning": [
+        "salt"
+      ],
       "key": "番茄先炒出沙，不加糖不加酱油",
       "params": "盐 1 g",
       "nutrition": {
@@ -119,13 +155,24 @@
       "line": "raw",
       "group": "egg",
       "ingredients": [
-        {"id": "eggs", "qty": "3 枚", "g": 150},
-        {"id": "butter", "qty": "5 g", "g": 5}
+        {
+          "id": "eggs",
+          "qty": "3 枚",
+          "g": 150
+        },
+        {
+          "id": "butter",
+          "qty": "5 g",
+          "g": 5
+        }
       ],
       "method": "低温炒",
       "minutes": 6,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper"],
+      "seasoning": [
+        "salt",
+        "black-pepper"
+      ],
       "key": "全程小火，离火收尾",
       "params": "—",
       "nutrition": {
@@ -147,12 +194,20 @@
       "line": "raw",
       "group": "poultry",
       "ingredients": [
-        {"id": "chicken-breast", "qty": "1 餐份", "g": 137}
+        {
+          "id": "chicken-breast",
+          "qty": "1 餐份",
+          "g": 137
+        }
       ],
       "method": "煎",
       "minutes": 15,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "black-pepper",
+        "olive-oil"
+      ],
       "key": "拍至 1.5 cm，静置 5 分钟",
       "params": "中火 4 分钟 + 翻面 3 分钟",
       "nutrition": {
@@ -174,13 +229,25 @@
       "line": "raw",
       "group": "poultry",
       "ingredients": [
-        {"id": "chicken-thigh", "qty": "1–2 只", "g": 112},
-        {"id": "lemon", "qty": "半个", "g": 50}
+        {
+          "id": "chicken-thigh",
+          "qty": "1–2 只",
+          "g": 112
+        },
+        {
+          "id": "lemon",
+          "qty": "半个",
+          "g": 50
+        }
       ],
       "method": "烤",
       "minutes": 30,
       "portability": 3,
-      "seasoning": ["salt", "dried-thyme", "black-pepper"],
+      "seasoning": [
+        "salt",
+        "dried-thyme",
+        "black-pepper"
+      ],
       "key": "200 ℃，皮朝上不翻面",
       "params": "带骨 25 分钟",
       "nutrition": {
@@ -202,13 +269,26 @@
       "line": "raw",
       "group": "poultry",
       "ingredients": [
-        {"id": "chicken-breast", "qty": "1 餐份", "g": 137},
-        {"id": "salad-kit", "qty": "1 袋", "g": 175}
+        {
+          "id": "chicken-breast",
+          "qty": "1 餐份",
+          "g": 137
+        },
+        {
+          "id": "salad-kit",
+          "qty": "1 袋",
+          "g": 175
+        }
       ],
       "method": "煮 + 拌",
       "minutes": 20,
       "portability": 3,
-      "seasoning": ["salt", "lemon", "olive-oil", "black-pepper"],
+      "seasoning": [
+        "salt",
+        "lemon",
+        "olive-oil",
+        "black-pepper"
+      ],
       "key": "关火焖 12 分钟更嫩",
       "params": "—",
       "nutrition": {
@@ -230,12 +310,19 @@
       "line": "raw",
       "group": "poultry",
       "ingredients": [
-        {"id": "chicken-thigh", "qty": "1 块去骨", "g": 130}
+        {
+          "id": "chicken-thigh",
+          "qty": "1 块去骨",
+          "g": 130
+        }
       ],
       "method": "煎",
       "minutes": 15,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper"],
+      "seasoning": [
+        "salt",
+        "black-pepper"
+      ],
       "key": "皮朝下先煎，压平",
       "params": "中火 5 + 4 分钟",
       "nutrition": {
@@ -257,14 +344,30 @@
       "line": "raw",
       "group": "poultry",
       "ingredients": [
-        {"id": "chicken-thigh", "qty": "2 只", "g": 150},
-        {"id": "onion", "qty": "1 个", "g": 150},
-        {"id": "carrot", "qty": "1 根", "g": 80}
+        {
+          "id": "chicken-thigh",
+          "qty": "2 只",
+          "g": 150
+        },
+        {
+          "id": "onion",
+          "qty": "1 个",
+          "g": 150
+        },
+        {
+          "id": "carrot",
+          "qty": "1 根",
+          "g": 80
+        }
       ],
       "method": "炖",
       "minutes": 30,
       "portability": 3,
-      "seasoning": ["paprika", "cumin", "salt"],
+      "seasoning": [
+        "paprika",
+        "cumin",
+        "salt"
+      ],
       "key": "咖喱粉代替咖喱块（块含钠糖）",
       "params": "—",
       "nutrition": {
@@ -286,13 +389,24 @@
       "line": "raw",
       "group": "poultry",
       "ingredients": [
-        {"id": "chicken-thigh", "qty": "2 只", "g": 150},
-        {"id": "ginger", "qty": "1 块", "g": 15}
+        {
+          "id": "chicken-thigh",
+          "qty": "2 只",
+          "g": 150
+        },
+        {
+          "id": "ginger",
+          "qty": "1 块",
+          "g": 15
+        }
       ],
       "method": "浸煮",
       "minutes": 25,
       "portability": 2,
-      "seasoning": ["salt", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "olive-oil"
+      ],
       "key": "需姜葱，蘸料用盐 + 油",
       "params": "水微沸 20 分钟",
       "nutrition": {
@@ -314,12 +428,20 @@
       "line": "raw",
       "group": "red-meat",
       "ingredients": [
-        {"id": "pork-tenderloin", "qty": "1 餐份", "g": 112}
+        {
+          "id": "pork-tenderloin",
+          "qty": "1 餐份",
+          "g": 112
+        }
       ],
       "method": "煎",
       "minutes": 15,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "black-pepper",
+        "olive-oil"
+      ],
       "key": "干式盐渍 30 分钟",
       "params": "中火 3 + 2 分钟，静置 3 分钟",
       "nutrition": {
@@ -341,14 +463,30 @@
       "line": "raw",
       "group": "red-meat",
       "ingredients": [
-        {"id": "ground-beef", "qty": "1 餐份", "g": 100},
-        {"id": "tomato", "qty": "2 个", "g": 220},
-        {"id": "onion", "qty": "半个", "g": 75}
+        {
+          "id": "ground-beef",
+          "qty": "1 餐份",
+          "g": 100
+        },
+        {
+          "id": "tomato",
+          "qty": "2 个",
+          "g": 220
+        },
+        {
+          "id": "onion",
+          "qty": "半个",
+          "g": 75
+        }
       ],
       "method": "炖",
       "minutes": 25,
       "portability": 3,
-      "seasoning": ["salt", "dried-oregano", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "dried-oregano",
+        "olive-oil"
+      ],
       "key": "肉末炒到出油再下番茄",
       "params": "煮 10 分钟",
       "nutrition": {
@@ -370,12 +508,20 @@
       "line": "raw",
       "group": "red-meat",
       "ingredients": [
-        {"id": "pork-tenderloin", "qty": "1 块", "g": 200}
+        {
+          "id": "pork-tenderloin",
+          "qty": "1 块",
+          "g": 200
+        }
       ],
       "method": "烤",
       "minutes": 25,
       "portability": 3,
-      "seasoning": ["salt", "dried-thyme", "black-pepper"],
+      "seasoning": [
+        "salt",
+        "dried-thyme",
+        "black-pepper"
+      ],
       "key": "200 ℃，中心 63 ℃",
       "params": "20–25 分钟",
       "nutrition": {
@@ -397,13 +543,25 @@
       "line": "raw",
       "group": "red-meat",
       "ingredients": [
-        {"id": "ground-beef", "qty": "1 餐份", "g": 100},
-        {"id": "onion", "qty": "1 个", "g": 150}
+        {
+          "id": "ground-beef",
+          "qty": "1 餐份",
+          "g": 100
+        },
+        {
+          "id": "onion",
+          "qty": "1 个",
+          "g": 150
+        }
       ],
       "method": "快炒",
       "minutes": 12,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "black-pepper",
+        "olive-oil"
+      ],
       "key": "牛肉先滑油再回锅",
       "params": "—",
       "nutrition": {
@@ -425,13 +583,23 @@
       "line": "raw",
       "group": "red-meat",
       "ingredients": [
-        {"id": "ground-beef", "qty": "50 g", "g": 50},
-        {"id": "eggs", "qty": "2 枚", "g": 100}
+        {
+          "id": "ground-beef",
+          "qty": "50 g",
+          "g": 50
+        },
+        {
+          "id": "eggs",
+          "qty": "2 枚",
+          "g": 100
+        }
       ],
       "method": "蒸",
       "minutes": 18,
       "portability": 3,
-      "seasoning": ["salt"],
+      "seasoning": [
+        "salt"
+      ],
       "key": "水蛋比 2:1，过筛去泡",
       "params": "水开 12 分钟",
       "nutrition": {
@@ -453,12 +621,20 @@
       "line": "raw",
       "group": "fish",
       "ingredients": [
-        {"id": "salmon", "qty": "1 块", "g": 175}
+        {
+          "id": "salmon",
+          "qty": "1 块",
+          "g": 175
+        }
       ],
       "method": "煎",
       "minutes": 10,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper", "lemon"],
+      "seasoning": [
+        "salt",
+        "black-pepper",
+        "lemon"
+      ],
       "key": "皮朝下 4 分钟不动",
       "params": "翻面 1 分钟",
       "nutrition": {
@@ -480,13 +656,25 @@
       "line": "raw",
       "group": "fish",
       "ingredients": [
-        {"id": "seasoned-fish", "qty": "1 块", "g": 150},
-        {"id": "lemon", "qty": "半个", "g": 50}
+        {
+          "id": "seasoned-fish",
+          "qty": "1 块",
+          "g": 150
+        },
+        {
+          "id": "lemon",
+          "qty": "半个",
+          "g": 50
+        }
       ],
       "method": "烤",
       "minutes": 20,
       "portability": 3,
-      "seasoning": ["salt", "dried-thyme", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "dried-thyme",
+        "olive-oil"
+      ],
       "key": "包锡纸 + 柠檬 + 香草",
       "params": "200 ℃ 15 分钟",
       "nutrition": {
@@ -508,12 +696,20 @@
       "line": "raw",
       "group": "fish",
       "ingredients": [
-        {"id": "seasoned-fish", "qty": "1 块", "g": 150}
+        {
+          "id": "seasoned-fish",
+          "qty": "1 块",
+          "g": 150
+        }
       ],
       "method": "蒸",
       "minutes": 12,
       "portability": 3,
-      "seasoning": ["salt", "ginger", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "ginger",
+        "olive-oil"
+      ],
       "key": "水开上锅",
       "params": "8 分钟",
       "nutrition": {
@@ -535,12 +731,20 @@
       "line": "raw",
       "group": "fish",
       "ingredients": [
-        {"id": "frozen-shrimp", "qty": "1 份", "g": 100}
+        {
+          "id": "frozen-shrimp",
+          "qty": "1 份",
+          "g": 100
+        }
       ],
       "method": "煎",
       "minutes": 8,
       "portability": 3,
-      "seasoning": ["salt", "garlic", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "garlic",
+        "olive-oil"
+      ],
       "key": "解冻后彻底擦干",
       "params": "中火 2 分钟/面",
       "nutrition": {
@@ -562,12 +766,19 @@
       "line": "raw",
       "group": "vegetable",
       "ingredients": [
-        {"id": "broccoli", "qty": "半颗", "g": 160}
+        {
+          "id": "broccoli",
+          "qty": "半颗",
+          "g": 160
+        }
       ],
       "method": "焯",
       "minutes": 6,
       "portability": 3,
-      "seasoning": ["salt", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "olive-oil"
+      ],
       "key": "90 秒 + 冰水",
       "params": "水里少量盐，不影响钠摄入",
       "nutrition": {
@@ -589,14 +800,30 @@
       "line": "raw",
       "group": "vegetable",
       "ingredients": [
-        {"id": "potato", "qty": "1 个", "g": 200},
-        {"id": "carrot", "qty": "1 根", "g": 80},
-        {"id": "onion", "qty": "半个", "g": 75}
+        {
+          "id": "potato",
+          "qty": "1 个",
+          "g": 200
+        },
+        {
+          "id": "carrot",
+          "qty": "1 根",
+          "g": 80
+        },
+        {
+          "id": "onion",
+          "qty": "半个",
+          "g": 75
+        }
       ],
       "method": "烤",
       "minutes": 35,
       "portability": 3,
-      "seasoning": ["salt", "olive-oil", "dried-thyme"],
+      "seasoning": [
+        "salt",
+        "olive-oil",
+        "dried-thyme"
+      ],
       "key": "单层铺开，2 cm 块",
       "params": "200 ℃ 25 分钟",
       "nutrition": {
@@ -618,13 +845,24 @@
       "line": "raw",
       "group": "vegetable",
       "ingredients": [
-        {"id": "leafy-greens", "qty": "半把", "g": 210},
-        {"id": "garlic", "qty": "2 瓣", "g": 10}
+        {
+          "id": "leafy-greens",
+          "qty": "半把",
+          "g": 210
+        },
+        {
+          "id": "garlic",
+          "qty": "2 瓣",
+          "g": 10
+        }
       ],
       "method": "蒸",
       "minutes": 12,
       "portability": 2,
-      "seasoning": ["salt", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "olive-oil"
+      ],
       "key": "出锅淋热油 5 ml",
       "params": "8 分钟",
       "nutrition": {
@@ -646,12 +884,20 @@
       "line": "raw",
       "group": "vegetable",
       "ingredients": [
-        {"id": "cucumber", "qty": "1 根", "g": 200}
+        {
+          "id": "cucumber",
+          "qty": "1 根",
+          "g": 200
+        }
       ],
       "method": "生拌",
       "minutes": 8,
       "portability": 3,
-      "seasoning": ["salt", "vinegar", "garlic"],
+      "seasoning": [
+        "salt",
+        "vinegar",
+        "garlic"
+      ],
       "key": "盐杀水 5 分钟后挤干",
       "params": "—",
       "nutrition": {
@@ -673,12 +919,20 @@
       "line": "raw",
       "group": "vegetable",
       "ingredients": [
-        {"id": "mushroom", "qty": "1 盒", "g": 175}
+        {
+          "id": "mushroom",
+          "qty": "1 盒",
+          "g": 175
+        }
       ],
       "method": "干煸",
       "minutes": 12,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "black-pepper",
+        "olive-oil"
+      ],
       "key": "不加油先煸出水，再补油",
       "params": "—",
       "nutrition": {
@@ -700,13 +954,25 @@
       "line": "raw",
       "group": "vegetable",
       "ingredients": [
-        {"id": "leafy-greens", "qty": "半把", "g": 210},
-        {"id": "garlic", "qty": "2 瓣", "g": 10}
+        {
+          "id": "leafy-greens",
+          "qty": "半把",
+          "g": 210
+        },
+        {
+          "id": "garlic",
+          "qty": "2 瓣",
+          "g": 10
+        }
       ],
       "method": "焯 + 拌",
       "minutes": 8,
       "portability": 3,
-      "seasoning": ["salt", "olive-oil", "vinegar"],
+      "seasoning": [
+        "salt",
+        "olive-oil",
+        "vinegar"
+      ],
       "key": "焯后挤干水再拌",
       "params": "—",
       "nutrition": {
@@ -728,12 +994,20 @@
       "line": "raw",
       "group": "vegetable",
       "ingredients": [
-        {"id": "brussels-sprouts", "qty": "1 份", "g": 100}
+        {
+          "id": "brussels-sprouts",
+          "qty": "1 份",
+          "g": 100
+        }
       ],
       "method": "烤",
       "minutes": 25,
       "portability": 3,
-      "seasoning": ["salt", "olive-oil", "black-pepper"],
+      "seasoning": [
+        "salt",
+        "olive-oil",
+        "black-pepper"
+      ],
       "key": "对半切，切面朝下",
       "params": "200 ℃ 20 分钟",
       "nutrition": {
@@ -755,13 +1029,26 @@
       "line": "raw",
       "group": "staple",
       "ingredients": [
-        {"id": "pasta", "qty": "80 g", "g": 80},
-        {"id": "tomato", "qty": "2 个", "g": 220}
+        {
+          "id": "pasta",
+          "qty": "80 g",
+          "g": 80
+        },
+        {
+          "id": "tomato",
+          "qty": "2 个",
+          "g": 220
+        }
       ],
       "method": "一锅煮",
       "minutes": 15,
       "portability": 3,
-      "seasoning": ["salt", "olive-oil", "garlic", "dried-basil"],
+      "seasoning": [
+        "salt",
+        "olive-oil",
+        "garlic",
+        "dried-basil"
+      ],
       "key": "水刚没过面",
       "params": "前 5 分钟每 2 分钟搅一次",
       "nutrition": {
@@ -783,14 +1070,30 @@
       "line": "raw",
       "group": "staple",
       "ingredients": [
-        {"id": "chicken-thigh", "qty": "2 只", "g": 150},
-        {"id": "potato", "qty": "1 个", "g": 200},
-        {"id": "broccoli", "qty": "半颗", "g": 160}
+        {
+          "id": "chicken-thigh",
+          "qty": "2 只",
+          "g": 150
+        },
+        {
+          "id": "potato",
+          "qty": "1 个",
+          "g": 200
+        },
+        {
+          "id": "broccoli",
+          "qty": "半颗",
+          "g": 160
+        }
       ],
       "method": "烤",
       "minutes": 45,
       "portability": 3,
-      "seasoning": ["salt", "dried-thyme", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "dried-thyme",
+        "olive-oil"
+      ],
       "key": "分三批下",
       "params": "200 ℃ 共 40 分钟",
       "nutrition": {
@@ -812,13 +1115,25 @@
       "line": "raw",
       "group": "staple",
       "ingredients": [
-        {"id": "rice", "qty": "70 g", "g": 70},
-        {"id": "mushroom", "qty": "1 盒", "g": 175}
+        {
+          "id": "rice",
+          "qty": "70 g",
+          "g": 70
+        },
+        {
+          "id": "mushroom",
+          "qty": "1 盒",
+          "g": 175
+        }
       ],
       "method": "烩",
       "minutes": 25,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "black-pepper",
+        "olive-oil"
+      ],
       "key": "汤分次加，持续搅拌",
       "params": "18 分钟",
       "nutrition": {
@@ -840,13 +1155,23 @@
       "line": "raw",
       "group": "staple",
       "ingredients": [
-        {"id": "rice", "qty": "75 g", "g": 75},
-        {"id": "quinoa", "qty": "25 g", "g": 25}
+        {
+          "id": "rice",
+          "qty": "75 g",
+          "g": 75
+        },
+        {
+          "id": "quinoa",
+          "qty": "25 g",
+          "g": 25
+        }
       ],
       "method": "煮",
       "minutes": 30,
       "portability": 3,
-      "seasoning": ["salt"],
+      "seasoning": [
+        "salt"
+      ],
       "key": "藜麦先冲洗去皂苷",
       "params": "水米 1:1.2",
       "nutrition": {
@@ -868,13 +1193,25 @@
       "line": "semi",
       "group": "semi-A",
       "ingredients": [
-        {"id": "frozen-pizza", "qty": "半张", "g": 150},
-        {"id": "salad-kit", "qty": "1 袋", "g": 175}
+        {
+          "id": "frozen-pizza",
+          "qty": "半张",
+          "g": 150
+        },
+        {
+          "id": "salad-kit",
+          "qty": "1 袋",
+          "g": 175
+        }
       ],
       "method": "烤",
       "minutes": 15,
       "portability": 3,
-      "seasoning": ["salt", "olive-oil", "vinegar"],
+      "seasoning": [
+        "salt",
+        "olive-oil",
+        "vinegar"
+      ],
       "key": "烤前切半，另一半冷冻",
       "params": "220–230 ℃ 不解冻 8–10 分钟",
       "nutrition": {
@@ -896,13 +1233,24 @@
       "line": "semi",
       "group": "semi-A",
       "ingredients": [
-        {"id": "frozen-dumpling", "qty": "8 只", "g": 200},
-        {"id": "leafy-greens", "qty": "半把", "g": 210}
+        {
+          "id": "frozen-dumpling",
+          "qty": "8 只",
+          "g": 200
+        },
+        {
+          "id": "leafy-greens",
+          "qty": "半把",
+          "g": 210
+        }
       ],
       "method": "煮 + 焯",
       "minutes": 15,
       "portability": 2,
-      "seasoning": ["vinegar", "garlic"],
+      "seasoning": [
+        "vinegar",
+        "garlic"
+      ],
       "key": "青菜焯水不加盐",
       "params": "饺子浮起后再 1 分钟",
       "nutrition": {
@@ -924,13 +1272,25 @@
       "line": "semi",
       "group": "semi-A",
       "ingredients": [
-        {"id": "rotisserie-chicken", "qty": "1 只", "g": 450},
-        {"id": "rice", "qty": "75 g", "g": 75}
+        {
+          "id": "rotisserie-chicken",
+          "qty": "1 只",
+          "g": 450
+        },
+        {
+          "id": "rice",
+          "qty": "75 g",
+          "g": 75
+        }
       ],
       "method": "拆 + 配",
       "minutes": 20,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper", "lemon"],
+      "seasoning": [
+        "salt",
+        "black-pepper",
+        "lemon"
+      ],
       "key": "第 1 餐配饭+黄瓜；第 2 餐撕丝拌沙拉；第 3 餐骨架煮汤",
       "params": "—",
       "nutrition": {
@@ -952,13 +1312,23 @@
       "line": "semi",
       "group": "semi-A",
       "ingredients": [
-        {"id": "shaomai", "qty": "6 只", "g": 150},
-        {"id": "broccoli", "qty": "半颗", "g": 160}
+        {
+          "id": "shaomai",
+          "qty": "6 只",
+          "g": 150
+        },
+        {
+          "id": "broccoli",
+          "qty": "半颗",
+          "g": 160
+        }
       ],
       "method": "蒸",
       "minutes": 15,
       "portability": 2,
-      "seasoning": ["salt"],
+      "seasoning": [
+        "salt"
+      ],
       "key": "西兰花同锅蒸",
       "params": "10 分钟",
       "nutrition": {
@@ -980,12 +1350,18 @@
       "line": "semi",
       "group": "semi-A",
       "ingredients": [
-        {"id": "frozen-pasta-meal", "qty": "1 盒", "g": 300}
+        {
+          "id": "frozen-pasta-meal",
+          "qty": "1 盒",
+          "g": 300
+        }
       ],
       "method": "微波或烤",
       "minutes": 12,
       "portability": 3,
-      "seasoning": ["black-pepper"],
+      "seasoning": [
+        "black-pepper"
+      ],
       "key": "自拌沙拉 + 柠檬水平衡",
       "params": "按包装指示",
       "nutrition": {
@@ -1007,14 +1383,30 @@
       "line": "semi",
       "group": "semi-B",
       "ingredients": [
-        {"id": "pizza-dough", "qty": "半张", "g": 125},
-        {"id": "mushroom", "qty": "半盒", "g": 90},
-        {"id": "bell-pepper", "qty": "半个", "g": 75}
+        {
+          "id": "pizza-dough",
+          "qty": "半张",
+          "g": 125
+        },
+        {
+          "id": "mushroom",
+          "qty": "半盒",
+          "g": 90
+        },
+        {
+          "id": "bell-pepper",
+          "qty": "半个",
+          "g": 75
+        }
       ],
       "method": "烤",
       "minutes": 25,
       "portability": 3,
-      "seasoning": ["salt", "olive-oil", "dried-oregano"],
+      "seasoning": [
+        "salt",
+        "olive-oil",
+        "dried-oregano"
+      ],
       "key": "底酱：番茄膏 15 g + 油 5 ml + 干牛至；芝士 60–80 g（常规 150 g，减半仍拉丝）；蔬菜先干锅煸水",
       "params": "面团回温 60 分钟；薄底 200–220 ℃ 8–12 分钟，厚底 190 ℃ 15 分钟；边缘金黄、底部有焦痕即熟",
       "nutrition": {
@@ -1036,14 +1428,30 @@
       "line": "semi",
       "group": "semi-B",
       "ingredients": [
-        {"id": "tortilla", "qty": "2 张", "g": 120},
-        {"id": "chicken-breast", "qty": "1 餐份", "g": 137},
-        {"id": "salad-kit", "qty": "1 袋", "g": 175}
+        {
+          "id": "tortilla",
+          "qty": "2 张",
+          "g": 120
+        },
+        {
+          "id": "chicken-breast",
+          "qty": "1 餐份",
+          "g": 137
+        },
+        {
+          "id": "salad-kit",
+          "qty": "1 袋",
+          "g": 175
+        }
       ],
       "method": "煎 + 装配",
       "minutes": 20,
       "portability": 3,
-      "seasoning": ["salt", "lemon", "black-pepper"],
+      "seasoning": [
+        "salt",
+        "lemon",
+        "black-pepper"
+      ],
       "key": "酸奶酱代替酸奶油",
       "params": "—",
       "nutrition": {
@@ -1065,14 +1473,30 @@
       "line": "semi",
       "group": "semi-B",
       "ingredients": [
-        {"id": "pita", "qty": "2 个", "g": 110},
-        {"id": "chicken-thigh", "qty": "1 只", "g": 75},
-        {"id": "tomato", "qty": "1 个", "g": 110}
+        {
+          "id": "pita",
+          "qty": "2 个",
+          "g": 110
+        },
+        {
+          "id": "chicken-thigh",
+          "qty": "1 只",
+          "g": 75
+        },
+        {
+          "id": "tomato",
+          "qty": "1 个",
+          "g": 110
+        }
       ],
       "method": "煎 + 装配",
       "minutes": 20,
       "portability": 3,
-      "seasoning": ["salt", "black-pepper", "olive-oil"],
+      "seasoning": [
+        "salt",
+        "black-pepper",
+        "olive-oil"
+      ],
       "key": "洋葱番茄切丝生拌",
       "params": "—",
       "nutrition": {
@@ -1094,14 +1518,30 @@
       "line": "semi",
       "group": "semi-B",
       "ingredients": [
-        {"id": "pasta", "qty": "80 g", "g": 80},
-        {"id": "tomato", "qty": "2 个", "g": 220},
-        {"id": "garlic", "qty": "2 瓣", "g": 10}
+        {
+          "id": "pasta",
+          "qty": "80 g",
+          "g": 80
+        },
+        {
+          "id": "tomato",
+          "qty": "2 个",
+          "g": 220
+        },
+        {
+          "id": "garlic",
+          "qty": "2 瓣",
+          "g": 10
+        }
       ],
       "method": "煮 + 炒",
       "minutes": 20,
       "portability": 3,
-      "seasoning": ["salt", "olive-oil", "dried-basil"],
+      "seasoning": [
+        "salt",
+        "olive-oil",
+        "dried-basil"
+      ],
       "key": "留一杯面水做乳化",
       "params": "al dente",
       "nutrition": {
@@ -1123,13 +1563,25 @@
       "line": "semi",
       "group": "semi-B",
       "ingredients": [
-        {"id": "salad-kit", "qty": "1 袋", "g": 175},
-        {"id": "eggs", "qty": "2 枚", "g": 100}
+        {
+          "id": "salad-kit",
+          "qty": "1 袋",
+          "g": 175
+        },
+        {
+          "id": "eggs",
+          "qty": "2 枚",
+          "g": 100
+        }
       ],
       "method": "装配",
       "minutes": 12,
       "portability": 3,
-      "seasoning": ["salt", "olive-oil", "vinegar"],
+      "seasoning": [
+        "salt",
+        "olive-oil",
+        "vinegar"
+      ],
       "key": "自带酱包只用 1/3",
       "params": "—",
       "nutrition": {
@@ -1151,12 +1603,20 @@
       "line": "semi",
       "group": "semi-B",
       "ingredients": [
-        {"id": "pizza-dough", "qty": "半张", "g": 125}
+        {
+          "id": "pizza-dough",
+          "qty": "半张",
+          "g": 125
+        }
       ],
       "method": "烤",
       "minutes": 30,
       "portability": 2,
-      "seasoning": ["salt", "olive-oil", "dried-thyme"],
+      "seasoning": [
+        "salt",
+        "olive-oil",
+        "dried-thyme"
+      ],
       "key": "粗盐 0.5 g，手指压坑",
       "params": "220 ℃ 15 分钟",
       "nutrition": {
@@ -1178,12 +1638,20 @@
       "line": "semi",
       "group": "semi-C",
       "ingredients": [
-        {"id": "stirfry-kit", "qty": "1 袋", "g": 350}
+        {
+          "id": "stirfry-kit",
+          "qty": "1 袋",
+          "g": 350
+        }
       ],
       "method": "炒",
       "minutes": 12,
       "portability": 2,
-      "seasoning": ["salt", "garlic", "chili-flakes"],
+      "seasoning": [
+        "salt",
+        "garlic",
+        "chili-flakes"
+      ],
       "key": "只用肉和配菜，酱包丢弃",
       "params": "盐 0.8 g 重调",
       "nutrition": {
@@ -1205,12 +1673,19 @@
       "line": "semi",
       "group": "semi-C",
       "ingredients": [
-        {"id": "marinated-chicken", "qty": "1 餐份", "g": 130}
+        {
+          "id": "marinated-chicken",
+          "qty": "1 餐份",
+          "g": 130
+        }
       ],
       "method": "煎",
       "minutes": 15,
       "portability": 3,
-      "seasoning": ["black-pepper", "lemon"],
+      "seasoning": [
+        "black-pepper",
+        "lemon"
+      ],
       "key": "厨房纸擦掉表面酱料，不冲洗",
       "params": "中火 4 + 3 分钟",
       "nutrition": {
@@ -1232,12 +1707,19 @@
       "line": "semi",
       "group": "semi-C",
       "ingredients": [
-        {"id": "seasoned-fish", "qty": "1 块", "g": 150}
+        {
+          "id": "seasoned-fish",
+          "qty": "1 块",
+          "g": 150
+        }
       ],
       "method": "煎",
       "minutes": 12,
       "portability": 3,
-      "seasoning": ["lemon", "black-pepper"],
+      "seasoning": [
+        "lemon",
+        "black-pepper"
+      ],
       "key": "擦干表面直接煎",
       "params": "皮朝下 4 分钟",
       "nutrition": {
@@ -1254,5 +1736,13 @@
       "proteinAdequate": true
     }
   ],
-  "_notes": ["line 枚举：raw（从原料做起）/ semi（半成品）", "seasoning 与 ingredients 均可引用 ingredients.items 或 ingredients.pantry，两者合并为一个命名空间", "portability 见 portabilityScale", "nutrition 由脚本折算：用量克数 × ingredients/pantry 的每 100 g 宏量值，油按做法默认 ml、盐按每道菜 1 g 计", "servingG 为每份生重；含骨、含壳的食材按可食部计，整只烤鸡这类多餐菜用 servings 记份数", "ingredients[].g 是该行用量的生重克数，与 nutrition 同源，可直接用于算采购量", "半成品自带的钠未计入 sodiumMg，只计自己加的那 1 g 盐"]
+  "_notes": [
+    "line 枚举：raw（从原料做起）/ semi（半成品）",
+    "seasoning 与 ingredients 均可引用 ingredients.items 或 ingredients.pantry，两者合并为一个命名空间",
+    "portability 见 portabilityScale",
+    "nutrition 由脚本折算：用量克数 × ingredients/pantry 的每 100 g 宏量值，油按做法默认 ml、盐按每道菜 1 g 计",
+    "servingG 为每份生重；含骨、含壳的食材按可食部计，整只烤鸡这类多餐菜用 servings 记份数",
+    "ingredients[].g 是该行用量的生重克数，与 nutrition 同源，可直接用于算采购量",
+    "半成品自带的钠未计入 sodiumMg，只计自己加的那 1 g 盐"
+  ]
 }

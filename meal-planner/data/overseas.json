@@ -1,6 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedFrom": ["references/overseas.md"],
+  "generatedFrom": [
+    "references/overseas.md"
+  ],
   "sourcingPrinciple": "能在海外主超买到的，就不在亚超买。亚超的东西贵、周转慢、且大部分是钠糖重灾区。",
   "habits": [
     {
@@ -240,7 +242,11 @@
       "role": "substitute",
       "asianStore": false,
       "refId": null,
-      "replacedBy": ["paprika", "garlic", "chili-flakes"],
+      "replacedBy": [
+        "paprika",
+        "garlic",
+        "chili-flakes"
+      ],
       "note": null
     },
     {
@@ -284,7 +290,10 @@
       "role": "substitute",
       "asianStore": false,
       "refId": null,
-      "replacedBy": ["dried-mushroom", "tomato"],
+      "replacedBy": [
+        "dried-mushroom",
+        "tomato"
+      ],
       "note": "见 01 的鲜味阶梯"
     },
     {
@@ -337,9 +346,14 @@
       "id": "frozen-pizza",
       "zh": "冷冻披萨",
       "overseas": "frozen pizza",
-      "mealsPerPack": [2, 2],
+      "mealsPerPack": [
+        2,
+        2
+      ],
       "asianStore": false,
-      "recipeIds": ["semi-pizza-salad"],
+      "recipeIds": [
+        "semi-pizza-salad"
+      ],
       "note": "更便宜，钠也更高，一律按 2 餐算"
     },
     {
@@ -348,7 +362,10 @@
       "overseas": "pizza dough（冷藏柜）/ pita / naan",
       "mealsPerPack": null,
       "asianStore": false,
-      "recipeIds": ["semi-pizza-diy", "semi-focaccia"],
+      "recipeIds": [
+        "semi-pizza-diy",
+        "semi-focaccia"
+      ],
       "note": "Trader Joe's、Tesco 冷藏柜常备"
     },
     {
@@ -357,7 +374,10 @@
       "overseas": "tortilla（flour / corn）",
       "mealsPerPack": null,
       "asianStore": false,
-      "recipeIds": ["semi-taco", "semi-pita"],
+      "recipeIds": [
+        "semi-taco",
+        "semi-pita"
+      ],
       "note": "极便宜，是替代饼底的首选"
     },
     {
@@ -366,16 +386,23 @@
       "overseas": "frozen dumplings（亚超）",
       "mealsPerPack": null,
       "asianStore": true,
-      "recipeIds": ["semi-dumpling-greens"],
+      "recipeIds": [
+        "semi-dumpling-greens"
+      ],
       "note": "贵，作为偶发而非日常"
     },
     {
       "id": "rotisserie-chicken",
       "zh": "熟食烤鸡",
       "overseas": "rotisserie chicken",
-      "mealsPerPack": [3, 4],
+      "mealsPerPack": [
+        3,
+        4
+      ],
       "asianStore": false,
-      "recipeIds": ["semi-rotisserie"],
+      "recipeIds": [
+        "semi-rotisserie"
+      ],
       "note": "海外半成品之王：一只约 5 美元 / 5 英镑，可拆 3–4 餐"
     },
     {
@@ -384,16 +411,23 @@
       "overseas": "jarred pasta sauce",
       "mealsPerPack": null,
       "asianStore": false,
-      "recipeIds": ["semi-pasta-tomato"],
+      "recipeIds": [
+        "semi-pasta-tomato"
+      ],
       "note": "必选 no-salt-added / low-sodium 款"
     },
     {
       "id": "salad-kit",
       "zh": "净菜沙拉包",
       "overseas": "salad kit",
-      "mealsPerPack": [1, 1],
+      "mealsPerPack": [
+        1,
+        1
+      ],
       "asianStore": false,
-      "recipeIds": ["semi-salad-protein"],
+      "recipeIds": [
+        "semi-salad-protein"
+      ],
       "note": "酱包只用 1/3"
     },
     {
@@ -402,7 +436,9 @@
       "overseas": "frozen stir-fry mix",
       "mealsPerPack": null,
       "asianStore": false,
-      "recipeIds": ["semi-stirfry"],
+      "recipeIds": [
+        "semi-stirfry"
+      ],
       "note": "只有菜，无酱，比国内版本更干净"
     },
     {
@@ -427,27 +463,54 @@
   "units": [
     {
       "zh": "1 斤",
-      "metric": {"value": 500, "unit": "g"},
-      "imperial": {"value": 1.1, "unit": "lb"}
+      "metric": {
+        "value": 500,
+        "unit": "g"
+      },
+      "imperial": {
+        "value": 1.1,
+        "unit": "lb"
+      }
     },
     {
       "zh": "1 两",
-      "metric": {"value": 50, "unit": "g"},
-      "imperial": {"value": 1.76, "unit": "oz"}
+      "metric": {
+        "value": 50,
+        "unit": "g"
+      },
+      "imperial": {
+        "value": 1.76,
+        "unit": "oz"
+      }
     },
     {
       "zh": "1 汤匙",
-      "metric": {"value": 15, "unit": "ml"},
-      "imperial": {"value": 1, "unit": "tbsp"}
+      "metric": {
+        "value": 15,
+        "unit": "ml"
+      },
+      "imperial": {
+        "value": 1,
+        "unit": "tbsp"
+      }
     },
     {
       "zh": "1 茶匙",
-      "metric": {"value": 5, "unit": "ml"},
-      "imperial": {"value": 1, "unit": "tsp"}
+      "metric": {
+        "value": 5,
+        "unit": "ml"
+      },
+      "imperial": {
+        "value": 1,
+        "unit": "tsp"
+      }
     },
     {
       "zh": "1 杯（米）",
-      "metric": {"value": 180, "unit": "g"},
+      "metric": {
+        "value": 180,
+        "unit": "g"
+      },
       "imperial": null
     }
   ],
@@ -520,11 +583,26 @@
     }
   ],
   "checklist": [
-    {"id": "c1", "item": "不看菜谱能做出一荤两素一主食，且不用酱油"},
-    {"id": "c2", "item": "能在没有温度计的情况下判断鸡胸是否熟透（按压弹性 + 断面）"},
-    {"id": "c3", "item": "能在只有一口平底锅的情况下完成一餐"},
-    {"id": "c4", "item": "拿到任何一种陌生蔬菜，能判断该焯 / 烤 / 蒸 / 生拌"},
-    {"id": "c5", "item": "面对一个只有电陶炉和微波炉的厨房，能设计出一周菜单"}
+    {
+      "id": "c1",
+      "item": "不看菜谱能做出一荤两素一主食，且不用酱油"
+    },
+    {
+      "id": "c2",
+      "item": "能在没有温度计的情况下判断鸡胸是否熟透（按压弹性 + 断面）"
+    },
+    {
+      "id": "c3",
+      "item": "能在只有一口平底锅的情况下完成一餐"
+    },
+    {
+      "id": "c4",
+      "item": "拿到任何一种陌生蔬菜，能判断该焯 / 烤 / 蒸 / 生拌"
+    },
+    {
+      "id": "c5",
+      "item": "面对一个只有电陶炉和微波炉的厨房，能设计出一周菜单"
+    }
   ],
   "checklistNote": "第 5 条最难。解法不是多学菜谱，是把处理法而不是菜名记在脑子里——记「烤 200 ℃ 25 分钟」，而不是记「烤蔬菜盘」。",
   "_notes": [
