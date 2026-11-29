@@ -669,7 +669,7 @@ if __name__ == "__main__":
                 )
             finally:
                 os.environ[STATE_DIR_ENV] = saved_dir
-            print("  ✓ 更高版本读成空、旧版本与旧文件名都能读")
+            print("  ✓ 更高版本读成空；旧版本能读，旧文件名随写盘删除")
         else:
             print("  · 本包未声明 cities / venues，跳过")
 

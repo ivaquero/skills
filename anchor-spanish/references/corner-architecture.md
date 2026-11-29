@@ -81,13 +81,13 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
    SkillConfig 类型化对象 + 查询 API
         │
         ▼  scripts/corner_skill.py（skill 主体，驱动 intake 状态机）
-   es-corner-brief.md（Markdown 简报，落盘到当前工作目录）
+   es-corner-brief.md（Markdown 简报，落盘到记忆目录）
         │
         ▼  本 skill（读入简报，先把问题写进题库）
    assets/questions/<slug>.json（本题题库 —— 问题的唯一真源）
         │
         ▼  scripts/corner_bank.py（check → dump → verify）
-   docs/es-<topic>.md（最终主持脚本，问题逐字取自题库）
+   docs/es-<topic>.md（最终主持脚本，问题逐字取自题库；路径相对文档仓库根）
 ```
 
 | 环节                           | 职责                                             | 不做什么                           |
@@ -372,10 +372,12 @@ assets/es-corner-config.json   唯一数据源（可选项 + 提问编排 + 风�
   `*-brief.md`。
 - **只影响排序**：置顶 + 备注，不改选项集合，也不代答（与「★ 推荐」同一条纪律）。
 - **换城市就作废**：旧场馆属于上一个城市，不跨城置顶。
-- **按场景分桶**：`level` / `scale` 只在同一场地类型下置顶；换了场地就不掺和 —— 语法点已有「★ 推荐」
-  占着置顶位、话题在 state 里存的是标签而不是 id，这两处刻意不记。
+- **只有地点按场景分桶**：城市 / 场馆绑定场地（换个馆要重问），而 `level` / `scale` 是人群属性 ——
+  同一批人换到圆桌还是同一批人，所以写进「与场地无关」的空桶，换场地照样置顶。语法点已有
+  「★ 推荐」占着置顶位、话题在 state 里存的是标签而不是 id，这两处刻意不记。
 - **坏文件当没记**：缺失 / 截断 / 未来版本一律读成空记忆（`version` 大于 `STATE_VERSION` 就整份丢弃）；
-  旧名 `-location.json` 仍会读，读到就随下次写盘迁到新名；写盘失败只返回 `False`，不打断 intake。
+  旧名 `-location.json` 仍会读，**读到就随下次写盘删掉旧文件**（只写不删，「删掉新文件重新开始」
+  会把过期值复活）；写盘失败只返回 `False`，不打断 intake。
 
 简报也落在同一目录：`export_brief()` 默认写到记忆目录，显式给包内路径直接抛 `ConfigError` ——
 包内只读，而「在技能包根目录执行」正是最自然的 cwd。
@@ -477,11 +479,12 @@ python scripts/corner_config.py                        # 加载 + 校验 assets/
 python scripts/corner_config.py assets/es-corner-config.json   # 显式指定配置（等价）
 python scripts/corner_skill.py                         # intake 状态机 + 简报导出
 python scripts/corner_skill.py selftest                # 自动推荐配对 + 公共 API 自检
-python scripts/corner_audit.py                         # schema 引用 + 身份 + 文档 ↔ 配置 + 纯度审计
+python scripts/corner_audit.py                         # 五段：schema → 身份 → 文档 ↔ 配置 → 引用 → 题库
 ```
 
 `scripts/corner_audit.py` **只审计本包**，不与其他技能包交叉比对（每包自包含）。
-检查按 schema → 身份 → 文档 ↔ 配置 → 纯度依次执行，**四段全部跑完才收尾**（某段失败不截断后续段，一次报全）：
+检查按 schema → 身份 → 文档 ↔ 配置 → 引用 → 题库依次执行，**五段全部跑完才收尾**
+（某段失败不截断后续段，一次报全）：
 
 1. **schema 引用**：`$schema` 指向包内真实存在且可解析（带 `title`）的 JSON Schema，
    且配置齐备该 schema 的 `required` 顶层键。
@@ -497,7 +500,12 @@ python scripts/corner_audit.py                         # schema 引用 + 身份 
    - `scenarios[].recommended_grammar` 的每个 `short`：「按场地推荐语法点」表按场地逐行比对
    - `scenarios[].topics` 的每个默认话题：「默认话题」表按场地逐行比对
    - SKILL.md「交互契约」表中每题的 `ask` 标注
-4. **内容纯度**：包内任何 `.md` / `.py` / `.json` 都不得出现别的语言配置文件名。
+   - 内容纯度：包内任何 `.md` / `.py` / `.json` 都不得出现别的语言配置文件名；
+     包内也不许出现产出物（`docs/<lang>-*.md`）与运行期文件（记忆 / 简报）——
+     整包会被同步到宿主技能目录，这些都会被当资产带走。
+4. **引用**：正文里出现的 `Qn` 必须在 `question_plan` 里；`submit()` 的实参必须是语义键或
+   存在的题号（题号会随加题顺延，键不会）；`field-visit.md` 必须列全配置里的每个场馆。
+5. **题库**：`assets/questions/*.json` 逐份过 `corner_bank.validate_bank`（题库坏了，产出的 md 必然跟着坏）。
 
 报出不一致时退出码 `1`；自检自身跑不下去（包布局不对、配置或正文读不了）时退出码 `2`。两者必须分得开：
 `1` 要你改包，`2` 要你先修好自检的输入。输出只有两种行：`✗` 是报出的不一致（决定退出码），

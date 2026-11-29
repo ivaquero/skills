@@ -33,5 +33,5 @@ PDF_KICKER_FALLBACK = "CONVERSATION CIRCLE"
 
 # 占位：主源不跑真实题库，只给一个形态合法的值让 lint / 类型检查能过。
 EXAM_TAGS = "CEFR|HSK"
-# 占位：`None` 表示本语言没有「问题总览」小节。
-INDEX_HEADING = None
+# 占位：永不匹配 —— 主源没有「问题总览」小节，也不跑真实文档。
+INDEX_HEADING = r"(?!)"

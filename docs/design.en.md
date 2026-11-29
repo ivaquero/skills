@@ -355,12 +355,12 @@ families used in level tags and the regex for the question-index heading (`EXAM_
 **Five scripts, one gate.** Run them from the package root:
 
 | Command                           | Job                                                              |
-| :-------------------------------- | :--------------------------------------------------------------- |
+|-----------------------------------|------------------------------------------------------------------|
 | `python scripts/corner_config.py` | Load and validate the JSON, then print what it resolved          |
 | `python scripts/corner_skill.py`  | Drive the intake state machine and export the brief              |
 | `python scripts/corner_bank.py`   | Build a bank skeleton, append questions, check, dump, verify md  |
 | `python scripts/corner_audit.py`  | Five-segment audit: schema, identity, docs ↔ config, refs, banks |
-| `python scripts/corner_pdf.py`    | Typeset a finished md as a read-aloud PDF (calls `typst`)         |
+| `python scripts/corner_pdf.py`    | Typeset a finished md as a read-aloud PDF (calls `typst`)        |
 
 The first four are standard-library only and never go online; `corner_pdf` shells out to
 `typst compile` and exits with an error when typst is missing, leaving the md untouched.

@@ -12,7 +12,7 @@
 - `append BANK [--count K] [--part N] [--phase ID] [--cefr C]`：在题库末尾追加 K 道**空题干**，
   题号顺延，并同步 `question_count` / `phases[].question_count` / `parts[].question_ids`。
 - `dump BANK [--part N]`：按 md 语法输出题目块（题文 + 等级 + 提示词）。
-- `verify BANK MD`：回查 md 的题目与题库逐条一致（题文 / 等级 / 提示词 / 顺序）。
+- `verify BANK MD`：回查 md 的题目与题库逐条一致（题文 / 等级 / 提示词 / 顺序 / 站点）。
 
 退出码：`0` 通过；`1` 有发现；`2` 用法错或文件读不了。
 """
@@ -63,10 +63,9 @@ QUOTE_LINE = re.compile(r"^>\s+(.*?)\s*$")
 FENCE = re.compile(r"^\s*(?:```|~~~)")
 
 # 文档里「问题总览」小节的标题：其后是纯题文索引，不该参与逐条比对。
-# 同样是语言相关的 —— 正则取自 `identity.py`，`None` 表示本语言没有这种小节。
-INDEX_HEADING = (
-    re.compile(INDEX_HEADING_PATTERN, re.IGNORECASE) if INDEX_HEADING_PATTERN else None
-)
+# 同样是语言相关的 —— 正则取自 `identity.py`；没有这种小节的语言给一个永不匹配的
+# 正则（`(?!)`），调用方不必再判 None。
+INDEX_HEADING = re.compile(INDEX_HEADING_PATTERN, re.IGNORECASE)
 # 站点 / 章节标题行：回查 md 时用来判断「这一题落在哪一站」。
 SECTION_HEAD = re.compile(r"^#{2,6}\s+(.+?)\s*$")
 
@@ -787,7 +786,7 @@ def _parse_md_questions(md: str, hint_label: str | None) -> list[dict]:
         if in_fence:
             i += 1
             continue
-        if stop and stop.match(line):
+        if stop.match(line):
             break
         head = SECTION_HEAD.match(line)
         if head:
@@ -854,6 +853,8 @@ def verify_md(bank: dict, md_path: str | Path) -> list[str]:
     """md 的题目必须逐条来自题库：题文、等级、提示词、顺序全对齐。
 
     提示词允许在末尾带一层括号夹注，比对前剥掉；题库原文仍须逐字在场。
+    题库按站分组时，md 里的题也必须落在对应标题下 —— 只查编号连续性的话，把第 3 题
+    搬到 Station 3 报的是「编号不连续」，看不出真正错在站点。
     """
     p = Path(md_path)
     if not p.exists():
