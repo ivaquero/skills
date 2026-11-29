@@ -1125,4 +1125,196 @@ sodium = {
     ],
 }
 dump("sodium.json", sodium)
+
+# ---------------------------------------------------------------- market
+# ---------- market.json：references/market.md 的价格系数 ----------
+# 价格只用于排序与预算区间，不是报价。系数是量级估计：机制（供给量、储运半径、
+# 渠道加价率）方向可靠，具体数值以价签为准，实购后回填 MARKET_BASE。
+
+# 标签要短：它要进终端表格，长名字会把表撑到屏幕外，成员关系写在 references/market.md
+CLASSES = {
+    "leafy": "叶菜与净菜",
+    "fruity-veg": "果菜",
+    "root": "根茎",
+    "fruit": "水果",
+    "protein": "肉蛋奶豆",
+    "staple": "主食干货",
+    "semi": "半成品",
+}
+
+# (id, 品类, [单包价下限, 上限])：单包价按 ingredients.pack 的一个包装单元计，
+# 锚定「一线城市、渠道中立」，未含渠道与地区加价——那两项由系数乘上去
+MARKET_BASE = [
+    # ---- 叶菜与净菜 ----
+    ("leafy-greens", "leafy", [3.5, 7]),
+    ("salad-kit", "leafy", [8, 13]),
+    ("mushroom", "leafy", [5.5, 9.5]),
+    ("brussels-sprouts", "leafy", [7.5, 13]),
+    # ---- 果菜 ----
+    ("broccoli", "fruity-veg", [4.5, 7.5]),
+    ("tomato", "fruity-veg", [4, 8]),
+    ("cucumber", "fruity-veg", [3.5, 6.5]),
+    ("bell-pepper", "fruity-veg", [5.5, 9.5]),
+    # ---- 根茎 ----
+    ("potato", "root", [3.5, 6.5]),
+    ("onion", "root", [3.5, 6.5]),
+    ("carrot", "root", [3.5, 6.5]),
+    # ---- 水果 ----
+    ("fruit", "fruit", [6, 12]),
+    ("cut-fruit", "fruit", [8, 15]),
+    ("lemon", "fruit", [2.5, 5]),
+    # ---- 蛋白 ----
+    ("chicken-breast", "protein", [11, 17]),
+    ("pork-tenderloin", "protein", [16, 26]),
+    ("ground-beef", "protein", [16, 24]),
+    ("salmon", "protein", [28, 42]),
+    ("chicken-thigh", "protein", [15, 24]),
+    ("pork-shoulder", "protein", [18, 28]),
+    ("eggs", "protein", [9, 13]),
+    ("tofu", "protein", [2.5, 4.5]),
+    ("butter", "protein", [15, 25]),
+    ("frozen-shrimp", "protein", [24, 38]),
+    # ---- 主食 ----
+    ("rice", "staple", [20, 45]),
+    ("pasta", "staple", [8, 15]),
+    ("oats", "staple", [12, 20]),
+    ("quinoa", "staple", [18, 32]),
+    # ---- 半成品 ----
+    ("frozen-pizza", "semi", [15, 28]),
+    ("pizza-dough", "semi", [7, 13]),
+    ("tortilla", "semi", [12, 20]),
+    ("frozen-dumpling", "semi", [12, 22]),
+    ("rotisserie-chicken", "semi", [25, 40]),
+    ("shaomai", "semi", [11, 19]),
+    ("frozen-pasta-meal", "semi", [17, 28]),
+    ("marinated-chicken", "semi", [14, 24]),
+    ("seasoned-fish", "semi", [19, 32]),
+    ("stirfry-kit", "semi", [12, 20]),
+    ("pita", "semi", [8, 14]),
+]
+
+# 渠道系数：相对「渠道中立」价。盒马贵在包装精度，淘小胖便宜的代价是包装大
+CHANNELS = [
+    ("hemaxian", "盒马鲜生", [1.15, 1.25], "溢价买的是「一盒正好一两餐」，不用自己分装"),
+    ("taoxiaopang", "淘小胖", [0.8, 0.95], "单价最低，但包装大，损耗要摊进去才是真便宜"),
+    ("xianfeng", "鲜丰", [1.0, 1.1], "只对水果有价格优势，别在这里买肉和菜"),
+]
+
+# 地区系数：相对一线城市。产地城市的低价值在叶菜与水果上最明显，蛋白几乎不降
+LOCATIONS = [
+    ("tier1", "一线城市", [1.0, 1.0], "基准"),
+    ("tier2", "新一线 / 二线", [0.88, 0.96], "物流半径短一点，叶菜便宜得最明显"),
+    ("origin", "产地城市", [0.8, 0.9], "叶菜与水果便宜，蛋白与半成品降幅很小"),
+]
+
+# 12 个月，1 月起；区间 [下限, 上限]。应季月份买得便宜，反季贵在设施与长途运输
+SEASONS = {
+    "leafy": [[1.3, 1.65], [1.25, 1.55], [0.9, 1.05], [0.85, 1.0],
+              [0.85, 1.0], [1.0, 1.2], [1.15, 1.4], [1.15, 1.4],
+              [0.9, 1.05], [0.85, 1.0], [0.9, 1.1], [1.25, 1.55]],
+    "fruity-veg": [[1.2, 1.45], [1.15, 1.4], [1.0, 1.15], [0.9, 1.05],
+                   [0.9, 1.05], [0.88, 1.02], [0.88, 1.02], [0.85, 1.0],
+                   [0.9, 1.05], [0.95, 1.1], [1.05, 1.25], [1.15, 1.4]],
+    "root": [[1.05, 1.1], [1.05, 1.1], [0.95, 1.05], [0.95, 1.05],
+             [0.95, 1.05], [0.95, 1.05], [0.95, 1.05], [0.95, 1.05],
+             [0.9, 1.0], [0.9, 1.0], [0.9, 1.0], [1.0, 1.1]],
+    "fruit": [[1.4, 1.8], [1.4, 1.8], [1.15, 1.4], [1.0, 1.25],
+              [0.9, 1.1], [0.75, 0.95], [0.75, 0.95], [0.8, 1.0],
+              [0.85, 1.05], [1.0, 1.2], [1.15, 1.4], [1.3, 1.65]],
+    "protein": [[1.1, 1.2], [1.1, 1.2], [0.95, 1.05], [0.95, 1.05],
+                [0.95, 1.05], [0.95, 1.05], [0.95, 1.05], [0.95, 1.05],
+                [1.0, 1.1], [1.0, 1.1], [1.0, 1.1], [1.05, 1.15]],
+    "staple": [[1.0, 1.0], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0],
+               [1.0, 1.0], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0],
+               [1.0, 1.0], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0]],
+    "semi": [[0.98, 1.05], [0.98, 1.05], [0.98, 1.05], [0.98, 1.05],
+             [0.98, 1.05], [0.98, 1.05], [0.98, 1.05], [0.98, 1.05],
+             [0.98, 1.05], [0.98, 1.05], [0.98, 1.05], [0.98, 1.05]],
+}
+
+# 天气只对生鲜生效：叶菜是唯一被整类打穿的品类，米面与半成品按 1.0 处理
+WEATHER = [
+    {
+        "id": "heat", "name": "高温", "trigger": "≥ 35 ℃ 连续 3 天",
+        "windowDays": [3, 10], "halfLifeDays": 7,
+        "factor": {
+            "leafy": [1.3, 1.8], "fruity-veg": [1.1, 1.3], "root": [1.0, 1.05],
+            "fruit": [1.05, 1.2], "protein": [1.0, 1.03], "staple": [1.0, 1.0],
+            "semi": [1.0, 1.02],
+        },
+    },
+    {
+        "id": "rainstorm", "name": "暴雨 / 台风", "trigger": "暴雨预警或台风过境",
+        "windowDays": [2, 10], "halfLifeDays": 5,
+        "factor": {
+            "leafy": [1.4, 2.0], "fruity-veg": [1.15, 1.4], "root": [1.0, 1.05],
+            "fruit": [1.1, 1.25], "protein": [1.0, 1.05], "staple": [1.0, 1.0],
+            "semi": [1.0, 1.03],
+        },
+    },
+    {
+        "id": "coldwave", "name": "寒潮", "trigger": "≤ 0 ℃ 或降雪",
+        "windowDays": [3, 10], "halfLifeDays": 7,
+        "factor": {
+            "leafy": [1.3, 1.6], "fruity-veg": [1.1, 1.25], "root": [1.02, 1.08],
+            "fruit": [1.05, 1.15], "protein": [1.0, 1.03], "staple": [1.0, 1.0],
+            "semi": [1.0, 1.02],
+        },
+    },
+]
+
+# 单人食的一次采购损耗率：与价格同乘才是「到口成本」。叶菜最狠，主食几乎不损耗
+WASTE = {
+    "leafy": [0.2, 0.3],
+    "fruity-veg": [0.08, 0.15],
+    "root": [0.05, 0.1],
+    "fruit": [0.1, 0.18],
+    "protein": [0.03, 0.05],
+    "staple": [0.0, 0.02],
+    "semi": [0.03, 0.05],
+}
+
+# 价格表必须覆盖采购表的每一项，漏一项 quote 就会静默算成 0
+_unpriced = {t[0] for t in ITEMS} - {i for (i, _, _) in MARKET_BASE}
+if _unpriced:
+    raise SystemExit(f"market：价格表缺少 {sorted(_unpriced)}")
+_orphan = {i for (i, _, _) in MARKET_BASE} - {t[0] for t in ITEMS}
+if _orphan:
+    raise SystemExit(f"market：价格表多出 {sorted(_orphan)}")
+for _name, _table in (("seasons", SEASONS), ("waste", WASTE)):
+    if set(_table) != set(CLASSES):
+        raise SystemExit(f"market：{_name} 的品类与 CLASSES 不一致")
+for _cls, _months in SEASONS.items():
+    if len(_months) != 12:
+        raise SystemExit(f"market：seasons.{_cls} 需要 12 个月，实际 {len(_months)}")
+
+market = {
+    "schemaVersion": 1,
+    "generatedFrom": ["references/market.md"],
+    "currency": "CNY",
+    "priceBasis": {
+        "per": "pack",
+        "anchor": "一线城市、渠道中立（未含渠道与地区加价）",
+        "formula": "价 = price × 渠道 × 地区 × 季节 × 天气；到口成本 = 价 ÷ (1 − waste)",
+    },
+    "classes": CLASSES,
+    "items": [{"id": i, "class": c, "price": p} for (i, c, p) in MARKET_BASE],
+    "channels": {k: {"name": n, "factor": f, "note": note} for (k, n, f, note) in CHANNELS},
+    "locations": {k: {"name": n, "factor": f, "note": note} for (k, n, f, note) in LOCATIONS},
+    "seasons": SEASONS,
+    "weather": WEATHER,
+    "waste": WASTE,
+    "_notes": [
+        "price 按 ingredients.pack 的一个包装单元计（盒 / 把 / 颗 / 盘），与采购表 units 对齐，不是每斤价",
+        "price 锚定一线城市、渠道中立；实际价 = price × 渠道 × 地区 × 季节 × 天气，再除以 (1 − waste)",
+        "seasons 每个品类是 12 项定长数组，按自然月索引，1 月是第 0 项；区间 [下限, 上限]",
+        "weather[].factor 只对生鲜有意义，米面与半成品给 1.0——这是「天气不改菜单结构」的数据依据",
+        "waste 是单人食的一次采购损耗率，与价格同乘；叶菜 20–30% 就是「买少了不够、买多了烂」的量化",
+        "pantry 的调料不建模：单次用量小、单价低，乘进去只增加误差不增加判断",
+        "系数为量级估计，用于排序与预算区间；实购后按小票回填 MARKET_BASE 再重跑本脚本",
+        "halfLifeDays 是天气冲击的回归半衰期，用来判断「这波涨价还剩几天」",
+    ],
+}
+dump("market.json", market)
+
 print("done")

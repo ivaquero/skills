@@ -2,17 +2,18 @@
 
 判断在 `references/`，数字在 `data/`，公式在 `scripts/rules.py`。三处各存一份，不复述。
 
-| 想知道 | 查 |
-| :--- | :--- |
-| 某个食材的包装、餐数、热量、储存 | `data/ingredients.json` 的 `items[]` |
-| 常备库存清单 | `data/ingredients.json` 的 `pantry[]` |
-| 买什么厨具、多少钱、为什么不要某件 | `data/equipment.json` |
-| 某道菜的主料、时间、可移植度、火候参数、每份营养 | `data/recipes.json` |
-| 每周练什么、买什么、验收标准、失败诊断 | `data/plan.json` 的 `weeks[]` |
-| 排周规则、达标检查的判定值 | `data/plan.json` 的 `standards` |
-| 中外食材 / 调料 / 半成品对照、单位与烤箱温度、灶具约束 | `data/overseas.json` |
-| 调味料的钠含量、占每日上限多少 | `data/sodium.json` 的 `items[]` |
-| 热量怎么算、盐钠怎么换、一餐基准是多少 | `scripts/rules.py`，运行即打印全部数值 |
+| 想知道                                                 | 查                                     |
+| :----------------------------------------------------- | :------------------------------------- |
+| 某个食材的包装、餐数、热量、储存                       | `data/ingredients.json` 的 `items[]`   |
+| 常备库存清单                                           | `data/ingredients.json` 的 `pantry[]`  |
+| 买什么厨具、多少钱、为什么不要某件                     | `data/equipment.json`                  |
+| 某道菜的主料、时间、可移植度、火候参数、每份营养       | `data/recipes.json`                    |
+| 每周练什么、买什么、验收标准、失败诊断                 | `data/plan.json` 的 `weeks[]`          |
+| 排周规则、达标检查的判定值                             | `data/plan.json` 的 `standards`        |
+| 中外食材 / 调料 / 半成品对照、单位与烤箱温度、灶具约束 | `data/overseas.json`                   |
+| 调味料的钠含量、占每日上限多少                         | `data/sodium.json` 的 `items[]`        |
+| 单包基准价、渠道 / 地区 / 季节 / 天气系数、损耗率      | `data/market.json`                     |
+| 热量怎么算、盐钠怎么换、一餐基准是多少                 | `scripts/rules.py`，运行即打印全部数值 |
 
 ## 关联关系
 
@@ -43,14 +44,15 @@ overseas.seasonings[].id         ←  sodium.items[].overseasId
 
 ## 脚本分工
 
-| 脚本 | 读 | 写 | 什么时候跑 |
-| :--- | :--- | :--- | :--- |
-| `scripts/rules.py` | 需要时读 `data/` | 不写文件，运行即打印全部数值 | 想知道某个数怎么来的 |
-| `scripts/gen.py` | 脚本内联的原始数据 | `data/*.json` 六个 | 改菜、改食材、改厨具 |
-| `scripts/build_plan.py` | `ingredients.json`、`recipes.json` | `data/plan.json` | 改了上面任何一项之后 |
-| `scripts/query.py` | 六个 JSON | 不写文件，筛菜 | 要按约束找菜 |
-| `scripts/compose.py` | 六个 JSON | 不写文件，组一餐 | 要「今晚吃什么」 |
-| `scripts/selfcheck.py` | 全部 | 不写文件，自检 | 改完数据或脚本 |
+| 脚本                    | 读                                             | 写                                     | 什么时候跑                   |
+| :---------------------- | :--------------------------------------------- | :------------------------------------- | :--------------------------- |
+| `scripts/rules.py`      | 需要时读 `data/`                               | 不写文件，运行即打印全部数值           | 想知道某个数怎么来的         |
+| `scripts/gen.py`        | 脚本内联的原始数据                             | `data/*.json` 六份（不含 `plan.json`） | 改菜、改食材、改厨具、改价格 |
+| `scripts/build_plan.py` | `ingredients.json`、`recipes.json`             | `data/plan.json`                       | 改了上面任何一项之后         |
+| `scripts/query.py`      | `ingredients` / `recipes` / `plan`             | 不写文件，筛菜                         | 要按约束找菜                 |
+| `scripts/compose.py`    | `ingredients` / `recipes` / `plan`             | 不写文件，组一餐                       | 要「今晚吃什么」             |
+| `scripts/price.py`      | `market.json`、`ingredients.json`、`plan.json` | 不写文件，折价与自检                   | 要金额、要判断这周换什么     |
+| `scripts/selfcheck.py`  | 全部                                           | 不写文件，自检                         | 改完数据或脚本               |
 
 全部只用标准库，路径都从 `Path(__file__)` 推出来，换机器不用改。
 
@@ -76,6 +78,12 @@ python scripts/query.py --have eggs,broccoli,onion,rice --minutes 25
 
 # 组一餐：565 kcal 上下、蛋白 ≥ 40 g、单菜钠 ≤ 800 mg、25 分钟内
 python scripts/compose.py --kcal 565 --protein 40 --sodium-max 800 --minutes 25
+
+# 12 月的寒潮里，一把叶菜要多少钱（含损耗）
+python scripts/price.py quote --item leafy-greens --month 12 --weather coldwave
+
+# 7 月高温，哪个品类该换、哪个该囤
+python scripts/price.py rank --month 7 --weather heat
 ```
 
 ```python
@@ -94,5 +102,6 @@ rules.meal_anchor({...})         # 一餐锚点，传每 100 g 热量表
 1. 改 `scripts/gen.py` 里对应的内联表（品类、包装、营养、火候），不要直接改 JSON。
 2. 跑 `gen.py`，再跑 `build_plan.py`。
 3. 跑 `selfcheck.py`，它会校验 id 闭合、计划不变式与钠的折算。
+   动过价格表的话，再跑 `python scripts/price.py --check` 核价格表与采购表是否闭合。
 
 反过来（先改 JSON 再补 gen.py）下次重跑就被覆盖了——JSON 是产物，不是源。
