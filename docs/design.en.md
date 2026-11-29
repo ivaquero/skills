@@ -337,7 +337,7 @@ flowchart TD
 
 Two sibling skills that generate the host kit for a weekly conversation circle: one page of immersive foreign-language host script, with thirty discussion questions woven into the host's lines rather than listed as a block, three to five hint words on their own line under each question, plus a vocabulary table grouped by part of speech. Both target the same fixed format — ten people or fewer, ninety minutes, with no tutoring, no grouping and no homework; the site is a round table, the outdoors, or a venue (history / art / science museum), and anything but the round table becomes a five-station route.
 
-They are the same package ported to two languages, so they share a file layout (`scripts/corner_config.py`, `corner_skill.py`, `corner_audit.py`), the same three commands, and the same intake shape. What differs is the language itself, the exam ladder each one tags against, the grammar tree and the topic pool; the site dimension, the recommendation mechanism and the field-visit scenario are the same on both sides.
+They are the same package ported to two languages, so they share a file layout (`scripts/corner_config.py`, `corner_skill.py`, `corner_audit.py`), the same command set, and the same intake shape. What differs is the language itself, the exam ladder each one tags against, the grammar tree and the topic pool; the site dimension, the recommendation mechanism and the field-visit scenario are the same on both sides.
 
 |             | `anchor-french`                | `anchor-spanish`               |
 | :---------- | :----------------------------- | :----------------------------- |
@@ -349,21 +349,35 @@ They are the same package ported to two languages, so they share a file layout (
 
 **The config file is the only data source.** Grammar points, levels, scales, topic pool and dimensions, time allocation, vocabulary targets, the per-question hint-word count, the exam ladder and the output path template all live in the package's single JSON asset; `SKILL.md` describes the process, the style and the method and carries no option data of its own. Adding or removing an option means editing the JSON and nothing else.
 
-**Each package serves one language, deliberately.** Neither one branches on language at run time. The only permitted differences between the two builds live in `scripts/identity.py` — the package name, the language key, the config filename and the PDF header table — so the five engine files are byte-identical, and the audit fails if a package references the other one's config. The only editable copy of the engine sits in `anchor_core/scripts/` at the repo root; `python tools/sync_core.py` propagates it and `--check` refuses drift.
+**Each package serves one language, deliberately.** Neither one branches on language at run time. The only permitted differences between the two builds live in `scripts/identity.py` — the package name, the language key, the config filename, the PDF header table, plus the exam
+families used in level tags and the regex for the question-index heading (`EXAM_TAGS` / `INDEX_HEADING`) — so the five engine files are byte-identical, and the audit fails if a package references the other one's config. The only editable copy of the engine sits in `anchor_core/scripts/` at the repo root; `python tools/sync_core.py` propagates it and `--check` refuses drift.
 
-**Three commands, all offline and standard-library only.** Run them from the package root:
+**Five scripts, one gate.** Run them from the package root:
 
 | Command                           | Job                                                              |
 | :-------------------------------- | :--------------------------------------------------------------- |
 | `python scripts/corner_config.py` | Load and validate the JSON, then print what it resolved          |
 | `python scripts/corner_skill.py`  | Drive the intake state machine and export the brief              |
-| `python scripts/corner_audit.py`  | Audit schema, identity, docs ↔ config, and cross-language purity |
+| `python scripts/corner_bank.py`   | Build a bank skeleton, append questions, check, dump, verify md  |
+| `python scripts/corner_audit.py`  | Five-segment audit: schema, identity, docs ↔ config, refs, banks |
+| `python scripts/corner_pdf.py`    | Typeset a finished md as a read-aloud PDF (calls `typst`)         |
 
-`corner_skill.py selftest` checks the recommendation pairings and the intake rules (no brief before the site is answered, recommendations never write state) instead of starting an intake.
+The first four are standard-library only and never go online; `corner_pdf` shells out to
+`typst compile` and exits with an error when typst is missing, leaving the md untouched.
+One or two commands per package are not a gate: `python tools/verify_all.py` at the repo root
+runs every check for both packages in a fixed order (`ruff` / `ty` / `rumdl` / line endings /
+tables / twin-package parity) and closes with a "which step went red" summary.
+
+`corner_skill.py selftest` checks the recommendation pairings, the memory buckets and the
+intake rules (no brief before the site is answered, recommendations never write state)
+instead of starting an intake.
 
 **The intake asks before it writes.** The question plan — order, type, dependency, per-question cap and the split into sub-questions past six options — comes from the config, not from the model's judgement. Every option is clickable, the second-level grammar question is only expanded once the first level is answered, and if you already stated a parameter in your message that question is skipped rather than asked again.
 
-**Defaults never stand in for answers.** The first scenario and the `mixed` level are ordinary config values, not fallbacks: `preview_brief()` raises and names the missing question when Q1 is unanswered, and `submit()` rejects any id that is not in the config.
+**Defaults never stand in for answers.** The first scenario and the `mixed` level are ordinary config values, not fallbacks: `preview_brief()` raises and names the missing question when Q1 is unanswered, and `submit()` rejects any id that is not in the config; a question with
+`allow_custom: true` (city, venue, topic) additionally accepts free text — another
+question's option ids and the random sentinel are still rejected, and the error names
+the question they belong to.
 
 ### anchor-french
 
@@ -380,9 +394,10 @@ The topic question only appears at the round table: pick outdoor, the history, a
 science museum and the topic comes from that site's default (`scenarios[].topics`),
 flagged as derived in the brief.
 
-The diagram below is the **dependency structure of the question plan** — who waits for whom —
-not a one-question-per-turn order: independent questions share one round, and `ask_next()`
-returns at most `questions_max_per_call` (4) sub-questions at a time.
+The diagram below is the **structure of the question plan** with its prerequisites: a solid
+arrow is a real dependency (the next question's options come from the previous answer), a
+dashed one is display order only — those two can still share a round. Independent questions
+share one round, and `ask_next()` returns at most `questions_max_per_call` (4) sub-questions.
 
 The intake is a state machine driven by the config, not by the model's judgement:
 
@@ -394,11 +409,11 @@ flowchart TD
     Q2 --> Q3["Q3 venue in that city, or type one — it fixes the bank file name"]
     Q3 --> Q4
     Q4 --> Q5["Q5 second-level point, options derived from Q4"]
-    Q5 --> Q6["Q6 participant level"]
-    Q6 --> Q7{"Q7 topic"}
-    Q7 -->|from the pool| Q8
-    Q7 -->|a random one| Q8
-    Q7 -->|your own| Q8
+    Q5 -.-> Q6["Q6 participant level"]
+    Q6 -.-> Q7{"Q7 topic"}
+    Q7 -.->|from the pool| Q8
+    Q7 -.->|a random one| Q8
+    Q7 -.->|your own| Q8
     Q8["Q8 group size"] --> B["corner_skill.py exports fr-corner-brief.md into the state dir"]
     B --> C["Read the brief, never re-ask what it already fixes"]
     C --> D["One page of host script: 30 questions in 3 parts indoors, 5 stations of 2-3 elsewhere"]
@@ -425,11 +440,11 @@ flowchart TD
     Q2 --> Q3["Q3 venue in that city, or type one — it fixes the bank file name"]
     Q3 --> Q4
     Q4 --> Q5["Q5 second-level point, options derived from Q4"]
-    Q5 --> Q6["Q6 participant level"]
-    Q6 --> Q7{"Q7 topic"}
-    Q7 -->|from the pool| Q8
-    Q7 -->|a random one| Q8
-    Q7 -->|your own| Q8
+    Q5 -.-> Q6["Q6 participant level"]
+    Q6 -.-> Q7{"Q7 topic"}
+    Q7 -.->|from the pool| Q8
+    Q7 -.->|a random one| Q8
+    Q7 -.->|your own| Q8
     Q8["Q8 group size"] --> B["corner_skill.py exports es-corner-brief.md into the state dir"]
     B --> C["Read the brief, never re-ask what it already fixes"]
     C --> D["One page of host script: 30 questions in 3 parts indoors, 5 stations of 2-3 elsewhere"]

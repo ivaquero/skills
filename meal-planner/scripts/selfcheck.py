@@ -128,6 +128,19 @@ def check_plan():
     weeks = plan["weeks"]
     errs: list[str] = []
 
+    ing = query.load("ingredients.json")
+    base_rows = (ing.get("weeklyBaseline") or {}).get("items") or []
+    base_ids = [b["item"] for b in base_rows]
+    item_ids = {i["id"] for i in ing["items"]}
+    if not base_ids:
+        # 空基线会让「每周固定周转」这条判据永远通过——等于没有这一层
+        errs.append("ingredients.weeklyBaseline.items 为空：固定周转层不能空着")
+    errs.extend(
+        f"weeklyBaseline 引用了不存在的食材 {b['item']}"
+        for b in base_rows
+        if b["item"] not in item_ids
+    )
+
     numbers = [w["week"] for w in weeks]
     if numbers != list(range(len(weeks))):
         errs.append(f"周号应连续 0..{len(weeks) - 1}，实为 {numbers}")
@@ -171,6 +184,23 @@ def check_plan():
             f"第 {n} 周采购 {row['item']} 的 units 不是正整数：{row.get('units')!r}"
             for row in w.get("purchase") or []
             if not isinstance(row.get("units"), int) or row["units"] < 1
+        )
+
+        purchase = w.get("purchase") or []
+        if n >= 1:
+            # 采购不能被当周练习集「抽到什么买什么」：基线项必须每周都在
+            have = {row["item"] for row in purchase}
+            lacking = [i for i in base_ids if i not in have]
+            if lacking:
+                errs.append(
+                    f"第 {n} 周采购缺固定周转项：{'、'.join(lacking)}"
+                    "（基线独立于当周菜谱，不能只由练习集推出来）"
+                )
+        errs.extend(
+            f"第 {n} 周 {row['item']} 的 units {row['units']} 小于基线 "
+            f"{row['baselineUnits']}"
+            for row in purchase
+            if row.get("baselineUnits") and row["units"] < row["baselineUnits"]
         )
 
         if n < std["semiFromWeek"]:

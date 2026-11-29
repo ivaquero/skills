@@ -954,23 +954,23 @@ _KCAL_BY_ID = {i: v[0] for i, v in KCAL.items()}
 _KCAL_BY_ID |= {i: v for i, v in PANTRY_KCAL.items() if v}
 meal_kcal = rules.meal_anchor(_KCAL_BY_ID)["kcal"]
 
+# 每周固定周转：日常吃什么由当天现组（compose.py），所以这一层必须与任何一周的
+# 具体菜谱无关——拿逐周菜谱当采购依据，抽到哪几天没叶菜，那周就没叶菜买。
+# 只收整件项；意面（两周一次）与水果（按品种表定）放 weeklyBaseline.rotation。
 WEEKLY = [
-    (
-        "taoxiaopang",
-        "叶菜 2 把、番茄 1 斤、土豆洋葱胡萝卜各 1 袋、鸡蛋 1 盘",
-        6,
-        "一周蔬菜 + 早餐蛋",
-    ),
-    ("taoxiaopang", "猪前腿 1 盒", 1, "3 餐红肉"),
-    ("hemaxian", "鸡胸 2 盒、牛肉末 1 盒、三文鱼 1 盒", 4, "5 餐蛋白"),
-    ("hemaxian", "西兰花 1 颗、菌菇 1 盒、净菜 2 袋", 4, "冷鲜蔬菜"),
-    ("hemaxian", "意面 1 袋（两周 1 次）", 0.5, "主食轮换"),
-    (
-        "xianfeng",
-        "水果 3.5–4 斤（骨架 + 短保各一到两种）、柠檬 2 个",
-        3.5,
-        "每日 200 g 可食部",
-    ),
+    ("leafy-greens", 2, "叶菜 2 把，一周蔬菜打底"),
+    ("tomato", 1, "番茄 1 斤"),
+    ("potato", 1, "土豆 1 袋"),
+    ("onion", 1, "洋葱 1 袋"),
+    ("carrot", 1, "胡萝卜 1 袋"),
+    ("eggs", 1, "鸡蛋 1 盘：早餐与补蛋白"),
+    ("pork-shoulder", 1, "猪前腿 1 盒，约 3 餐红肉"),
+    ("chicken-breast", 2, "鸡胸 2 盒"),
+    ("ground-beef", 1, "牛肉末 1 盒"),
+    ("salmon", 1, "三文鱼 1 盒"),
+    ("broccoli", 1, "西兰花 1 颗"),
+    ("mushroom", 1, "菌菇 1 盒"),
+    ("salad-kit", 2, "净菜 2 袋"),
 ]
 
 ingredients = {
@@ -994,9 +994,14 @@ ingredients = {
     "items": items,
     "pantry": pantry,
     "storageBasis": STORAGE_BASIS,
-    "weeklyBaseline": [
-        {"source": s, "items": t, "units": u, "covers": c} for (s, t, u, c) in WEEKLY
-    ],
+    "weeklyBaseline": {
+        "note": ("每周固定周转，与这周抽到哪些菜无关；与菜谱用量取较大值合并，不相加"),
+        "rotation": [
+            "意面 1 袋 / 两周：按橱柜库存轮换，不占每周基线",
+            "水果与柠檬按品种表买：scripts/fruit.py week，purchase 里已另补一行",
+        ],
+        "items": [{"item": i, "units": u, "note": n} for (i, u, n) in WEEKLY],
+    },
     "_notes": [
         "pack.netG 与 mealsPerPack 均为 [min, max] 二元组",
         "净含量为量级估计，首次采购用厨房秤复核后回填",

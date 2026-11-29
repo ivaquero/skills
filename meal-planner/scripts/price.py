@@ -168,6 +168,9 @@ def basket(
             {
                 **q,
                 "units": units,
+                "baselineUnits": p.get("baselineUnits"),
+                "fromRecipes": p.get("needG") is not None,
+                "note": p.get("note", ""),
                 "subtotal": [
                     round(q["price"][0] * units, 1),
                     round(q["price"][1] * units, 1),
@@ -187,6 +190,7 @@ def basket(
         c["units"] += r["units"]
         c["subtotal"][0] += r["subtotal"][0]
         c["subtotal"][1] += r["subtotal"][1]
+    fixed = [r for r in rows if r.get("baselineUnits")]
     return {
         "week": None if dishes else week,
         "label": label,
@@ -207,6 +211,14 @@ def basket(
         ],
         "mid": round(sum(r["subtotalMid"] for r in rows), 1),
         "byChannel": by_channel,
+        "baseline": {
+            "items": len(fixed),
+            "units": sum(min(r["units"], r["baselineUnits"]) for r in fixed),
+            "mid": round(
+                sum(r["midPrice"] * min(r["units"], r["baselineUnits"]) for r in fixed),
+                1,
+            ),
+        },
         "items": len(rows),
         "units": sum(r["units"] for r in rows),
     }
@@ -309,7 +321,8 @@ def render_basket(b):
     head = ["品名", "件", "单包价", "小计", "到口小计"]
     cells = [
         [
-            r["name"],
+            r["name"]
+            + ("（固定）" if r.get("baselineUnits") and not r["fromRecipes"] else ""),
             str(r["units"]),
             _money(r["price"]),
             _money(r["subtotal"]),
@@ -329,6 +342,11 @@ def render_basket(b):
     out.append(
         f"摊掉损耗后的到口成本：{_money(b['effective'])}（差额就是买多烂掉的那部分）"
     )
+    if b["baseline"]["units"]:
+        out.append(
+            f"其中固定周转 {b['baseline']['units']} 件 / {b['baseline']['items']} 个品项"
+            f"（每周都买，与当天菜单无关）：中位 ¥{b['baseline']['mid']:.1f}"
+        )
     out += [
         f"  {v['name']}：{v['units']} 件，{_money(v['subtotal'])}"
         for v in b["byChannel"].values()

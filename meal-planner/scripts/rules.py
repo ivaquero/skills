@@ -124,7 +124,7 @@ def knobs(kcal_by_id):
     ]
 
 
-def purchase_of(recipe_ids, recipes, ingredients):
+def purchase_of(recipe_ids, recipes, ingredients, baseline=None):
     """把几道菜的配料聚合成采购行：需求克数 → 包装单元数。
 
     采购按「盒 / 把 / 颗」计数，不按克；克只用于下锅对量。份数取每道菜的
@@ -132,6 +132,12 @@ def purchase_of(recipe_ids, recipes, ingredients):
 
     同一味料先求和再取整，不逐菜取整：两份菜各要 120 g 鸡胸、各按 250 g 一盒算，
     逐菜取整会买成两盒，合起来其实一盒够。这是「先算总需求，再算几包」的理由。
+
+    `baseline` 是每周固定周转（`ingredients.weeklyBaseline.items`）。日常菜单当天
+    随机生成，逐周菜谱只是练习集，撑不起一周的采购——所以采购分两层，基线不随
+    抽到哪些菜变动。合并规则是**取较大值而非相加**：基线说叶菜 2 把、本周菜谱要
+    4 把，买 4 把就够，4 + 2 = 6 把只会烂在冰箱里。只在基线里的项 `needG` 记
+    `null` 而不是 0——0 会被读成「这周不需要」。
 
     `recipe_ids` 里有不存在的菜就抛 KeyError，不静默跳过——静默跳过会让采购单
     少一行，而少一行在成品里看不出来。
@@ -143,6 +149,17 @@ def purchase_of(recipe_ids, recipes, ingredients):
     missing = [rid for rid in recipe_ids if rid not in rec]
     if missing:
         raise KeyError(f"菜谱库里没有 {'、'.join(missing)}")
+
+    base = {}
+    for b in baseline or []:
+        iid = b["item"]
+        if iid not in item:
+            raise KeyError(f"每周基线里的 {iid} 不在 ingredients.items 里")
+        if not isinstance(b["units"], int) or b["units"] < 1:
+            raise KeyError(
+                f"每周基线 {iid} 的 units 必须是正整数，现在是 {b['units']!r}"
+            )
+        base[iid] = b
 
     need: dict[str, float] = {}
     for rid in recipe_ids:
@@ -157,13 +174,31 @@ def purchase_of(recipe_ids, recipes, ingredients):
     for iid, grams in sorted(need.items(), key=lambda kv: (-kv[1], kv[0])):
         pack = item[iid]["pack"]
         mid = sum(pack["netG"]) / 2
+        row = {
+            "item": iid,
+            "needG": _r(grams),
+            "units": max(1, math.ceil(grams / mid)),
+            "packUnit": pack["unit"],
+            "packNetG": pack["netG"],
+        }
+        if iid in base:
+            row["units"] = max(row["units"], base[iid]["units"])
+            row["baselineUnits"] = base[iid]["units"]
+        rows.append(row)
+
+    for iid, b in base.items():
+        if iid in need:
+            continue
+        pack = item[iid]["pack"]
         rows.append(
             {
                 "item": iid,
-                "needG": _r(grams),
-                "units": max(1, math.ceil(grams / mid)),
+                "needG": None,
+                "units": b["units"],
                 "packUnit": pack["unit"],
                 "packNetG": pack["netG"],
+                "baselineUnits": b["units"],
+                "note": b.get("note") or "每周固定周转",
             }
         )
     return rows

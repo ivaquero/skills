@@ -368,7 +368,11 @@ def stats_of(ids):
 for w in weeks:
     w.setdefault("purchase", None)
     if w["purchase"] is None:
-        w["purchase"] = rules.purchase_of(w["recipes"], rec, ing)
+        # 基线层独立于当周菜谱：日常菜单当天随机生成，练习集只是「这周练这几道」，
+        # 不是菜单，所以采购不能只由它推出来。
+        w["purchase"] = rules.purchase_of(
+            w["recipes"], rec, ing, ing["weeklyBaseline"]["items"]
+        )
     w["purchase"] = with_fruit(w["purchase"])
     w["stats"] = stats_of(w["recipes"])
     w["checks"] = {
@@ -408,12 +412,19 @@ plan = {
     "_notes": [
         f"周数不写死：每周最多 {MAX_RECIPES_PER_WEEK} 道，块内按组顺序与时长排序后均分，当前共 {len(weeks)} 周",
         (
-            "stats 为本周菜谱的每份均值（非全餐），判据看 standards：主菜蛋白 ≥ 20 g、"
-            "加盐 ≤ 800 mg、主菜蛋白不足的条目总数 ≤ weakMainsMax（棘轮，只许降）。"
+            "stats 为本周菜谱的每份均值（非全餐），判据看 standards："
+            f"主菜蛋白 ≥ {PROTEIN_MIN_PER_DISH_G:g} g、加盐 ≤ {SODIUM_MAX_PER_DISH_MG} mg、"
+            "主菜蛋白不足的条目总数 ≤ weakMainsMax（棘轮，只许降）。"
             f"单道菜不设热量区间——库里每份从 {KCAL_SPREAD[0]} kcal 到 "
             f"{KCAL_SPREAD[-1]} kcal 都有，热量该按一餐的四道菜核，不按单道核"
         ),
-        "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本周菜谱实际需求量（含份数）",
+        "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本",
+        (
+            "purchase 分两层：baselineUnits 来自 ingredients.weeklyBaseline.items"
+            "（每周固定周转，与当周菜谱无关，取较大值合并）；"
+            "只在基线里的项 needG 为 null，不是 0"
+        ),
+        "周表是练习集，不是菜单：日常吃什么由 compose.py 当天现组，采购以基线为准",
         "水果行另算：每日 200 g 可食部 × 7 天 ÷ 中位可食率，与菜谱需求无关，见 references/fruit.md",
         "week 0 无菜谱，采购是为后续铺料，人工指定",
         "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则",

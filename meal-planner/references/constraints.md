@@ -48,7 +48,8 @@
 
 采购节奏：周六主采（淘小胖 + 盒马），周三补叶菜与水果（淘小胖或鲜丰，就近）。
 
-三家各买什么，见 `data/ingredients.json` 里每项的 `source`；一周的基准量见 `weeklyBaseline[]`。
+三家各买什么，见 `data/ingredients.json` 里每项的 `source`；一周的固定周转见
+`weeklyBaseline.items[]`——它按食材 id 给件数，与当天菜单无关，是采购的底。
 
 ## 热量的两种口径
 

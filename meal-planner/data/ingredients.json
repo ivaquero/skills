@@ -2191,44 +2191,80 @@
     "weeklyWindowDays": 7,
     "note": "有效天数 = shelfLife × riskFactor；7 天是本计划的采购周期，也是分装义务的判定线"
   },
-  "weeklyBaseline": [
-    {
-      "source": "taoxiaopang",
-      "items": "叶菜 2 把、番茄 1 斤、土豆洋葱胡萝卜各 1 袋、鸡蛋 1 盘",
-      "units": 6,
-      "covers": "一周蔬菜 + 早餐蛋"
-    },
-    {
-      "source": "taoxiaopang",
-      "items": "猪前腿 1 盒",
-      "units": 1,
-      "covers": "3 餐红肉"
-    },
-    {
-      "source": "hemaxian",
-      "items": "鸡胸 2 盒、牛肉末 1 盒、三文鱼 1 盒",
-      "units": 4,
-      "covers": "5 餐蛋白"
-    },
-    {
-      "source": "hemaxian",
-      "items": "西兰花 1 颗、菌菇 1 盒、净菜 2 袋",
-      "units": 4,
-      "covers": "冷鲜蔬菜"
-    },
-    {
-      "source": "hemaxian",
-      "items": "意面 1 袋（两周 1 次）",
-      "units": 0.5,
-      "covers": "主食轮换"
-    },
-    {
-      "source": "xianfeng",
-      "items": "水果 3.5–4 斤（骨架 + 短保各一到两种）、柠檬 2 个",
-      "units": 3.5,
-      "covers": "每日 200 g 可食部"
-    }
-  ],
+  "weeklyBaseline": {
+    "note": "每周固定周转，与这周抽到哪些菜无关；与菜谱用量取较大值合并，不相加",
+    "rotation": [
+      "意面 1 袋 / 两周：按橱柜库存轮换，不占每周基线",
+      "水果与柠檬按品种表买：scripts/fruit.py week，purchase 里已另补一行"
+    ],
+    "items": [
+      {
+        "item": "leafy-greens",
+        "units": 2,
+        "note": "叶菜 2 把，一周蔬菜打底"
+      },
+      {
+        "item": "tomato",
+        "units": 1,
+        "note": "番茄 1 斤"
+      },
+      {
+        "item": "potato",
+        "units": 1,
+        "note": "土豆 1 袋"
+      },
+      {
+        "item": "onion",
+        "units": 1,
+        "note": "洋葱 1 袋"
+      },
+      {
+        "item": "carrot",
+        "units": 1,
+        "note": "胡萝卜 1 袋"
+      },
+      {
+        "item": "eggs",
+        "units": 1,
+        "note": "鸡蛋 1 盘：早餐与补蛋白"
+      },
+      {
+        "item": "pork-shoulder",
+        "units": 1,
+        "note": "猪前腿 1 盒，约 3 餐红肉"
+      },
+      {
+        "item": "chicken-breast",
+        "units": 2,
+        "note": "鸡胸 2 盒"
+      },
+      {
+        "item": "ground-beef",
+        "units": 1,
+        "note": "牛肉末 1 盒"
+      },
+      {
+        "item": "salmon",
+        "units": 1,
+        "note": "三文鱼 1 盒"
+      },
+      {
+        "item": "broccoli",
+        "units": 1,
+        "note": "西兰花 1 颗"
+      },
+      {
+        "item": "mushroom",
+        "units": 1,
+        "note": "菌菇 1 盒"
+      },
+      {
+        "item": "salad-kit",
+        "units": 2,
+        "note": "净菜 2 袋"
+      }
+    ]
+  },
   "_notes": [
     "pack.netG 与 mealsPerPack 均为 [min, max] 二元组",
     "净含量为量级估计，首次采购用厨房秤复核后回填",

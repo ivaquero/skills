@@ -6,6 +6,7 @@
 | :----------------------------------------------------- | :------------------------------------- |
 | 某个食材的包装、餐数、热量、储存                       | `data/ingredients.json` 的 `items[]`   |
 | 常备库存清单                                           | `data/ingredients.json` 的 `pantry[]`  |
+| 每周固定买什么（与当天菜单无关）                       | `data/ingredients.json` 的 `weeklyBaseline.items[]` |
 | 买什么厨具、多少钱、为什么不要某件                     | `data/equipment.json`                  |
 | 某道菜的主料、时间、可移植度、火候参数、每份营养       | `data/recipes.json`                    |
 | 每周练什么、买什么、验收标准、失败诊断                 | `data/plan.json` 的 `weeks[]`          |
@@ -28,6 +29,8 @@ ingredients.items[] ∪ pantry[]   ←  recipes.items[].seasoning[]
                                  ←  overseas.ingredients[].refId
                                  ←  overseas.seasonings[].refId / replacedBy[]
                                  ←  sodium.items[].pantryId
+ingredients.weeklyBaseline.items[].item
+                                 ←  plan.weeks[].purchase[].item（每周都在的那几行）
 recipes.items[].id               ←  plan.weeks[].recipes[]
                                  ←  overseas.semiProducts[].recipeIds[]
 overseas.seasonings[].id         ←  sodium.items[].overseasId
@@ -68,9 +71,15 @@ overseas.seasonings[].id         ←  sodium.items[].overseasId
 | `scripts/fruit.py`      | `fruit.json`、`ingredients.json`、`market.json` | 不写文件，周方案与排序                 | 要「这周水果怎么买」         |
 | `scripts/selfcheck.py`  | 全部                                            | 不写文件，七段自检                     | 改完数据或脚本               |
 
-`rules.py` 里还有一个被三处共用的函数：`purchase_of(菜, 菜谱, 食材)` 把配料克数聚成
+`rules.py` 里还有一个被四处共用的函数：`purchase_of(菜, 菜谱, 食材, 基线)` 把配料克数聚成
 包装单元。`build_plan` 排周采购、`price.py basket --dishes`、`shelf.py --dishes` 都调它——
 「这一餐买几盒」只在一个地方算，三条入口不会各算一套。
+
+**采购是两层，不是一层。** 日常吃什么由 `compose.py` 当天现组，周表里的菜谱是「这周练这几道」，
+不是菜单；拿它当唯一采购依据，抽到哪几天没叶菜，那周就没叶菜买。所以每周采购 =
+`weeklyBaseline.items`（固定周转，每周都买）+ 当周练习集的增量，同一项取两者较大值。
+只在基线里的项 `purchase[].needG` 为 `null`，`baselineUnits` 记基线件数；
+`--dishes` 现算的那份不带基线——它问的是「这一餐买几盒」，不是一周的补货。
 
 全部只用标准库，路径都从 `Path(__file__)` 推出来，换机器不用改。
 

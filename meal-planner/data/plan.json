@@ -57,14 +57,16 @@
           "needG": 550,
           "units": 1,
           "packUnit": "盘",
-          "packNetG": [500, 600]
+          "packNetG": [500, 600],
+          "baselineUnits": 1
         },
         {
           "item": "tomato",
           "needG": 220,
           "units": 1,
           "packUnit": "斤",
-          "packNetG": [400, 500]
+          "packNetG": [400, 500],
+          "baselineUnits": 1
         },
         {
           "item": "butter",
@@ -72,6 +74,105 @@
           "units": 1,
           "packUnit": "块",
           "packNetG": [200, 200]
+        },
+        {
+          "item": "leafy-greens",
+          "needG": null,
+          "units": 2,
+          "packUnit": "把",
+          "packNetG": [350, 500],
+          "baselineUnits": 2,
+          "note": "叶菜 2 把，一周蔬菜打底"
+        },
+        {
+          "item": "potato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "土豆 1 袋"
+        },
+        {
+          "item": "onion",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "洋葱 1 袋"
+        },
+        {
+          "item": "carrot",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "胡萝卜 1 袋"
+        },
+        {
+          "item": "pork-shoulder",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [300, 400],
+          "baselineUnits": 1,
+          "note": "猪前腿 1 盒，约 3 餐红肉"
+        },
+        {
+          "item": "chicken-breast",
+          "needG": null,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [250, 300],
+          "baselineUnits": 2,
+          "note": "鸡胸 2 盒"
+        },
+        {
+          "item": "ground-beef",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [200, 200],
+          "baselineUnits": 1,
+          "note": "牛肉末 1 盒"
+        },
+        {
+          "item": "salmon",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "三文鱼 1 盒"
+        },
+        {
+          "item": "broccoli",
+          "needG": null,
+          "units": 1,
+          "packUnit": "颗",
+          "packNetG": [300, 350],
+          "baselineUnits": 1,
+          "note": "西兰花 1 颗"
+        },
+        {
+          "item": "mushroom",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "菌菇 1 盒"
+        },
+        {
+          "item": "salad-kit",
+          "needG": null,
+          "units": 2,
+          "packUnit": "袋",
+          "packNetG": [150, 200],
+          "baselineUnits": 2,
+          "note": "净菜 2 袋"
         },
         {
           "item": "fruit",
@@ -120,30 +221,34 @@
         {
           "item": "chicken-breast",
           "needG": 274,
-          "units": 1,
+          "units": 2,
           "packUnit": "盒",
-          "packNetG": [250, 300]
+          "packNetG": [250, 300],
+          "baselineUnits": 2
         },
         {
           "item": "salad-kit",
           "needG": 175,
-          "units": 1,
+          "units": 2,
           "packUnit": "袋",
-          "packNetG": [150, 200]
+          "packNetG": [150, 200],
+          "baselineUnits": 2
         },
         {
           "item": "onion",
           "needG": 150,
           "units": 1,
           "packUnit": "袋",
-          "packNetG": [500, 1000]
+          "packNetG": [500, 1000],
+          "baselineUnits": 1
         },
         {
           "item": "carrot",
           "needG": 80,
           "units": 1,
           "packUnit": "袋",
-          "packNetG": [500, 1000]
+          "packNetG": [500, 1000],
+          "baselineUnits": 1
         },
         {
           "item": "lemon",
@@ -151,6 +256,87 @@
           "units": 1,
           "packUnit": "个",
           "packNetG": [100, 100]
+        },
+        {
+          "item": "leafy-greens",
+          "needG": null,
+          "units": 2,
+          "packUnit": "把",
+          "packNetG": [350, 500],
+          "baselineUnits": 2,
+          "note": "叶菜 2 把，一周蔬菜打底"
+        },
+        {
+          "item": "tomato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "baselineUnits": 1,
+          "note": "番茄 1 斤"
+        },
+        {
+          "item": "potato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "土豆 1 袋"
+        },
+        {
+          "item": "eggs",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盘",
+          "packNetG": [500, 600],
+          "baselineUnits": 1,
+          "note": "鸡蛋 1 盘：早餐与补蛋白"
+        },
+        {
+          "item": "pork-shoulder",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [300, 400],
+          "baselineUnits": 1,
+          "note": "猪前腿 1 盒，约 3 餐红肉"
+        },
+        {
+          "item": "ground-beef",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [200, 200],
+          "baselineUnits": 1,
+          "note": "牛肉末 1 盒"
+        },
+        {
+          "item": "salmon",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "三文鱼 1 盒"
+        },
+        {
+          "item": "broccoli",
+          "needG": null,
+          "units": 1,
+          "packUnit": "颗",
+          "packNetG": [300, 350],
+          "baselineUnits": 1,
+          "note": "西兰花 1 颗"
+        },
+        {
+          "item": "mushroom",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "菌菇 1 盒"
         },
         {
           "item": "fruit",
@@ -201,28 +387,113 @@
           "needG": 250,
           "units": 2,
           "packUnit": "盒",
-          "packNetG": [200, 200]
+          "packNetG": [200, 200],
+          "baselineUnits": 1
         },
         {
           "item": "onion",
           "needG": 225,
           "units": 1,
           "packUnit": "袋",
-          "packNetG": [500, 1000]
+          "packNetG": [500, 1000],
+          "baselineUnits": 1
         },
         {
           "item": "tomato",
           "needG": 220,
           "units": 1,
           "packUnit": "斤",
-          "packNetG": [400, 500]
+          "packNetG": [400, 500],
+          "baselineUnits": 1
         },
         {
           "item": "eggs",
           "needG": 100,
           "units": 1,
           "packUnit": "盘",
-          "packNetG": [500, 600]
+          "packNetG": [500, 600],
+          "baselineUnits": 1
+        },
+        {
+          "item": "leafy-greens",
+          "needG": null,
+          "units": 2,
+          "packUnit": "把",
+          "packNetG": [350, 500],
+          "baselineUnits": 2,
+          "note": "叶菜 2 把，一周蔬菜打底"
+        },
+        {
+          "item": "potato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "土豆 1 袋"
+        },
+        {
+          "item": "carrot",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "胡萝卜 1 袋"
+        },
+        {
+          "item": "pork-shoulder",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [300, 400],
+          "baselineUnits": 1,
+          "note": "猪前腿 1 盒，约 3 餐红肉"
+        },
+        {
+          "item": "chicken-breast",
+          "needG": null,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [250, 300],
+          "baselineUnits": 2,
+          "note": "鸡胸 2 盒"
+        },
+        {
+          "item": "salmon",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "三文鱼 1 盒"
+        },
+        {
+          "item": "broccoli",
+          "needG": null,
+          "units": 1,
+          "packUnit": "颗",
+          "packNetG": [300, 350],
+          "baselineUnits": 1,
+          "note": "西兰花 1 颗"
+        },
+        {
+          "item": "mushroom",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "菌菇 1 盒"
+        },
+        {
+          "item": "salad-kit",
+          "needG": null,
+          "units": 2,
+          "packUnit": "袋",
+          "packNetG": [150, 200],
+          "baselineUnits": 2,
+          "note": "净菜 2 袋"
         },
         {
           "item": "fruit",
@@ -273,7 +544,8 @@
           "needG": 175,
           "units": 1,
           "packUnit": "盒",
-          "packNetG": [150, 200]
+          "packNetG": [150, 200],
+          "baselineUnits": 1
         },
         {
           "item": "frozen-shrimp",
@@ -288,6 +560,114 @@
           "units": 1,
           "packUnit": "个",
           "packNetG": [100, 100]
+        },
+        {
+          "item": "leafy-greens",
+          "needG": null,
+          "units": 2,
+          "packUnit": "把",
+          "packNetG": [350, 500],
+          "baselineUnits": 2,
+          "note": "叶菜 2 把，一周蔬菜打底"
+        },
+        {
+          "item": "tomato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "baselineUnits": 1,
+          "note": "番茄 1 斤"
+        },
+        {
+          "item": "potato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "土豆 1 袋"
+        },
+        {
+          "item": "onion",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "洋葱 1 袋"
+        },
+        {
+          "item": "carrot",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "胡萝卜 1 袋"
+        },
+        {
+          "item": "eggs",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盘",
+          "packNetG": [500, 600],
+          "baselineUnits": 1,
+          "note": "鸡蛋 1 盘：早餐与补蛋白"
+        },
+        {
+          "item": "pork-shoulder",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [300, 400],
+          "baselineUnits": 1,
+          "note": "猪前腿 1 盒，约 3 餐红肉"
+        },
+        {
+          "item": "chicken-breast",
+          "needG": null,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [250, 300],
+          "baselineUnits": 2,
+          "note": "鸡胸 2 盒"
+        },
+        {
+          "item": "ground-beef",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [200, 200],
+          "baselineUnits": 1,
+          "note": "牛肉末 1 盒"
+        },
+        {
+          "item": "broccoli",
+          "needG": null,
+          "units": 1,
+          "packUnit": "颗",
+          "packNetG": [300, 350],
+          "baselineUnits": 1,
+          "note": "西兰花 1 颗"
+        },
+        {
+          "item": "mushroom",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "菌菇 1 盒"
+        },
+        {
+          "item": "salad-kit",
+          "needG": null,
+          "units": 2,
+          "packUnit": "袋",
+          "packNetG": [150, 200],
+          "baselineUnits": 2,
+          "note": "净菜 2 袋"
         },
         {
           "item": "fruit",
@@ -329,9 +709,10 @@
         {
           "item": "leafy-greens",
           "needG": 420,
-          "units": 1,
+          "units": 2,
           "packUnit": "把",
-          "packNetG": [350, 500]
+          "packNetG": [350, 500],
+          "baselineUnits": 2
         },
         {
           "item": "cucumber",
@@ -345,21 +726,24 @@
           "needG": 200,
           "units": 1,
           "packUnit": "袋",
-          "packNetG": [500, 1000]
+          "packNetG": [500, 1000],
+          "baselineUnits": 1
         },
         {
           "item": "mushroom",
           "needG": 175,
           "units": 1,
           "packUnit": "盒",
-          "packNetG": [150, 200]
+          "packNetG": [150, 200],
+          "baselineUnits": 1
         },
         {
           "item": "broccoli",
           "needG": 160,
           "units": 1,
           "packUnit": "颗",
-          "packNetG": [300, 350]
+          "packNetG": [300, 350],
+          "baselineUnits": 1
         },
         {
           "item": "brussels-sprouts",
@@ -373,14 +757,79 @@
           "needG": 80,
           "units": 1,
           "packUnit": "袋",
-          "packNetG": [500, 1000]
+          "packNetG": [500, 1000],
+          "baselineUnits": 1
         },
         {
           "item": "onion",
           "needG": 75,
           "units": 1,
           "packUnit": "袋",
-          "packNetG": [500, 1000]
+          "packNetG": [500, 1000],
+          "baselineUnits": 1
+        },
+        {
+          "item": "tomato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "baselineUnits": 1,
+          "note": "番茄 1 斤"
+        },
+        {
+          "item": "eggs",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盘",
+          "packNetG": [500, 600],
+          "baselineUnits": 1,
+          "note": "鸡蛋 1 盘：早餐与补蛋白"
+        },
+        {
+          "item": "pork-shoulder",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [300, 400],
+          "baselineUnits": 1,
+          "note": "猪前腿 1 盒，约 3 餐红肉"
+        },
+        {
+          "item": "chicken-breast",
+          "needG": null,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [250, 300],
+          "baselineUnits": 2,
+          "note": "鸡胸 2 盒"
+        },
+        {
+          "item": "ground-beef",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [200, 200],
+          "baselineUnits": 1,
+          "note": "牛肉末 1 盒"
+        },
+        {
+          "item": "salmon",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "三文鱼 1 盒"
+        },
+        {
+          "item": "salad-kit",
+          "needG": null,
+          "units": 2,
+          "packUnit": "袋",
+          "packNetG": [150, 200],
+          "baselineUnits": 2,
+          "note": "净菜 2 袋"
         },
         {
           "item": "fruit",
@@ -424,28 +873,32 @@
           "needG": 220,
           "units": 1,
           "packUnit": "斤",
-          "packNetG": [400, 500]
+          "packNetG": [400, 500],
+          "baselineUnits": 1
         },
         {
           "item": "potato",
           "needG": 200,
           "units": 1,
           "packUnit": "袋",
-          "packNetG": [500, 1000]
+          "packNetG": [500, 1000],
+          "baselineUnits": 1
         },
         {
           "item": "mushroom",
           "needG": 175,
           "units": 1,
           "packUnit": "盒",
-          "packNetG": [150, 200]
+          "packNetG": [150, 200],
+          "baselineUnits": 1
         },
         {
           "item": "broccoli",
           "needG": 160,
           "units": 1,
           "packUnit": "颗",
-          "packNetG": [300, 350]
+          "packNetG": [300, 350],
+          "baselineUnits": 1
         },
         {
           "item": "chicken-thigh",
@@ -474,6 +927,87 @@
           "units": 1,
           "packUnit": "袋",
           "packNetG": [500, 500]
+        },
+        {
+          "item": "leafy-greens",
+          "needG": null,
+          "units": 2,
+          "packUnit": "把",
+          "packNetG": [350, 500],
+          "baselineUnits": 2,
+          "note": "叶菜 2 把，一周蔬菜打底"
+        },
+        {
+          "item": "onion",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "洋葱 1 袋"
+        },
+        {
+          "item": "carrot",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "胡萝卜 1 袋"
+        },
+        {
+          "item": "eggs",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盘",
+          "packNetG": [500, 600],
+          "baselineUnits": 1,
+          "note": "鸡蛋 1 盘：早餐与补蛋白"
+        },
+        {
+          "item": "pork-shoulder",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [300, 400],
+          "baselineUnits": 1,
+          "note": "猪前腿 1 盒，约 3 餐红肉"
+        },
+        {
+          "item": "chicken-breast",
+          "needG": null,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [250, 300],
+          "baselineUnits": 2,
+          "note": "鸡胸 2 盒"
+        },
+        {
+          "item": "ground-beef",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [200, 200],
+          "baselineUnits": 1,
+          "note": "牛肉末 1 盒"
+        },
+        {
+          "item": "salmon",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "三文鱼 1 盒"
+        },
+        {
+          "item": "salad-kit",
+          "needG": null,
+          "units": 2,
+          "packUnit": "袋",
+          "packNetG": [150, 200],
+          "baselineUnits": 2,
+          "note": "净菜 2 袋"
         },
         {
           "item": "fruit",
@@ -516,14 +1050,16 @@
           "needG": 350,
           "units": 2,
           "packUnit": "袋",
-          "packNetG": [150, 200]
+          "packNetG": [150, 200],
+          "baselineUnits": 2
         },
         {
           "item": "tomato",
           "needG": 330,
           "units": 1,
           "packUnit": "斤",
-          "packNetG": [400, 500]
+          "packNetG": [400, 500],
+          "baselineUnits": 1
         },
         {
           "item": "pizza-dough",
@@ -542,9 +1078,10 @@
         {
           "item": "chicken-breast",
           "needG": 137,
-          "units": 1,
+          "units": 2,
           "packUnit": "盒",
-          "packNetG": [250, 300]
+          "packNetG": [250, 300],
+          "baselineUnits": 2
         },
         {
           "item": "tortilla",
@@ -565,14 +1102,16 @@
           "needG": 100,
           "units": 1,
           "packUnit": "盘",
-          "packNetG": [500, 600]
+          "packNetG": [500, 600],
+          "baselineUnits": 1
         },
         {
           "item": "mushroom",
           "needG": 90,
           "units": 1,
           "packUnit": "盒",
-          "packNetG": [150, 200]
+          "packNetG": [150, 200],
+          "baselineUnits": 1
         },
         {
           "item": "pasta",
@@ -594,6 +1133,78 @@
           "units": 1,
           "packUnit": "盒",
           "packNetG": [400, 500]
+        },
+        {
+          "item": "leafy-greens",
+          "needG": null,
+          "units": 2,
+          "packUnit": "把",
+          "packNetG": [350, 500],
+          "baselineUnits": 2,
+          "note": "叶菜 2 把，一周蔬菜打底"
+        },
+        {
+          "item": "potato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "土豆 1 袋"
+        },
+        {
+          "item": "onion",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "洋葱 1 袋"
+        },
+        {
+          "item": "carrot",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "胡萝卜 1 袋"
+        },
+        {
+          "item": "pork-shoulder",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [300, 400],
+          "baselineUnits": 1,
+          "note": "猪前腿 1 盒，约 3 餐红肉"
+        },
+        {
+          "item": "ground-beef",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [200, 200],
+          "baselineUnits": 1,
+          "note": "牛肉末 1 盒"
+        },
+        {
+          "item": "salmon",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "三文鱼 1 盒"
+        },
+        {
+          "item": "broccoli",
+          "needG": null,
+          "units": 1,
+          "packUnit": "颗",
+          "packNetG": [300, 350],
+          "baselineUnits": 1,
+          "note": "西兰花 1 颗"
         },
         {
           "item": "fruit",
@@ -662,9 +1273,10 @@
         {
           "item": "leafy-greens",
           "needG": 210,
-          "units": 1,
+          "units": 2,
           "packUnit": "把",
-          "packNetG": [350, 500]
+          "packNetG": [350, 500],
+          "baselineUnits": 2
         },
         {
           "item": "frozen-dumpling",
@@ -676,16 +1288,18 @@
         {
           "item": "salad-kit",
           "needG": 175,
-          "units": 1,
+          "units": 2,
           "packUnit": "袋",
-          "packNetG": [150, 200]
+          "packNetG": [150, 200],
+          "baselineUnits": 2
         },
         {
           "item": "broccoli",
           "needG": 160,
           "units": 1,
           "packUnit": "颗",
-          "packNetG": [300, 350]
+          "packNetG": [300, 350],
+          "baselineUnits": 1
         },
         {
           "item": "frozen-pizza",
@@ -707,6 +1321,96 @@
           "units": 1,
           "packUnit": "盒",
           "packNetG": [200, 250]
+        },
+        {
+          "item": "tomato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "baselineUnits": 1,
+          "note": "番茄 1 斤"
+        },
+        {
+          "item": "potato",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "土豆 1 袋"
+        },
+        {
+          "item": "onion",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "洋葱 1 袋"
+        },
+        {
+          "item": "carrot",
+          "needG": null,
+          "units": 1,
+          "packUnit": "袋",
+          "packNetG": [500, 1000],
+          "baselineUnits": 1,
+          "note": "胡萝卜 1 袋"
+        },
+        {
+          "item": "eggs",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盘",
+          "packNetG": [500, 600],
+          "baselineUnits": 1,
+          "note": "鸡蛋 1 盘：早餐与补蛋白"
+        },
+        {
+          "item": "pork-shoulder",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [300, 400],
+          "baselineUnits": 1,
+          "note": "猪前腿 1 盒，约 3 餐红肉"
+        },
+        {
+          "item": "chicken-breast",
+          "needG": null,
+          "units": 2,
+          "packUnit": "盒",
+          "packNetG": [250, 300],
+          "baselineUnits": 2,
+          "note": "鸡胸 2 盒"
+        },
+        {
+          "item": "ground-beef",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [200, 200],
+          "baselineUnits": 1,
+          "note": "牛肉末 1 盒"
+        },
+        {
+          "item": "salmon",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "三文鱼 1 盒"
+        },
+        {
+          "item": "mushroom",
+          "needG": null,
+          "units": 1,
+          "packUnit": "盒",
+          "packNetG": [150, 200],
+          "baselineUnits": 1,
+          "note": "菌菇 1 盒"
         },
         {
           "item": "fruit",
@@ -738,5 +1442,5 @@
     {"name": "蒜香酸奶", "ratio": "无糖酸奶 50 g + 蒜泥 + 柠檬 + 盐 0.3 g", "pair": "烤肉、烤蔬菜"},
     {"name": "番茄底", "ratio": "番茄膏 5 g + 橄榄油 + 蒜 + 煮面水", "pair": "意面、炖菜"}
   ],
-  "_notes": ["周数不写死：每周最多 7 道，块内按组顺序与时长排序后均分，当前共 9 周", "stats 为本周菜谱的每份均值（非全餐），判据看 standards：主菜蛋白 ≥ 20 g、加盐 ≤ 800 mg、主菜蛋白不足的条目总数 ≤ weakMainsMax（棘轮，只许降）。单道菜不设热量区间——库里每份从 57 kcal 到 678 kcal 都有，热量该按一餐的四道菜核，不按单道核", "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本周菜谱实际需求量（含份数）", "水果行另算：每日 200 g 可食部 × 7 天 ÷ 中位可食率，与菜谱需求无关，见 references/fruit.md", "week 0 无菜谱，采购是为后续铺料，人工指定", "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则"]
+  "_notes": ["周数不写死：每周最多 7 道，块内按组顺序与时长排序后均分，当前共 9 周", "stats 为本周菜谱的每份均值（非全餐），判据看 standards：主菜蛋白 ≥ 20 g、加盐 ≤ 800 mg、主菜蛋白不足的条目总数 ≤ weakMainsMax（棘轮，只许降）。单道菜不设热量区间——库里每份从 57 kcal 到 678 kcal 都有，热量该按一餐的四道菜核，不按单道核", "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本", "purchase 分两层：baselineUnits 来自 ingredients.weeklyBaseline.items（每周固定周转，与当周菜谱无关，取较大值合并）；只在基线里的项 needG 为 null，不是 0", "周表是练习集，不是菜单：日常吃什么由 compose.py 当天现组，采购以基线为准", "水果行另算：每日 200 g 可食部 × 7 天 ÷ 中位可食率，与菜谱需求无关，见 references/fruit.md", "week 0 无菜谱，采购是为后续铺料，人工指定", "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则"]
 }
