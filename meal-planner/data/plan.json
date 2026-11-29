@@ -21,7 +21,15 @@
       "purchase": [
         {"item": "eggs", "units": 1, "note": "铺料"},
         {"item": "chicken-breast", "units": 1, "note": "铺料"},
-        {"item": "leafy-greens", "units": 1, "note": "铺料"}
+        {"item": "leafy-greens", "units": 1, "note": "铺料"},
+        {
+          "item": "fruit",
+          "needG": 1795,
+          "units": 4,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "note": "每日水果，按可食率折成毛重，不进菜谱用量"
+        }
       ],
       "equipmentBatches": ["batch-1"],
       "acceptance": "冷冻室有 ≥ 6 袋标注日期的分装，且能不看标签说出每袋是什么",
@@ -63,6 +71,14 @@
           "units": 1,
           "packUnit": "块",
           "packNetG": [200, 200]
+        },
+        {
+          "item": "fruit",
+          "needG": 1795,
+          "units": 4,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "note": "每日水果，按可食率折成毛重，不进菜谱用量"
         }
       ],
       "stats": {
@@ -134,6 +150,14 @@
           "units": 1,
           "packUnit": "个",
           "packNetG": [100, 100]
+        },
+        {
+          "item": "fruit",
+          "needG": 1795,
+          "units": 4,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "note": "每日水果，按可食率折成毛重，不进菜谱用量"
         }
       ],
       "stats": {
@@ -198,6 +222,14 @@
           "units": 1,
           "packUnit": "盘",
           "packNetG": [500, 600]
+        },
+        {
+          "item": "fruit",
+          "needG": 1795,
+          "units": 4,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "note": "每日水果，按可食率折成毛重，不进菜谱用量"
         }
       ],
       "stats": {
@@ -255,6 +287,14 @@
           "units": 1,
           "packUnit": "个",
           "packNetG": [100, 100]
+        },
+        {
+          "item": "fruit",
+          "needG": 1795,
+          "units": 4,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "note": "每日水果，按可食率折成毛重，不进菜谱用量"
         }
       ],
       "stats": {
@@ -340,6 +380,14 @@
           "units": 1,
           "packUnit": "袋",
           "packNetG": [500, 1000]
+        },
+        {
+          "item": "fruit",
+          "needG": 1795,
+          "units": 4,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "note": "每日水果，按可食率折成毛重，不进菜谱用量"
         }
       ],
       "stats": {
@@ -425,6 +473,14 @@
           "units": 1,
           "packUnit": "袋",
           "packNetG": [500, 500]
+        },
+        {
+          "item": "fruit",
+          "needG": 1795,
+          "units": 4,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "note": "每日水果，按可食率折成毛重，不进菜谱用量"
         }
       ],
       "stats": {
@@ -537,6 +593,14 @@
           "units": 1,
           "packUnit": "盒",
           "packNetG": [400, 500]
+        },
+        {
+          "item": "fruit",
+          "needG": 1795,
+          "units": 4,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "note": "每日水果，按可食率折成毛重，不进菜谱用量"
         }
       ],
       "stats": {
@@ -642,6 +706,14 @@
           "units": 1,
           "packUnit": "盒",
           "packNetG": [200, 250]
+        },
+        {
+          "item": "fruit",
+          "needG": 1795,
+          "units": 4,
+          "packUnit": "斤",
+          "packNetG": [400, 500],
+          "note": "每日水果，按可食率折成毛重，不进菜谱用量"
         }
       ],
       "stats": {
@@ -665,5 +737,5 @@
     {"name": "蒜香酸奶", "ratio": "无糖酸奶 50 g + 蒜泥 + 柠檬 + 盐 0.3 g", "pair": "烤肉、烤蔬菜"},
     {"name": "番茄底", "ratio": "番茄膏 5 g + 橄榄油 + 蒜 + 煮面水", "pair": "意面、炖菜"}
   ],
-  "_notes": ["周数不写死：每周最多 7 道，块内按组顺序与时长排序后均分，当前共 9 周", "stats 为本周菜谱的每份均值（非全餐），用于检查单菜是否落在 250–650 kcal、蛋白 ≥ 20 g、钠 ≤ 800 mg", "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本周菜谱实际需求量（含份数）", "week 0 无菜谱，采购是为后续铺料，人工指定", "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则"]
+  "_notes": ["周数不写死：每周最多 7 道，块内按组顺序与时长排序后均分，当前共 9 周", "stats 为本周菜谱的每份均值（非全餐），用于检查单菜是否落在 250–650 kcal、蛋白 ≥ 20 g、钠 ≤ 800 mg", "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本周菜谱实际需求量（含份数）", "水果行另算：每日 200 g 可食部 × 7 天 ÷ 中位可食率，与菜谱需求无关，见 references/fruit.md", "week 0 无菜谱，采购是为后续铺料，人工指定", "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则"]
 }

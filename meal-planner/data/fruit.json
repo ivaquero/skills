@@ -1,0 +1,382 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": [
+    "references/fruit.md"
+  ],
+  "dailyBasisG": [
+    200,
+    200
+  ],
+  "weekDays": 7,
+  "roles": {
+    "backbone": "室温耐放 ≥10 天，可以一次买齐一周，越放越接近可食",
+    "short": "室温耐放 <7 天，靠冷藏延长，当周必须吃完"
+  },
+  "supply": {
+    "yearRound": "冷库或进口常年可得，正季之外要付溢价",
+    "seasonal": "只有正季能买到，过季下架"
+  },
+  "pieceUnits": [
+    "个",
+    "根",
+    "盒",
+    "串",
+    "只"
+  ],
+  "varieties": [
+    {
+      "id": "apple",
+      "name": "苹果",
+      "supply": "yearRound",
+      "months": [
+        9,
+        10,
+        11,
+        12,
+        1,
+        2
+      ],
+      "role": "backbone",
+      "shelfLife": {
+        "room": 14,
+        "fridge": 30,
+        "freezer": null
+      },
+      "edibleRatio": 0.85,
+      "pieceG": [
+        180,
+        250
+      ],
+      "pieceUnit": "个",
+      "pricePer500g": [
+        4.0,
+        9.0
+      ],
+      "kcalPer100g": 53
+    },
+    {
+      "id": "pear",
+      "name": "梨",
+      "supply": "yearRound",
+      "months": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "role": "backbone",
+      "shelfLife": {
+        "room": 10,
+        "fridge": 25,
+        "freezer": null
+      },
+      "edibleRatio": 0.82,
+      "pieceG": [
+        200,
+        300
+      ],
+      "pieceUnit": "个",
+      "pricePer500g": [
+        4.0,
+        8.0
+      ],
+      "kcalPer100g": 51
+    },
+    {
+      "id": "orange",
+      "name": "橙子",
+      "supply": "yearRound",
+      "months": [
+        11,
+        12,
+        1,
+        2,
+        3
+      ],
+      "role": "backbone",
+      "shelfLife": {
+        "room": 10,
+        "fridge": 21,
+        "freezer": null
+      },
+      "edibleRatio": 0.7,
+      "pieceG": [
+        180,
+        250
+      ],
+      "pieceUnit": "个",
+      "pricePer500g": [
+        5.0,
+        10.0
+      ],
+      "kcalPer100g": 48
+    },
+    {
+      "id": "pomelo",
+      "name": "柚子",
+      "supply": "seasonal",
+      "months": [
+        10,
+        11,
+        12
+      ],
+      "role": "backbone",
+      "shelfLife": {
+        "room": 30,
+        "fridge": 45,
+        "freezer": null
+      },
+      "edibleRatio": 0.55,
+      "pieceG": [
+        800,
+        1500
+      ],
+      "pieceUnit": "只",
+      "pricePer500g": [
+        4.0,
+        8.0
+      ],
+      "kcalPer100g": 42,
+      "note": "皮厚，可食率只有 55%，一只柚子约合两天的量",
+      "afterOpen": {
+        "fridge": 3
+      }
+    },
+    {
+      "id": "banana",
+      "name": "香蕉",
+      "supply": "yearRound",
+      "months": [],
+      "role": "short",
+      "shelfLife": {
+        "room": 3,
+        "fridge": 5,
+        "freezer": null
+      },
+      "edibleRatio": 0.65,
+      "pieceG": [
+        120,
+        150
+      ],
+      "pieceUnit": "根",
+      "pricePer500g": [
+        3.5,
+        6.0
+      ],
+      "kcalPer100g": 93,
+      "note": "室温会自熟，买青一点的能在室温放到第 3 天"
+    },
+    {
+      "id": "kiwi",
+      "name": "猕猴桃",
+      "supply": "seasonal",
+      "months": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "role": "short",
+      "shelfLife": {
+        "room": 5,
+        "fridge": 14,
+        "freezer": null
+      },
+      "edibleRatio": 0.8,
+      "pieceG": [
+        80,
+        110
+      ],
+      "pieceUnit": "个",
+      "pricePer500g": [
+        6.0,
+        12.0
+      ],
+      "kcalPer100g": 61
+    },
+    {
+      "id": "grape",
+      "name": "葡萄",
+      "supply": "seasonal",
+      "months": [
+        7,
+        8,
+        9,
+        10
+      ],
+      "role": "short",
+      "shelfLife": {
+        "room": 2,
+        "fridge": 5,
+        "freezer": null
+      },
+      "edibleRatio": 0.95,
+      "pieceG": [
+        300,
+        500
+      ],
+      "pieceUnit": "串",
+      "pricePer500g": [
+        8.0,
+        18.0
+      ],
+      "kcalPer100g": 45
+    },
+    {
+      "id": "strawberry",
+      "name": "草莓",
+      "supply": "seasonal",
+      "months": [
+        12,
+        1,
+        2,
+        3,
+        4
+      ],
+      "role": "short",
+      "shelfLife": {
+        "room": 1,
+        "fridge": 3,
+        "freezer": null
+      },
+      "edibleRatio": 0.97,
+      "pieceG": [
+        300,
+        500
+      ],
+      "pieceUnit": "盒",
+      "pricePer500g": [
+        12.0,
+        30.0
+      ],
+      "kcalPer100g": 32,
+      "note": "室温只能过夜，买回当天就得进冷藏"
+    },
+    {
+      "id": "blueberry",
+      "name": "蓝莓",
+      "supply": "seasonal",
+      "months": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "role": "short",
+      "shelfLife": {
+        "room": 2,
+        "fridge": 7,
+        "freezer": null
+      },
+      "edibleRatio": 0.98,
+      "pieceG": [
+        125,
+        250
+      ],
+      "pieceUnit": "盒",
+      "pricePer500g": [
+        20.0,
+        40.0
+      ],
+      "kcalPer100g": 57
+    },
+    {
+      "id": "watermelon",
+      "name": "西瓜",
+      "supply": "seasonal",
+      "months": [
+        6,
+        7,
+        8
+      ],
+      "role": "short",
+      "shelfLife": {
+        "room": 3,
+        "fridge": 7,
+        "freezer": null
+      },
+      "edibleRatio": 0.6,
+      "pieceG": [
+        3000,
+        5000
+      ],
+      "pieceUnit": "只",
+      "pricePer500g": [
+        1.5,
+        3.5
+      ],
+      "kcalPer100g": 31,
+      "note": "一只 3–5 kg，一周只需 1/4 只",
+      "afterOpen": {
+        "fridge": 3
+      }
+    },
+    {
+      "id": "peach",
+      "name": "桃子",
+      "supply": "seasonal",
+      "months": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "role": "short",
+      "shelfLife": {
+        "room": 2,
+        "fridge": 5,
+        "freezer": null
+      },
+      "edibleRatio": 0.9,
+      "pieceG": [
+        150,
+        250
+      ],
+      "pieceUnit": "个",
+      "pricePer500g": [
+        5.0,
+        12.0
+      ],
+      "kcalPer100g": 42
+    },
+    {
+      "id": "mango",
+      "name": "芒果",
+      "supply": "seasonal",
+      "months": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "role": "short",
+      "shelfLife": {
+        "room": 3,
+        "fridge": 7,
+        "freezer": null
+      },
+      "edibleRatio": 0.7,
+      "pieceG": [
+        250,
+        400
+      ],
+      "pieceUnit": "个",
+      "pricePer500g": [
+        8.0,
+        16.0
+      ],
+      "kcalPer100g": 60
+    }
+  ],
+  "_notes": [
+    "dailyBasisG 与 ingredients.servingBasis.fruit_g 同源，改一处必须改另一处，守卫会拦",
+    "shelfLife 三温区与 ingredients.storage 同一套语义；水果一律不冻，freezer 恒为 null",
+    "edibleRatio 是可食部占毛重的比例，果核果皮不算；采购毛重 = 可食部需求 ÷ 本值",
+    "pieceUnit 是最小购买单位：个 / 根 / 盒 / 串 / 只，决定「买几个」怎么报",
+    "afterOpen 是切开或拆封后的同温区天数，目前只有大件（西瓜、柚子）需要",
+    "pricePer500g 是正季斤价区间，只用于品种间比较，不参与账单；账单按 market.json 的 fruit 品类计",
+    "months 是正季月份；空数组表示没有正季概念（香蕉），排序里恒按「常年可得」档处理",
+    "role 决定购买节奏：backbone 周初一次买齐，short 分两次或当周吃完，bulk 半只起买",
+    "热量为每 100 g 可食部，仅作参考，不进菜谱营养核算"
+  ]
+}

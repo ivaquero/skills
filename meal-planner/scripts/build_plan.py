@@ -328,6 +328,32 @@ def purchase_of(ids):
     return rows
 
 
+FRUIT_DAILY_G = 200  # 与 ingredients.servingBasis.fruit_g 一致
+FRUIT_WEEK_DAYS = 7
+FRUIT_EDIBLE = 0.78  # 12 个月组合的中位加权可食率，见 references/fruit.md
+
+
+def with_fruit(rows):
+    """每日水果不属于任何一道菜，purchase_of 推不出来，所以单独补一行。
+
+    毛重按中位可食率折算，units 与 purchase_of 同一套取整规则，needG 同为毛重口径。
+    """
+    need = FRUIT_DAILY_G * FRUIT_WEEK_DAYS / FRUIT_EDIBLE
+    pack = ITEM["fruit"]["pack"]
+    mid = sum(pack["netG"]) / 2
+    return [
+        *rows,
+        {
+            "item": "fruit",
+            "needG": round(need),
+            "units": max(1, math.ceil(need / mid)),
+            "packUnit": pack["unit"],
+            "packNetG": pack["netG"],
+            "note": "每日水果，按可食率折成毛重，不进菜谱用量",
+        },
+    ]
+
+
 def stats_of(ids):
     if not ids:
         return None
@@ -355,6 +381,7 @@ for w in weeks:
     w.setdefault("purchase", None)
     if w["purchase"] is None:
         w["purchase"] = purchase_of(w["recipes"])
+    w["purchase"] = with_fruit(w["purchase"])
     w["stats"] = stats_of(w["recipes"])
     w["checks"] = {
         "sodiumWithinBudget": (w["stats"] or {}).get("sodiumAvg", 0)
@@ -393,6 +420,7 @@ plan = {
         f"周数不写死：每周最多 {MAX_RECIPES_PER_WEEK} 道，块内按组顺序与时长排序后均分，当前共 {len(weeks)} 周",
         "stats 为本周菜谱的每份均值（非全餐），用于检查单菜是否落在 250–650 kcal、蛋白 ≥ 20 g、钠 ≤ 800 mg",
         "purchase.units 按 ingredients.pack.netG 中值向上取整，needG 为本周菜谱实际需求量（含份数）",
+        "水果行另算：每日 200 g 可食部 × 7 天 ÷ 中位可食率，与菜谱需求无关，见 references/fruit.md",
         "week 0 无菜谱，采购是为后续铺料，人工指定",
         "checks 是规则自检结果，false 表示该周数据不满足判据，需改菜谱而不是改规则",
     ],

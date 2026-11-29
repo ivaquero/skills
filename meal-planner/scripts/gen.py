@@ -928,7 +928,12 @@ WEEKLY = [
     ("hemaxian", "鸡胸 2 盒、牛肉末 1 盒、三文鱼 1 盒", 4, "5 餐蛋白"),
     ("hemaxian", "西兰花 1 颗、菌菇 1 盒、净菜 2 袋", 4, "冷鲜蔬菜"),
     ("hemaxian", "意面 1 袋（两周 1 次）", 0.5, "主食轮换"),
-    ("xianfeng", "水果 2 斤、柠檬 2 个", 2, "每日水果 + 酸味"),
+    (
+        "xianfeng",
+        "水果 3.5 斤（骨架 + 短保各一到两种）、柠檬 2 个",
+        3.5,
+        "每日 200 g 可食部",
+    ),
 ]
 
 ingredients = {
@@ -2992,5 +2997,309 @@ market = {
     ],
 }
 dump("market.json", market)
+
+
+# ---------------------------------------------------------------- fruit
+# 每日水果不属于任何一道菜，purchase_of 推不出来，所以单独立表。
+FRUIT_DAILY_G = [200, 200]
+FRUIT_WEEK_DAYS = 7
+
+FRUIT_ROLES = {
+    "backbone": "室温耐放 ≥10 天，可以一次买齐一周，越放越接近可食",
+    "short": "室温耐放 <7 天，靠冷藏延长，当周必须吃完",
+}
+
+FRUIT_UNITS = ("个", "根", "盒", "串", "只")
+
+FRUIT_SUPPLY = {
+    "yearRound": "冷库或进口常年可得，正季之外要付溢价",
+    "seasonal": "只有正季能买到，过季下架",
+}
+
+FRUIT_AFTER_OPEN = {
+    # 大件切开就换了一个状态：整只西瓜室温能放 3 天，切开后冷藏只剩 3 天
+    "watermelon": {"fridge": 3},
+    "pomelo": {"fridge": 3},
+}
+
+FRUIT_NOTE = {
+    "banana": "室温会自熟，买青一点的能在室温放到第 3 天",
+    "pomelo": "皮厚，可食率只有 55%，一只柚子约合两天的量",
+    "watermelon": "一只 3–5 kg，一周只需 1/4 只",
+    "strawberry": "室温只能过夜，买回当天就得进冷藏",
+}
+
+# (id, name, supply, months, room, fridge, edible, pieceG[min,max], pieceUnit,
+#  pricePer500g[min,max], kcalPer100g, role)
+FRUIT = [
+    (
+        "apple",
+        "苹果",
+        "yearRound",
+        [9, 10, 11, 12, 1, 2],
+        14,
+        30,
+        0.85,
+        [180, 250],
+        "个",
+        [4.0, 9.0],
+        53,
+        "backbone",
+    ),
+    (
+        "pear",
+        "梨",
+        "yearRound",
+        [8, 9, 10, 11],
+        10,
+        25,
+        0.82,
+        [200, 300],
+        "个",
+        [4.0, 8.0],
+        51,
+        "backbone",
+    ),
+    (
+        "orange",
+        "橙子",
+        "yearRound",
+        [11, 12, 1, 2, 3],
+        10,
+        21,
+        0.70,
+        [180, 250],
+        "个",
+        [5.0, 10.0],
+        48,
+        "backbone",
+    ),
+    (
+        "pomelo",
+        "柚子",
+        "seasonal",
+        [10, 11, 12],
+        30,
+        45,
+        0.55,
+        [800, 1500],
+        "只",
+        [4.0, 8.0],
+        42,
+        "backbone",
+    ),
+    (
+        "banana",
+        "香蕉",
+        "yearRound",
+        [],
+        3,
+        5,
+        0.65,
+        [120, 150],
+        "根",
+        [3.5, 6.0],
+        93,
+        "short",
+    ),
+    (
+        "kiwi",
+        "猕猴桃",
+        "seasonal",
+        [9, 10, 11, 12],
+        5,
+        14,
+        0.80,
+        [80, 110],
+        "个",
+        [6.0, 12.0],
+        61,
+        "short",
+    ),
+    (
+        "grape",
+        "葡萄",
+        "seasonal",
+        [7, 8, 9, 10],
+        2,
+        5,
+        0.95,
+        [300, 500],
+        "串",
+        [8.0, 18.0],
+        45,
+        "short",
+    ),
+    (
+        "strawberry",
+        "草莓",
+        "seasonal",
+        [12, 1, 2, 3, 4],
+        1,
+        3,
+        0.97,
+        [300, 500],
+        "盒",
+        [12.0, 30.0],
+        32,
+        "short",
+    ),
+    (
+        "blueberry",
+        "蓝莓",
+        "seasonal",
+        [5, 6, 7, 8],
+        2,
+        7,
+        0.98,
+        [125, 250],
+        "盒",
+        [20.0, 40.0],
+        57,
+        "short",
+    ),
+    (
+        "watermelon",
+        "西瓜",
+        "seasonal",
+        [6, 7, 8],
+        3,
+        7,
+        0.60,
+        [3000, 5000],
+        "只",
+        [1.5, 3.5],
+        31,
+        "short",
+    ),
+    (
+        "peach",
+        "桃子",
+        "seasonal",
+        [6, 7, 8, 9],
+        2,
+        5,
+        0.90,
+        [150, 250],
+        "个",
+        [5.0, 12.0],
+        42,
+        "short",
+    ),
+    (
+        "mango",
+        "芒果",
+        "seasonal",
+        [5, 6, 7, 8],
+        3,
+        7,
+        0.70,
+        [250, 400],
+        "个",
+        [8.0, 16.0],
+        60,
+        "short",
+    ),
+]
+
+# ---- 守卫：数据自洽，写错即停 ----
+if len({f[0] for f in FRUIT}) != len(FRUIT):
+    raise SystemExit("fruit: 品种 id 重复")
+for f in FRUIT:
+    fid, _name, supply, months, room, fridge, edible, piece, unit, price, kcal, role = f
+    if supply not in FRUIT_SUPPLY:
+        raise SystemExit(f"fruit[{fid}]: supply 非法 {supply!r}")
+    if role not in FRUIT_ROLES:
+        raise SystemExit(f"fruit[{fid}]: role 非法 {role!r}")
+    if any(m not in range(1, 13) for m in months) or len(set(months)) != len(months):
+        raise SystemExit(f"fruit[{fid}]: months 必须是 1–12 的不重复子集")
+    if not months and supply != "yearRound":
+        raise SystemExit(f"fruit[{fid}]: 只有 yearRound 品种可以没有正季月份")
+    if not isinstance(room, int) or room < 1:
+        raise SystemExit(f"fruit[{fid}]: 室温天数 {room!r} 必须是正整数")
+    if fridge < room:
+        raise SystemExit(f"fruit[{fid}]: 冷藏 {fridge} 天短于室温 {room} 天")
+    if edible < 0.3 or edible > 1.0:
+        raise SystemExit(f"fruit[{fid}]: 可食率 {edible} 越界")
+    if piece[0] > piece[1] or price[0] > price[1]:
+        raise SystemExit(f"fruit[{fid}]: 区间倒置")
+    if unit not in FRUIT_UNITS:
+        raise SystemExit(f"fruit[{fid}]: pieceUnit 非法 {unit!r}")
+    if kcal <= 0:
+        raise SystemExit(f"fruit[{fid}]: 热量必须为正")
+
+if ingredients["servingBasis"]["fruit_g"] != FRUIT_DAILY_G:
+    raise SystemExit(
+        f"fruit: dailyBasisG {FRUIT_DAILY_G} 与 servingBasis.fruit_g "
+        f"{ingredients['servingBasis']['fruit_g']} 不一致"
+    )
+
+# 每个月至少要有一个能买的骨架品种，否则 fruit.py 的组合在淡季无解
+for m in range(1, 13):
+    names = [
+        f[0]
+        for f in FRUIT
+        if f[11] == "backbone" and (f[2] == "yearRound" or m in f[3])
+    ]
+    if not names:
+        raise SystemExit(f"fruit: {m} 月没有可得的骨架品种")
+
+varieties: list[dict[str, Any]] = [
+    {
+        "id": fid,
+        "name": name,
+        "supply": supply,
+        "months": months,
+        "role": role,
+        "shelfLife": {"room": room, "fridge": fridge, "freezer": None},
+        "edibleRatio": edible,
+        "pieceG": piece,
+        "pieceUnit": unit,
+        "pricePer500g": price,
+        "kcalPer100g": kcal,
+    }
+    for (
+        fid,
+        name,
+        supply,
+        months,
+        room,
+        fridge,
+        edible,
+        piece,
+        unit,
+        price,
+        kcal,
+        role,
+    ) in FRUIT
+]
+for v in varieties:
+    if v["id"] in FRUIT_NOTE:
+        v["note"] = FRUIT_NOTE[v["id"]]
+    if v["id"] in FRUIT_AFTER_OPEN:
+        v["afterOpen"] = FRUIT_AFTER_OPEN[v["id"]]
+
+fruit = {
+    "schemaVersion": 1,
+    "generatedFrom": ["references/fruit.md"],
+    "dailyBasisG": FRUIT_DAILY_G,
+    "weekDays": FRUIT_WEEK_DAYS,
+    "roles": FRUIT_ROLES,
+    "supply": FRUIT_SUPPLY,
+    "pieceUnits": list(FRUIT_UNITS),
+    "varieties": varieties,
+    "_notes": [
+        "dailyBasisG 与 ingredients.servingBasis.fruit_g 同源，改一处必须改另一处，守卫会拦",
+        "shelfLife 三温区与 ingredients.storage 同一套语义；水果一律不冻，freezer 恒为 null",
+        "edibleRatio 是可食部占毛重的比例，果核果皮不算；采购毛重 = 可食部需求 ÷ 本值",
+        "pieceUnit 是最小购买单位：个 / 根 / 盒 / 串 / 只，决定「买几个」怎么报",
+        "afterOpen 是切开或拆封后的同温区天数，目前只有大件（西瓜、柚子）需要",
+        "pricePer500g 是正季斤价区间，只用于品种间比较，不参与账单；账单按 market.json 的 fruit 品类计",
+        "months 是正季月份；空数组表示没有正季概念（香蕉），排序里恒按「常年可得」档处理",
+        "role 决定购买节奏：backbone 周初一次买齐，short 分两次或当周吃完，bulk 半只起买",
+        "热量为每 100 g 可食部，仅作参考，不进菜谱营养核算",
+    ],
+}
+dump("fruit.json", fruit)
 
 print("done")

@@ -13,8 +13,10 @@
 | 中外食材 / 调料 / 半成品对照、单位与烤箱温度、灶具约束 | `data/overseas.json`                   |
 | 调味料的钠含量、占每日上限多少                         | `data/sodium.json` 的 `items[]`        |
 | 单包基准价、渠道 / 地区 / 季节 / 天气系数、损耗率      | `data/market.json`                     |
+| 水果买哪几种、各买多少、先吃哪个                       | `data/fruit.json`                      |
 | 热量怎么算、盐钠怎么换、一餐基准是多少                 | `scripts/rules.py`，运行即打印全部数值 |
 | 保鲜期怎么折成处理时限、哪些项必须分装                 | `scripts/shelf.py`，运行即自检         |
+| 一周水果怎么配、应季与耐放怎么权衡                     | `scripts/fruit.py`，运行即自检         |
 
 ## 关联关系
 
@@ -43,22 +45,28 @@ overseas.seasonings[].id         ←  sodium.items[].overseasId
   `freezer` 三个温区的天数（`null` 表示该温区不适用或不推荐），`afterOpen` 给开封后的
   同温区天数（可省），`risk` 取 `high` / `medium` / `low`。折价系数在 `storageBasis`。
   **`shelfLife` 里主温区那一档与原 `maxDays` 由 `gen.py` 强制一致**，改一处不改另一处会直接报错。
+- `fruit.json` 的 `varieties[]` 有自己的一套字段：`supply` 取 `yearRound` / `seasonal`，
+  `months` 是正季月份（空数组表示没有正季，只有 `yearRound` 可以），`role` 取 `backbone` / `short`，
+  `edibleRatio` 是可食部占毛重的比例，`pieceG` 配 `pieceUnit` 表示最小购买单位，
+  `pricePer500g` 只用于品种间比较、不进账单。`afterOpen` 目前只有西瓜与柚子有。
+  **`dailyBasisG` 与 `servingBasis.fruit_g` 由 `gen.py` 与 `fruit.py` 双向核对**。
 - `generatedFrom` 指回 `references/` 里的文件，说明数据从哪来。
 - **派生值不手写**：`nutrition.kcalPerMeal`、`sodiumMg`、`percentOfDailyLimit`、菜谱的 `role`
   与 `proteinAdequate` 都由脚本从上游字段折算，改上游就自动跟着变。
 
 ## 脚本分工
 
-| 脚本                    | 读                                             | 写                                     | 什么时候跑                   |
-| :---------------------- | :--------------------------------------------- | :------------------------------------- | :--------------------------- |
-| `scripts/rules.py`      | 需要时读 `data/`                               | 不写文件，运行即打印全部数值           | 想知道某个数怎么来的         |
-| `scripts/gen.py`        | 脚本内联的原始数据                             | `data/*.json` 六份（不含 `plan.json`） | 改菜、改食材、改厨具、改价格 |
-| `scripts/build_plan.py` | `ingredients.json`、`recipes.json`             | `data/plan.json`                       | 改了上面任何一项之后         |
-| `scripts/query.py`      | `ingredients` / `recipes` / `plan`             | 不写文件，筛菜                         | 要按约束找菜                 |
-| `scripts/compose.py`    | `ingredients` / `recipes` / `plan`             | 不写文件，组一餐                       | 要「今晚吃什么」             |
-| `scripts/price.py`      | `market.json`、`ingredients.json`、`plan.json` | 不写文件，折价与自检                   | 要金额、要判断这周换什么     |
-| `scripts/shelf.py`      | `ingredients.json`、`plan.json`                | 不写文件，时限与分装清单               | 要处理时限、要分装清单       |
-| `scripts/selfcheck.py`  | 全部                                           | 不写文件，五段自检                     | 改完数据或脚本               |
+| 脚本                    | 读                                              | 写                                     | 什么时候跑                   |
+| :---------------------- | :---------------------------------------------- | :------------------------------------- | :--------------------------- |
+| `scripts/rules.py`      | 需要时读 `data/`                                | 不写文件，运行即打印全部数值           | 想知道某个数怎么来的         |
+| `scripts/gen.py`        | 脚本内联的原始数据                              | `data/*.json` 七份（不含 `plan.json`） | 改菜、改食材、改厨具、改价格 |
+| `scripts/build_plan.py` | `ingredients.json`、`recipes.json`              | `data/plan.json`                       | 改了上面任何一项之后         |
+| `scripts/query.py`      | `ingredients` / `recipes` / `plan`              | 不写文件，筛菜                         | 要按约束找菜                 |
+| `scripts/compose.py`    | `ingredients` / `recipes` / `plan`              | 不写文件，组一餐                       | 要「今晚吃什么」             |
+| `scripts/price.py`      | `market.json`、`ingredients.json`、`plan.json`  | 不写文件，折价与自检                   | 要金额、要判断这周换什么     |
+| `scripts/shelf.py`      | `ingredients.json`、`plan.json`                 | 不写文件，时限与分装清单               | 要处理时限、要分装清单       |
+| `scripts/fruit.py`      | `fruit.json`、`ingredients.json`、`market.json` | 不写文件，周方案与排序                 | 要「这周水果怎么买」         |
+| `scripts/selfcheck.py`  | 全部                                            | 不写文件，六段自检                     | 改完数据或脚本               |
 
 全部只用标准库，路径都从 `Path(__file__)` 推出来，换机器不用改。
 
@@ -96,6 +104,12 @@ python scripts/shelf.py week --week 5
 
 # 第 5 周哪些必须拆袋冷冻、大致分几袋
 python scripts/shelf.py split --week 5
+
+# 12 月这周水果买哪几种、各买多少、先吃哪个
+python scripts/fruit.py week --month 12
+
+# 7 月品种排序，看应季、耐放、价格各占多少
+python scripts/fruit.py pick --month 7
 ```
 
 ```python
@@ -113,7 +127,7 @@ rules.meal_anchor({...})         # 一餐锚点，传每 100 g 热量表
 
 1. 改 `scripts/gen.py` 里对应的内联表（品类、包装、营养、火候），不要直接改 JSON。
 2. 跑 `gen.py`，再跑 `build_plan.py`。
-3. 跑 `python scripts/selfcheck.py`。五段：id 闭合、计划不变式、钠折算、价格表、保鲜期。
+3. 跑 `python scripts/selfcheck.py`。六段：id 闭合、计划不变式、钠折算、价格表、保鲜期、水果表。
    价格与保鲜期的判据就在 `price.py` 与 `shelf.py` 里，这里只调用，不用单独再跑。
 
 反过来（先改 JSON 再补 gen.py）下次重跑就被覆盖了——JSON 是产物，不是源。

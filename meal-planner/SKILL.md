@@ -108,6 +108,15 @@ python scripts/price.py basket --week 3 --month 12 --weather coldwave
 python scripts/shelf.py week --week 3
 ```
 
+水果单独列。它不进任何一道菜，采购表里的 `fruit` 行只是载体，
+买哪几种、各买多少、先吃哪个由品种表决定：
+
+```bash
+python scripts/fruit.py week --month 12
+```
+
+每日 200 g 是可食部，毛重要除以可食率。一周 3.5 斤上下，不是 2 斤。
+
 ## 查哪一份
 
 | 问题                                         | 打开                        |
@@ -120,6 +129,7 @@ python scripts/shelf.py week --week 3
 | 出国前后的对照、单位与烤箱换算、灶具物理约束 | `references/overseas.md`    |
 | 价格随地点 / 季节 / 天气怎么变、损耗怎么摊   | `references/market.md`      |
 | 保鲜期按温区怎么给、风险怎么折、哪些必须分装 | `references/storage.md`     |
+| 水果买哪几种、一天吃多少、先吃哪个           | `references/fruit.md`       |
 | JSON 字段与关联、脚本分工、改数据的顺序      | `references/data-model.md`  |
 
 判断只在 `references/` 里，数字只在 `data/` 里。**同一句话不写两遍**——两处数字必然打架。
@@ -139,4 +149,4 @@ python scripts/shelf.py week --week 3
 python scripts/selfcheck.py
 ```
 
-五段依次核：id 闭合、计划不变式、钠折算、价格表、保鲜期。
+六段依次核：id 闭合、计划不变式、钠折算、价格表、保鲜期、水果表。

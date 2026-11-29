@@ -3,8 +3,8 @@
     python scripts/selfcheck.py
     python scripts/selfcheck.py --json
 
-五段，顺序从底向上：id 闭合 → 计划不变式 → 钠折算 → 价格表 → 保鲜期。
-前三段在本文件里算，后两段直接调 `price.check()` 与 `shelf.check()`——
+六段，顺序从底向上：id 闭合 → 计划不变式 → 钠折算 → 价格表 → 保鲜期 → 水果表。
+前三段在本文件里算，后三段直接调 `price.check()`、`shelf.check()` 与 `fruit.check()`——
 判据写在各自脚本里，这里不复制一份，否则两处必然走样。
 
 退出码：0 全过，1 有条目未过。改数据，不要改判据。
@@ -18,6 +18,7 @@ import sys
 from collections.abc import Callable
 from typing import TypedDict
 
+import fruit
 import price
 import query
 import rules
@@ -262,12 +263,26 @@ def check_shelf():
     )
 
 
+def check_fruit():
+    """水果品种表的闭合，判据在 fruit.py 里。"""
+    errs = fruit.check()
+    if errs:
+        return errs, "水果品种表未闭合，跳过统计"
+    d = fruit.load()
+    vs = d["varieties"]
+    backbone = sum(1 for v in vs if v["role"] == "backbone")
+    b = fruit.basis(d)
+    detail = f"{len(vs)} 个品种，骨架 {backbone} 项，12 个月都有可行组合"
+    return errs, f"{detail}，每日 {b['dailyG']} g"
+
+
 STAGES: tuple[tuple[str, Callable[[], tuple[list[str], str]]], ...] = (
     ("id 闭合", check_ids),
     ("计划不变式", check_plan),
     ("钠折算", check_sodium),
     ("价格表", check_price),
     ("保鲜期", check_shelf),
+    ("水果表", check_fruit),
 )
 
 
