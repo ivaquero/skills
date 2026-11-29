@@ -9,12 +9,14 @@
    `disable-model-invocation`）——展示字段与 `version` 都是启动时的冗余注入；
 2. 编辑器 schema：`$schema` 指向包内真实存在的 JSON Schema，且配置满足其 `required`；
 3. 文档 ↔ 配置：`SKILL.md` 与 `references/*.md` 中出现的取值必须与 JSON 一致
-   （约束 / 时间分配 / 词性分组 / 词汇量 / 等级标签 / 提问编排 / 题号 / 场馆清单 /
-   话题机制 / 场景与实地参数）；
+   （约束 / 时间分配 / 词性分组 / 词汇量 / 等级标签 / 提问编排 / 话题机制 / 场景与
+   实地参数），且包内不得出现其它语言的配置文件名（防止误拷他语言资产）；
    版本号反过来——唯一真源是配置 `meta.version`，`SKILL.md` 不许再写一份；
-4. 内容纯度：包内不得出现其它语言的配置文件名（防止误拷他语言资产）。
+4. 引用：正文里的题号必须在 `question_plan` 里、`submit()` 的实参必须是语义键或
+   存在的题号、`field-visit.md` 必须列全配置里的每个场馆；
+5. 题库：`assets/questions/*.json` 逐份过 `corner_bank.validate_bank`。
 
-四段**全部跑完才收尾**，一次报全（某一段失败不截断后续段）。失败一律以一条 `✗` 报出，
+五段**全部跑完才收尾**，一次报全（某一段失败不截断后续段）。失败一律以一条 `✗` 报出，
 不抛栈 —— 读不了的文件（非 UTF-8 / 不可读）与不合法的配置 JSON 也算一类发现；
 `$schema` 指向远端时**不校验**，改以一条 `○` 说明（**跳过 ≠ 通过**）。
 
@@ -345,6 +347,19 @@ def audit_memory(cfg: dict, md: str) -> list[str]:
     )
     if stray:
         fails.append(f"{tag} 包内出现运行期文件 {stray}；记忆与简报都应落在包外")
+    # 产出 md 是同一个问题的另一面：它按 `style.output_path_template` 写
+    # `docs/<lang>-<topic>.md`，在包根执行就正好落进包。包会被整包同步到宿主技能
+    # 目录，塞进去的主持脚本会被当资产带走 —— 记忆有护栏，它原先没有。
+    produced = sorted(
+        p.relative_to(skill_root()).as_posix()
+        for p in (skill_root() / "docs").glob(f"{LANG}-*.md")
+        if p.is_file()
+    )
+    if produced:
+        fails.append(
+            f"{tag} 包内出现主持脚本 {produced}；产出 md 应写进文档仓库"
+            "（模板路径相对文档仓库根，不是技能包根）"
+        )
     return fails
 
 
@@ -696,9 +711,10 @@ def _report(
 
 
 def main() -> int:
-    """四段闸门：schema（引用 + 必填顶层键）→ 身份 → 文档 ↔ 配置 / 内容纯度 → 题库。
+    """五段闸门：schema（引用 + 必填顶层键）→ 身份 → 文档 ↔ 配置 / 内容纯度 →
+    引用（题号 / `submit()` / 场馆清单）→ 题库。
 
-    **四段全部跑完再收尾**，一次报全所有不一致（某段失败不截断后续段）—— 否则使用者
+    **五段全部跑完再收尾**，一次报全所有不一致（某段失败不截断后续段）—— 否则使用者
     要经历「改一处 → 重跑 → 又冒出一类新问题」。退出码见模块 docstring：
     `1` 是包内容的 finding，`2` 是自检自己跑不下去。
     """

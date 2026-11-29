@@ -12,6 +12,8 @@ from __future__ import annotations
 
 __all__ = [
     "DEFAULT_CONFIG_NAME",
+    "EXAM_TAGS",
+    "INDEX_HEADING",
     "LANG",
     "PDF_DEFAULT_LANG",
     "PDF_KICKER",
@@ -32,3 +34,8 @@ PDF_KICKER = {"es": "TERCÍO DE CONVERSACIÓN ESPAÑOLA"}
 # 文件名推断不出语言时的回落语言，以及表里查不到时的页眉兜底文案。
 PDF_DEFAULT_LANG = "es"
 PDF_KICKER_FALLBACK = "TERCÍO DE CONVERSACIÓN ESPAÑOLA"
+
+# 等级标签里的考试家族：`1. 题干 (DELE B1→C1)` 只认本语言的考试名。
+EXAM_TAGS = "DELE|SIELE"
+# 「问题总览」小节的标题正则（不含忽略大小写）；其后是纯题文索引，不参与比对。
+INDEX_HEADING = r"^##+\s+.*(?:Resumen|Índice).*preguntas?\s*$"

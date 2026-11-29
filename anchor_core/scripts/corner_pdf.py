@@ -37,7 +37,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from identity import PDF_DEFAULT_LANG, PDF_KICKER, PDF_KICKER_FALLBACK
+from identity import EXAM_TAGS, PDF_DEFAULT_LANG, PDF_KICKER, PDF_KICKER_FALLBACK
 
 # ── 词法 ──────────────────────────────────────────────────────
 
@@ -47,9 +47,9 @@ IDX_RE = re.compile(r"^(\d+)\.\s+(.+)$")  # 索引：无行尾反斜杠
 HINT_RE = re.compile(
     r"^\s+([^:\s][^:]*?)(\s*:)\s*(.+)$"
 )  # 缩进续行：标签 + 冒号 + 内容
-LVL_RE = re.compile(
-    r"\s*\(\s*(?:(?:DELF|DALF|DELE|SIELE|CEFR|HSK)\s+)?([ABC][12]|\d)\s*\)\s*$"
-)
+# 考试家族与语言绑定（DELF/DALF、DELE/SIELE、…），取自 `identity.py`；
+# 裸数字保留给「问题总览」里不带家族的索引条目。
+LVL_RE = re.compile(rf"\s*\(\s*(?:(?:{EXAM_TAGS})\s+)?([ABC][12]|\d)\s*\)\s*$")
 TABLE_SEP = re.compile(r":?-{3,}:?")
 INLINE_RE = re.compile(r"\*\*(.+?)\*\*|\*([^*]+)\*")
 META_BOLD = re.compile(r"^\*\*(.+?)\*\*\s*:?\s*(.*)$")

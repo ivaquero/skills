@@ -13,6 +13,8 @@ from __future__ import annotations
 
 __all__ = [
     "DEFAULT_CONFIG_NAME",
+    "EXAM_TAGS",
+    "INDEX_HEADING",
     "LANG",
     "PDF_DEFAULT_LANG",
     "PDF_KICKER",
@@ -28,3 +30,8 @@ DEFAULT_CONFIG_NAME = "und-corner-config.json"
 PDF_KICKER = {"und": "CONVERSATION CIRCLE"}
 PDF_DEFAULT_LANG = "und"
 PDF_KICKER_FALLBACK = "CONVERSATION CIRCLE"
+
+# 占位：主源不跑真实题库，只给一个形态合法的值让 lint / 类型检查能过。
+EXAM_TAGS = "CEFR|HSK"
+# 占位：`None` 表示本语言没有「问题总览」小节。
+INDEX_HEADING = None

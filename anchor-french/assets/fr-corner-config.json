@@ -2,7 +2,7 @@
   "$schema": "./corner-config.schema.v1.json",
   "meta": {
     "skill_name": "anchor-french",
-    "version": "1.16.0",
+    "version": "1.17.0",
     "display_name": "法语角主持助手",
     "display_name_en": "French Corner Host",
     "config_owner": "skills/anchor-french/SKILL.md",

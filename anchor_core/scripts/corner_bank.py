@@ -28,6 +28,10 @@ from datetime import date, datetime
 from pathlib import Path
 
 from corner_config import LANG, SKILL_NAME, assets_dir, load_config, state_dir
+from identity import (
+    EXAM_TAGS,
+    INDEX_HEADING as INDEX_HEADING_PATTERN,
+)
 
 __all__ = [
     "BankError",
@@ -45,8 +49,10 @@ QUESTIONS_DIRNAME = "questions"
 KINDS = frozenset({"corner_script", "drill", "field_script"})
 RANK = {"B1": 1, "B2": 2, "C1": 3, "C2": 4}
 LEVEL_BANDS = re.compile(r"[A-C][12]")
+# 等级标签里的考试家族（DELF / DELE / …）是与语言绑定的，取自 `identity.py`：
+# 引擎里写死一份，第三个语言包要么漏认、要么被逼着改一份「逐字节相同」的文件。
 LEVEL_TAG = re.compile(
-    r"[（(]\s*((?:DELF|DALF|DELE)\s+[A-C][12](?:\s*(?:→|->)\s*[A-C][12])?)\s*[）)]"
+    rf"[（(]\s*((?:{EXAM_TAGS})\s+[A-C][12](?:\s*(?:→|->)\s*[A-C][12])?)\s*[）)]"
 )
 CJK = re.compile(
     r"[\u2e80-\u2fff\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]"
@@ -57,10 +63,12 @@ QUOTE_LINE = re.compile(r"^>\s+(.*?)\s*$")
 FENCE = re.compile(r"^\s*(?:```|~~~)")
 
 # 文档里「问题总览」小节的标题：其后是纯题文索引，不该参与逐条比对。
-INDEX_HEADING = {
-    "fr": re.compile(r"^##+\s+.*(?:Aperçu|Résumé).*questions?\s*$", re.IGNORECASE),
-    "es": re.compile(r"^##+\s+.*(?:Resumen|Índice).*preguntas?\s*$", re.IGNORECASE),
-}
+# 同样是语言相关的 —— 正则取自 `identity.py`，`None` 表示本语言没有这种小节。
+INDEX_HEADING = (
+    re.compile(INDEX_HEADING_PATTERN, re.IGNORECASE) if INDEX_HEADING_PATTERN else None
+)
+# 站点 / 章节标题行：回查 md 时用来判断「这一题落在哪一站」。
+SECTION_HEAD = re.compile(r"^#{2,6}\s+(.+?)\s*$")
 
 META_KEYS = (
     "skill_name",
@@ -764,10 +772,11 @@ def _parse_md_questions(md: str, hint_label: str | None) -> list[dict]:
 
     跳过代码块与「问题总览」索引段；破冰题允许写成引用块（无编号）。
     """
-    stop = INDEX_HEADING.get(LANG)
+    stop = INDEX_HEADING
     items: list[dict] = []
     lines = md.splitlines()
     in_fence = False
+    section = ""
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -780,6 +789,11 @@ def _parse_md_questions(md: str, hint_label: str | None) -> list[dict]:
             continue
         if stop and stop.match(line):
             break
+        head = SECTION_HEAD.match(line)
+        if head:
+            section = _norm(head.group(1))
+            i += 1
+            continue
         numbered = None if line.startswith((" ", "\t")) else QUESTION_LINE.match(line)
         quoted = QUOTE_LINE.match(line)
         body = None
@@ -812,6 +826,7 @@ def _parse_md_questions(md: str, hint_label: str | None) -> list[dict]:
                 "text": _norm(text),
                 "level": level,
                 "hints": hints,
+                "section": section,
             }
         )
         i = j
@@ -847,6 +862,24 @@ def verify_md(bank: dict, md_path: str | Path) -> list[str]:
     meta = bank["meta"]
     items = _parse_md_questions(md, meta.get("hint_label"))
     qs = bank["questions"]
+    parts = {p.get("index"): p for p in bank.get("parts") or []}
+    sections = {it.get("section") or "" for it in items}
+
+    def _mentions(section: str, part: dict | None) -> bool:
+        """这一节的标题里有没有该站的标识（heading 或 label，忽略大小写）。"""
+        if not part:
+            return False
+        for key in ("heading", "label"):
+            token = str(part.get(key) or "").lstrip("#").strip()
+            if token and token.casefold() in section.casefold():
+                return True
+        return False
+
+    # 站点比对只在 md 真的按站分节时做：老脚本可能整段只有一个大标题，这时
+    # 「找不到 Partie 2」不是错位，而是这份文档没有站点层。
+    has_part_heads = any(
+        _mentions(section, part) for section in sections for part in parts.values()
+    )
     fails: list[str] = []
     if len(items) != len(qs):
         fails.append(
@@ -879,6 +912,15 @@ def verify_md(bank: dict, md_path: str | Path) -> list[str]:
                 f"{where}提示词与题库不符\n    md  : {' · '.join(item['hints'])}\n"
                 f"    题库: {' · '.join(q['hints'])}"
             )
+        if has_part_heads and q.get("part") is not None:
+            part = parts.get(q["part"])
+            if not _mentions(item.get("section") or "", part):
+                fails.append(
+                    f"{where}落在「{item.get('section') or '（无标题）'}」下，"
+                    f"题库却把它归到第 {q['part']} 站"
+                    f"（{str((part or {}).get('label') or '').strip() or '未命名站'}）"
+                    " —— 站点错位"
+                )
         prev_no = items[idx - 2]["no"] if idx > 1 else None
         if item["no"] is not None and prev_no is not None and item["no"] != prev_no + 1:
             fails.append(f"{where}编号 {item['no']} 与上一条不连续")
@@ -1045,6 +1087,20 @@ def main(argv: list[str] | None = None) -> int:
                 part = int(raw)
             except ValueError:
                 return _report(["--part 需要一个整数"], "", code=2)
+            # 越界的编号会筛出 0 题、照样 exit 0 —— 读起来像「这一站没有题」。
+            # 站点索引写错是最常见的用法错误，这里必须点名。
+            indexes = [p.get("index") for p in bank.get("parts") or []]
+            if part not in indexes:
+                return _report(
+                    [
+                        (
+                            f"--part {part} 不在本题库的站点索引 {indexes}；"
+                            "不写 --part 即输出全部"
+                        )
+                    ],
+                    "",
+                    code=2,
+                )
         sys.stdout.write(dump_questions(bank, part))
         return 0
 

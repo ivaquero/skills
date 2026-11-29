@@ -181,14 +181,17 @@ class SkillSession:
         记为运行产物：写盘失败只当没记，绝不打断 intake —— 记忆是加速器，
         不是流程的一环；用户把记忆目录删了、设成只读，流程也照常走完。
 
-        记忆按场景分桶：不知道属于哪类场地就不写，否则「上次在博物馆选混合、
-        这次圆桌也置顶混合」会替用户记下一个他没选过的值。
+        两种口径：城市 / 场馆绑定场地 —— 不知道属于哪类场地就不写，否则「上次在
+        博物馆选巴黎、这次圆桌也置顶巴黎」会替用户记下一个他没选过的值；水平与
+        规模是人群属性，写进「与场地无关」那一桶 —— 同一批人换到圆桌还是同一批人。
         """
-        scenario = self._scalar(self.config.key_of_source("scenarios"))
-        if not scenario:
+        if spec.source not in {"cities", "venues"} | ANSWER_MEMORY_SOURCES:
             return
         memory = load_memory()
         if spec.source in {"cities", "venues"}:
+            scenario = self._scalar(self.config.key_of_source("scenarios"))
+            if not scenario:
+                return
             chosen = self._scalar(spec.key)
             if not chosen:
                 return
@@ -206,15 +209,13 @@ class SkillSession:
                     city=self.config.place_of_city(city_id) if city_id else None,
                     venue=self.config.place_of_venue(chosen),
                 )
-        elif spec.source in ANSWER_MEMORY_SOURCES:
+        else:
             memory = remember_answers(
                 memory,
-                scenario=scenario,
+                scenario=None,
                 key=spec.key,
                 values=list(self.answers.get(spec.key) or []),
             )
-        else:
-            return
         save_memory(memory)
 
     def is_intake_done(self) -> bool:
@@ -609,7 +610,7 @@ if __name__ == "__main__":
                 "（自检写入临时目录）",
             )
 
-            # 5) level / scale 也记：只在该场景下置顶，换场地不串味
+            # 5) level / scale 也记：人群属性与场地无关，换场地照样置顶
             lv_key = mcfg.key_of_source("participant_levels")
             sc_key = mcfg.key_of_source("scales")
             if lv_key and sc_key:
@@ -618,10 +619,10 @@ if __name__ == "__main__":
                 lv_pick = mcfg.participant_levels[-1].id
                 sc_pick = mcfg.scales[-1].id
                 mem_a = remember_answers(
-                    back, scenario=sid_m, key=lv_key, values=[lv_pick]
+                    back, scenario=None, key=lv_key, values=[lv_pick]
                 )
                 mem_a = remember_answers(
-                    mem_a, scenario=sid_m, key=sc_key, values=[sc_pick]
+                    mem_a, scenario=None, key=sc_key, values=[sc_pick]
                 )
                 _check(save_memory(mem_a), "选项记忆写盘失败")
                 got_lv = mcfg.options_for(lv_spec, {"scenario": [sid_m]})
@@ -633,10 +634,10 @@ if __name__ == "__main__":
                 if other:
                     _check(
                         mcfg.options_for(lv_spec, {"scenario": [other]})[0].id
-                        != lv_pick,
-                        "别的场景也置顶了上一个场景的水平",
+                        == lv_pick,
+                        "换了场景，记住的水平不再置顶（人群属性不该绑场地）",
                     )
-                print("  ✓ level / scale：同场景置顶，跨场景不串味")
+                print("  ✓ level / scale：同一桶记忆，换场地照样置顶")
 
             # 6) 版本门：更高版本读成空记忆，旧版本（无 answers）照常读
             probe.write_text(
@@ -659,6 +660,13 @@ if __name__ == "__main__":
                     encoding="utf-8",
                 )
                 _check(load_memory().last_city is not None, "旧文件名没被读到")
+                # 读过不等于迁完：不下一次写盘，旧文件会一直躺在旁边 ——
+                # 「删掉新文件重新开始」时它把过期值复活。
+                _check(save_memory(load_memory()), "迁移写盘失败")
+                _check(
+                    not (legacy / f"{SKILL_NAME}-location.json").exists(),
+                    "迁移写盘后旧记忆文件仍在（应随新文件落盘一并删除）",
+                )
             finally:
                 os.environ[STATE_DIR_ENV] = saved_dir
             print("  ✓ 更高版本读成空、旧版本与旧文件名都能读")

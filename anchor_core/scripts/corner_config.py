@@ -12,10 +12,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import random
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -163,8 +165,16 @@ _SLUG_RE = re.compile(r"[^0-9a-z\u4e00-\u9fff]+")
 
 
 def _slugify(text: str) -> str:
-    """把任意标签压成文件名片段：小写、非字母数字换成 `-`，保留中日韩字符。"""
-    return _SLUG_RE.sub("-", str(text).strip().lower()).strip("-")
+    """把任意标签压成文件名片段：小写、去重音、非字母数字换成 `-`，保留中日韩字符。
+
+    先做 NFKD 再丢组合符：`Musée Imaginaire` 该是 `musee-imaginaire`，而不是
+    `mus-e-imaginaire` —— 后者既猜不回原名，同一家馆的两种写法还会落成两份题库。
+    `ß` / `œ` 这类不分解的字母仍按分隔符处理：宁可少认几种写法，也不在引擎里
+    开语言特例。
+    """
+    decomposed = unicodedata.normalize("NFKD", str(text))
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return _SLUG_RE.sub("-", plain.strip().lower()).strip("-")
 
 
 def _require_id_label(d: dict, kind: str) -> None:
@@ -469,8 +479,18 @@ class SkillMemory:
         return spot
 
     def answers_for(self, scenario: str | None, key: str) -> tuple[str, ...]:
-        """该场景下某题上次的答案 id；没有就空元组。"""
-        return self.answers.get(scenario or "", {}).get(key, ())
+        """某题上次的答案 id：先看该场景，再看「与场地无关」那一桶。
+
+        两层是有原因的：城市 / 场馆属于场地（换个馆就得重问），而水平与规模是
+        人群属性 —— 这次 6 个 B2 在博物馆，下次同一批人来圆桌，还是 B2。旧记录
+        一律按场景分桶，于是「博物馆选 B2 → 圆桌首项仍是 B1」；旧文件不迁移，
+        先读场景桶即兼容（见 `remember_answers`）。
+        """
+        for bucket in dict.fromkeys((scenario or "", "")):
+            values = self.answers.get(bucket, {}).get(key)
+            if values:
+                return values
+        return ()
 
     def to_dict(self) -> dict:
         out: dict = {"version": STATE_VERSION, "skill": SKILL_NAME}
@@ -576,6 +596,12 @@ def save_memory(memory: SkillMemory, path: str | Path | None = None) -> bool:
         os.replace(tmp, target)
     except OSError:
         return False
+    if path is None:
+        # 旧文件名（`-location.json`）里那份是同一批数据的上一代副本。留着两份，
+        # 「删掉新文件重新开始」会把过期值复活 —— 新文件写成功了就送走旧的。
+        # 删不掉（只读目录等）不算失败：迁移已经完成，旧文件顶多躺在原地。
+        with contextlib.suppress(OSError):
+            legacy_memory_path().unlink()
     return True
 
 
@@ -670,11 +696,16 @@ def remember_answers(
 
     只给 `level` / `scale` 这类「每周重复、与场地无关」的题调用：语法点与话题
     各有自己的置顶规则（★ 推荐 / 随机哨兵），再插一条只会互相插队。
+
+    `scenario=None` 写进空串桶（`answers[""]`）：这两项是人群属性，换场地仍该
+    置顶。传了场景则照旧写该场景的桶 —— 旧版记忆文件就是那种形态，读的时候
+    `answers_for()` 两层都看，不需要迁移脚本。
     """
-    if scenario is None or not values:
+    if not values:
         return memory
+    bucket = scenario or ""
     answers = {sid: dict(rec) for sid, rec in memory.answers.items()}
-    rec = answers.setdefault(scenario, {})
+    rec = answers.setdefault(bucket, {})
     rec[key] = tuple(values)
     return SkillMemory(
         last_city=memory.last_city,
@@ -1481,8 +1512,9 @@ class SkillConfig:
         推荐、或推荐 id 拼错时原样返回（拼错由加载期 `_validate_scenarios` 拦）。
         """
         opts = self.primary_grammar_options()
-        picked = state.get("scenario") or []
-        hints = self.recommended_grammar(picked[0]) if picked else ()
+        # 与 `_resolve_options` / `options_ready` 同一个取法：场地的语义键按
+        # `source` 反查，不假定它叫 `scenario`（只有圆桌的包里这一题可以整题缺席）。
+        hints = self.recommended_grammar(self.scenario_of(state))
         if not hints:
             return opts
         parent_of = {c.id: g.id for g in self.grammar_points for c in g.children}
