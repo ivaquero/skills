@@ -28,7 +28,7 @@ import xml.etree.ElementTree as ET
 CELL_RE = re.compile(r"<mxCell\b[^>]*>")
 ID_RE = re.compile(r'\bid="([^"]*)"')
 STYLE_RE = re.compile(r'\bstyle="([^"]*)"')
-LINESPLIT = re.compile(r"<br\s*/?>|\n", re.I)
+LINESPLIT = re.compile(r"<br\s*/?>|\n", re.IGNORECASE)
 TAGS = re.compile(r"<[^>]+>")
 NS = "{http://www.w3.org/2000/svg}"
 

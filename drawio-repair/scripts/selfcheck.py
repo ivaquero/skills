@@ -5,6 +5,7 @@
 1. **包一致性** —— ``name`` 等于目录名、frontmatter 只用白名单键、
    ``scripts/`` 与 ``references/`` 下的文件都在 SKILL.md 里被点名；
 2. **脚本可启动** —— 每个 ``.py`` 的 ``--help`` 退出 0（能抓到语法与导入错误）；
+   ``selfcheck.py`` 自己除外，否则会自我递归；
 3. **样本往返** —— 对 ``assets/sample.drawio`` 跑一遍五个修法，逐个核对病灶是否消失、
    cell 数与 id 集合是否不变，再跑第二遍确认幂等（0 改动）。
 
@@ -13,6 +14,7 @@
 
 from __future__ import annotations
 
+import argparse
 import subprocess
 import sys
 import tempfile
@@ -22,9 +24,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PKG = HERE.parent
 ALLOWED = {"name", "description", "agent_created", "disable-model-invocation"}
+SELF = "selfcheck.py"
 RESULTS: list[tuple[bool, str]] = []
-
-
 QUIET = False
 
 
@@ -42,9 +43,8 @@ def frontmatter(text: str) -> tuple[dict[str, str], str]:
     end = text.find("\n---", 3)
     if end < 0:
         return {}, text
-    block = text[3:end]
     meta = {}
-    for line in block.splitlines():
+    for line in text[3:end].splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -65,11 +65,11 @@ def cells_of(path: Path) -> dict[str, ET.Element]:
     return {c.get("id"): c for c in ET.parse(path).iter("mxCell")}
 
 
-def main() -> int:
+def check_docs() -> bool:
     skill = PKG / "SKILL.md"
     check(skill.is_file(), "SKILL.md 存在")
     if not skill.is_file():
-        return 1
+        return False
     meta, body = frontmatter(skill.read_text(encoding="utf-8"))
     check(
         meta.get("name") == PKG.name,
@@ -82,28 +82,31 @@ def main() -> int:
         "description" in meta and "触发词" in meta.get("description", ""),
         "description 带触发词",
     )
+    for path in sorted((PKG / "scripts").glob("*.py")):
+        check(f"scripts/{path.name}" in body, f"SKILL.md 点名 scripts/{path.name}")
+    for path in sorted((PKG / "references").glob("*.md")):
+        check(
+            f"references/{path.name}" in body, f"SKILL.md 点名 references/{path.name}"
+        )
+    return True
 
-    scripts = sorted(p.name for p in (PKG / "scripts").glob("*.py"))
-    refs = sorted(p.name for p in (PKG / "references").glob("*.md"))
-    for name in scripts:
-        check(name in body, f"SKILL.md 点名 scripts/{name}")
-    for name in refs:
-        check(name in body, f"SKILL.md 点名 references/{name}")
 
-    for name in scripts:
-        if name == "__init__.py":
+def check_help() -> None:
+    for path in sorted((PKG / "scripts").glob("*.py")):
+        if path.name == SELF:
             continue
-        proc = run(name, "--help")
-        check(proc.returncode == 0, f"{name} --help", (proc.stderr or "")[-200:])
+        proc = run(path.name, "--help")
+        check(proc.returncode == 0, f"{path.name} --help", (proc.stderr or "")[-200:])
 
+
+def check_sample() -> None:
     sample = PKG / "assets" / "sample.drawio"
     check(sample.is_file(), "assets/sample.drawio 存在")
     if not sample.is_file():
-        return 1
-
+        return
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        base = work / "step0.drawio"
+        base = work / "s0.drawio"
         base.write_bytes(sample.read_bytes())
         before = cells_of(base)
 
@@ -112,62 +115,75 @@ def main() -> int:
             proc.returncode == 0 and "bare edges" in proc.stdout, "diag.py 可诊断样本"
         )
 
-        width_out = work / "step1.drawio"
-        proc = run("fix_width.py", "--src", str(base), "--out", str(width_out))
-        after = cells_of(width_out) if width_out.exists() else {}
-        check(proc.returncode == 0 and after, "fix_width.py 产出可解析文件")
-        if after:
-            got = float(after["wide"].find("mxGeometry").get("width"))
+        width = work / "s1.drawio"
+        proc = run("fix_width.py", "--src", str(base), "--out", str(width))
+        step = cells_of(width) if width.exists() else {}
+        check(proc.returncode == 0 and bool(step), "fix_width.py 产出可解析文件")
+        if step:
+            got = float(step["wide"].find("mxGeometry").get("width"))
             check(got < 300, "fix_width.py 收窄了过宽框", f"width={got}")
-            check(set(after) == set(before), "fix_width.py 不改 cell 集合")
+            check(set(step) == set(before), "fix_width.py 不改 cell 集合")
 
-        ortho_out = work / "step2.drawio"
-        proc = run("fix_ortho.py", "--src", str(width_out), "--out", str(ortho_out))
+        ortho = work / "s2.drawio"
+        proc = run("fix_ortho.py", "--src", str(width), "--out", str(ortho))
         check(proc.returncode == 0, "fix_ortho.py 运行")
-        if ortho_out.exists():
-            ortho = cells_of(ortho_out)
-            arr = ortho["slanted"].find("mxGeometry").find("Array")
+        if ortho.exists():
+            geom = cells_of(ortho)["slanted"].find("mxGeometry")
+            arr = geom.find("Array")
             check(
                 arr is not None and len(arr.findall("mxPoint")) >= 1,
                 "fix_ortho.py 给斜边补了折点",
             )
-            proc2 = run("fix_ortho.py", "--src", str(ortho_out), "--dry-run")
+            again = run("fix_ortho.py", "--src", str(ortho), "--dry-run")
             check(
-                "to rewrite 0" in proc2.stdout,
+                "to rewrite 0" in again.stdout,
                 "fix_ortho.py 幂等",
-                proc2.stdout.strip(),
+                again.stdout.strip(),
             )
 
-        anchor_out = work / "step3.drawio"
-        proc = run("fix_anchors.py", "--src", str(ortho_out), "--out", str(anchor_out))
+        anchors = work / "s3.drawio"
+        proc = run("fix_anchors.py", "--src", str(ortho), "--out", str(anchors))
         check(proc.returncode == 0, "fix_anchors.py 运行")
-        if anchor_out.exists():
-            style = cells_of(anchor_out)["perimeter"].get("style") or ""
+        if anchors.exists():
+            style = cells_of(anchors)["perimeter"].get("style") or ""
             check("exitPerimeter" not in style, "fix_anchors.py 去掉了 perimeter 标记")
 
-        label_out = work / "step4.drawio"
-        proc = run("fix_labels.py", "--src", str(anchor_out), "--out", str(label_out))
+        labels = work / "s4.drawio"
+        proc = run("fix_labels.py", "--src", str(anchors), "--out", str(labels))
         check(proc.returncode == 0, "fix_labels.py 运行")
-        if label_out.exists():
-            style = cells_of(label_out)["label"].get("style") or ""
+        if labels.exists():
+            style = cells_of(labels)["label"].get("style") or ""
             check(
                 "align=center" in style and "spacingLeft" not in style,
                 "fix_labels.py 改为居中",
             )
 
-        bare_out = work / "step5.drawio"
-        proc = run("fix_bare_edges.py", "--src", str(label_out), "--out", str(bare_out))
+        bare = work / "s5.drawio"
+        proc = run("fix_bare_edges.py", "--src", str(labels), "--out", str(bare))
         check(proc.returncode == 0, "fix_bare_edges.py 运行")
-        if bare_out.exists():
-            cell = cells_of(bare_out)["bare"]
+        if bare.exists():
+            cell = cells_of(bare)["bare"]
             check(
                 bool(cell.get("source") and cell.get("target")),
                 "fix_bare_edges.py 补上了端点",
             )
 
-        again = work / "again.drawio"
-        proc = run("fix_width.py", "--src", str(bare_out), "--out", str(again))
+        repeat = work / "s6.drawio"
+        proc = run("fix_width.py", "--src", str(bare), "--out", str(repeat))
         check("candidates 0" in proc.stdout, "fix_width.py 幂等", proc.stdout.strip())
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--quiet", action="store_true", help="只打印失败项")
+    args = ap.parse_args()
+    global QUIET
+    QUIET = args.quiet
+
+    if not check_docs():
+        return 1
+    check_help()
+    check_sample()
 
     failed = [label for ok, label in RESULTS if not ok]
     print(f"\n{len(RESULTS) - len(failed)}/{len(RESULTS)} passed")

@@ -134,6 +134,15 @@ python <skill>/scripts/render.py --src before.drawio --compare after.drawio \
 
 人工检查点：整图缩略 + 至少两处 1.5 倍局部。用户抱怨的位置必须包含在内。
 
+改完本包（脚本或文档）后跑一次包自检：
+
+```bash
+python <skill>/scripts/selfcheck.py
+```
+
+它核对 `name` 与目录名、frontmatter 白名单、`scripts/` 与 `references/` 是否都被正文点名，
+并把五个修法在 `assets/sample.drawio` 上跑一遍往返与幂等。全绿才算包没坏。
+
 ## 踩坑点
 
 每条都是「现象 → 原因 → 对策」，全部来自实机返工。新增发现直接往这里加。

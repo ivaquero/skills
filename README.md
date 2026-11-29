@@ -289,6 +289,20 @@ vsdx 里某个形状不对，定位到规则表再修。
 
 纯 Python 生成 OPC 包，静态校验与反向渲染抽查成对出现，形状几何回归把「改一处、坏一片」挡在交付前。
 
+### drawio-repair
+
+触发词：*修复 drawio、drawio 连线不对、连线不是直角、斜着穿框、节点太宽、文字没居中、drawio 排版、svg2drawio 后遗症。*
+
+```text
+这个 drawio 右边一截的线都是斜的，不是直角弯，帮我修一下。
+```
+
+```text
+这些节点框比文字宽太多，收一收。
+```
+
+五类病各配一个确定性脚本：悬空折线、锚点投影、直线走向、框宽收敛、标签居中；顺序固定为结构→锚点→走向→版式，因为改框宽会移动锚点。验收靠自渲染并排图与幂等跑法。
+
 ## 目录
 
 | 分组         | Skill                                     | 一句话                                 |
@@ -298,6 +312,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 工具         | [`svg2drawio`](#svg2drawio)               | SVG 转 draw.io：内嵌与重建两条工序     |
 | 工具         | [`typ2drawio`](#typ2drawio)               | Typst 讲义批量生成 draw.io 思维导图    |
 | 工具         | [`drawio2vsdx`](#drawio2vsdx)             | draw.io 导图保真转 Visio .vsdx         |
+| 工具         | [`drawio-repair`](#drawio-repair)         | 修 svg2drawio 反推图的连线与版式       |
 | 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty  |
 | 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号       |
 | 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译           |

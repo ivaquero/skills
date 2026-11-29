@@ -289,6 +289,20 @@ One shape in the vsdx is wrong; find the rule, then fix it.
 
 The OPC package is generated in pure Python. Static verification and reverse-render spot checks always come as a pair, and the shape-geometry regression stops a one-line fix from breaking the rest of the batch.
 
+### drawio-repair
+
+Triggers: *repair drawio, drawio edges wrong, edges not orthogonal, line cuts across a box, nodes too wide, text not centred, drawio layout, svg2drawio leftovers, plus the Chinese terms for repairing connections and box widths.*
+
+```text
+The right half of this drawio has diagonal edges where they should bend at right angles. Fix it.
+```
+
+```text
+These boxes are far wider than their text; tighten them up.
+```
+
+Five defects, one deterministic script each: dangling polylines, anchor projection, edge routing, box width, label alignment. The order is fixed — structure, anchors, routing, layout — because narrowing a box moves its anchors. Acceptance relies on a side-by-side self-render and an idempotency re-run.
+
 ## Contents
 
 | Group               | Skill                                     | One line                                                  |
@@ -298,6 +312,7 @@ The OPC package is generated in pure Python. Static verification and reverse-ren
 | Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io: embed, or rebuild                         |
 | Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                       |
 | Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks              |
+| Tooling             | [`drawio-repair`](#drawio-repair)         | Repair edges and layout of svg2drawio output              |
 | Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty           |
 | Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation              |
 | Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile             |
