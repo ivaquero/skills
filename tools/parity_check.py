@@ -16,7 +16,7 @@ DESIGN
     Three tiers:
 
       1. byte-identical  : files declared identical must hash identical across
-                           every fork in the group (the anchor engine trio).
+                           every fork in the group (the anchor engine).
       2. symbol-present  : markers that MUST exist in every fork of a family
                            (the caching / --profile / rehash-order additions).
                            Dropping one in any fork is a hard failure — this is
@@ -82,15 +82,19 @@ def _anchor_forks() -> list[str]:
 # --------------------------------------------------------------------------- #
 BYTE_IDENTICAL_GROUPS = [
     {
-        "name": "anchor engine (corner_skill/audit/bank)",
+        "name": "anchor engine (all five corner_*.py)",
         "files": [
+            "scripts/corner_config.py",
             "scripts/corner_skill.py",
             "scripts/corner_audit.py",
             "scripts/corner_bank.py",
+            "scripts/corner_pdf.py",
         ],
         "note": (
-            "the anchor engine is deliberately language-agnostic; only "
-            "corner_config.py may differ (3 identity constants)."
+            "byte-identical by construction: tools/sync_core.py copies this engine "
+            "out of anchor_core/scripts/ into every anchor-* fork, so the only "
+            "per-fork file is scripts/identity.py (package name, language key, "
+            "config filename, PDF header table)."
         ),
     },
 ]
