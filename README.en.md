@@ -213,59 +213,6 @@ Lint every package in extras-cn and fix the formatting problems.
 
 The first exercises the four-column README and the Chinese display-name column that this bucket alone has; the second reaches `W105`, whose hint names the exact spelling it found, which is what makes the display-name-versus-manifest-name mismatch diagnosable without reading the README by hand.
 
-### anchor-french
-
-Triggers: *French corner, plus the Chinese phrases for the French corner, hosting it, spoken French, French discussion, French topics, French conversation, an outdoor French corner, a museum French corner, an art-gallery French corner, a science-museum French corner, a venue visit and visite au musée.*
-
-```text
-Prepare next week's French corner — we are practising the conditional.
-```
-
-```text
-Host a French corner with a random topic.
-```
-
-```text
-This week's French corner is on the environment; the group is mixed level.
-```
-
-```text
-No round table this time — meet at the city art museum gate, five stops.
-```
-
-The intake is the point here, not the wording: it asks for the venue first, then the grammar point, the level and the group size, and it will not invent a grammar point for you. The first prompt supplies one and skips that question; the second exercises the random-topic source; the third jumps past the level question by naming a level outright; the fourth names a venue, which settles the setting and floats that venue's recommended grammar points to the top of the grammar question — the output switches from a 30-question round table to a five-station route, and the topic question is skipped because the venue already carries a default one (museum and gallery → Lecture), flagged as derived in the brief.
-
-### anchor-spanish
-
-Triggers: *Spanish corner, outdoor / history / art / science-museum Spanish corner, visita al museo, plus the Chinese phrases for the Spanish corner, hosting it, spoken Spanish, Spanish discussion and Spanish topics.*
-
-```text
-Help me prepare this week's Spanish corner — we are practising the subjunctive.
-```
-
-```text
-Host a Spanish corner with a random topic.
-```
-
-```text
-The Spanish corner topic is family and friends, B2, eight people.
-```
-
-```text
-This one is at the science museum — five stations, practising the passive.
-```
-
-It shares the architecture with `anchor-french` and differs mainly in the exam ladder
-— DELE here, DELF/DALF there — and in its own topic pool and grammar-point ids.
-Both packages ask the site first (round table / outdoor / history museum / art museum /
-science museum), float that site's recommended grammar points to the top; the three museum
-sites also ask for a city (IP geolocation by default) and then a venue, which fixes the
-question-bank file name; the last city, venue, level and group size are remembered and floated to the top,
-switch everything but the round table to a five-station route, and take the
-venue's default topic (La lectura / La tecnología) instead of asking for one.
-The third prompt answers all but the site; the fourth names the site,
-which is the case the intake is documented to skip.
-
 ### meal-planner
 
 Triggers: *cooking for one, what to eat tonight, what to buy this week, meal plan, menu, recipe, calories, how many calories, enough protein, how much sodium, low sodium, low salt, shopping list, how many packs, portioning, freezing, semi-prepared food, air fryer, cooking abroad, overseas kitchen, oven temperature, ingredient grams.*
@@ -353,13 +300,9 @@ Five defects, one deterministic script each: dangling polylines, anchor projecti
 | Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty           | [Design](docs/design.en.md#project-py)        |
 | Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation              | [Design](docs/design.en.md#project-tex)       |
 | Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile             | [Design](docs/design.en.md#project-typ)       |
-| Language corners    | [`anchor-french`](#anchor-french)         | French conversation-circle host kit                       | [Design](docs/design.en.md#anchor-french)     |
-| Language corners    | [`anchor-spanish`](#anchor-spanish)       | Spanish conversation-circle host kit                      | [Design](docs/design.en.md#anchor-spanish)    |
 | Everyday            | [`meal-planner`](#meal-planner)           | Meals for one: packs, calories and sodium                 | [Design](docs/design.en.md#meal-planner)      |
 | Scoop buckets       | [`scoop-main-plus`](#scoop-main-plus)     | Manifests for the Main-Plus bucket                        | [Design](docs/design.en.md#scoop-main-plus)   |
 | Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                      | [Design](docs/design.en.md#scoop-extras-plus) |
 | Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                        | [Design](docs/design.en.md#scoop-extras-cn)   |
-
-`anchor_core/` is not a skill: it holds the engine that `anchor-french` and `anchor-spanish` share (five `corner_*.py` files). `python tools/sync_core.py` propagates it into both packages and `--check` refuses drift; each package's own `scripts/identity.py` carries only the package name, the language key, the config filename and the PDF header table.
 
 Trigger words and invocation examples for every skill are in "Using a skill" above.

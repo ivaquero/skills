@@ -1,4 +1,4 @@
-"""一键闸门：把各包的检查按固定顺序跑一遍，最后给一张摘要。
+"""一键闸门：把本仓库负责的检查按固定顺序跑一遍，最后给一张摘要。
 
 为什么要有它：闸门有十来组，分散在 SKILL.md、架构文档与工作记录里。漏跑一组
 不会报错，只会让「改完是绿的」变成「我记得跑过」——上一轮就漏跑过三组。
@@ -27,15 +27,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGES = ("anchor-french", "anchor-spanish")
-MD_SUFFIXES = (
-    "SKILL.md",
-    "references/corner-architecture.md",
-    "references/field-visit.md",
-)
-# ruff / ty 只跑与各包有关的目录。仓库里还有别的包在并行改动，全仓 lint 会把
-# 那边的中途状态算进来，红灯就失去指向性；它们的门禁由各自的维护流程负责。
-LINT_TARGETS = ("anchor_core", *PACKAGES, "meal-planner", "tools")
+# ruff / ty 只跑与本仓库维护相关的目录。仓库里还有别的包在并行改动，全仓 lint
+# 会把那边的中途状态算进来，红灯就失去指向性；它们的门禁由各自的维护流程负责。
+LINT_TARGETS = ("meal-planner", "tools")
 
 
 @dataclass(frozen=True)
@@ -47,34 +41,15 @@ class Step:
     cwd: str = "."
 
 
-def _package_steps() -> list[Step]:
-    out: list[Step] = []
-    for pkg in PACKAGES:
-        out += [
-            Step(f"{pkg} 配置", (sys.executable, "scripts/corner_config.py"), pkg),
-            Step(
-                f"{pkg} 题库", (sys.executable, "scripts/corner_bank.py", "check"), pkg
-            ),
-            Step(f"{pkg} 审计", (sys.executable, "scripts/corner_audit.py"), pkg),
-            Step(
-                f"{pkg} 自检",
-                (sys.executable, "scripts/corner_skill.py", "selftest"),
-                pkg,
-            ),
-        ]
-    return out
-
-
-# 不走 corner_* 那套的包：自检入口就一个脚本，逐个列。不塞进 PACKAGES——
-# 那个元组同时决定「哪些包有 corner_config.py」，混进去会直接报文件不存在。
+# 不走统一闸门的包：自检入口就一个脚本，逐个列。
 SELFCHECK_STEPS = (
     Step("meal-planner 自检", (sys.executable, "scripts/selfcheck.py"), "meal-planner"),
 )
 
 
 def _table_files() -> tuple[str, ...]:
-    """要查表格对齐的包内 md。anchor* 的文件集合固定，meal-planner 的 references 得现扫。"""
-    out = [f"{pkg}/{name}" for pkg in PACKAGES for name in MD_SUFFIXES]
+    """要查表格对齐的包内 md；meal-planner 的 references 得现扫。"""
+    out: list[str] = []
     pkg = ROOT / "meal-planner"
     if pkg.is_dir():
         out.append("meal-planner/SKILL.md")
@@ -84,9 +59,7 @@ def _table_files() -> tuple[str, ...]:
 
 def build_steps() -> list[Step]:
     out = [
-        Step("引擎同步", (sys.executable, "tools/sync_core.py", "--check")),
         Step("双生包一致性", (sys.executable, "tools/parity_check.py")),
-        *_package_steps(),
         *SELFCHECK_STEPS,
         # `ruff check` 必须带 --no-fix-only：根 pyproject 同时设了 fix 与 fix-only，
         # 只写 --no-fix 仍会静默改文件（见 memory 里的踩坑记录）。

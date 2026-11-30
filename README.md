@@ -213,56 +213,6 @@ extras-plus 里哪些包的版本和 URL 已经对不上了？
 
 第一条会用到这个 bucket 独有的四列 README 与 `中文名称` 单元格；第二条会命中 `W105`，它的提示会报出实际找到的拼写，这正是让"展示名与 manifest 名不一致"这类问题无需手工翻 README 就能定位的原因。
 
-### anchor-french
-
-触发词：*法语角、French corner、主持法语角、法语口语、法语讨论、法语话题、法语会话、户外法语角、历史博物馆法语角、艺术博物馆法语角、科技博物馆法语角、场馆参观、visite au musée。*
-
-```text
-下周的法语角帮我准备一下，练条件式。
-```
-
-```text
-主持法语角，话题随机一个。
-```
-
-```text
-这周法语角是「环保」，参与者水平混合。
-```
-
-```text
-这次不坐圆桌了，约在市立美术馆门口，五站走完。
-```
-
-这里的重点是 intake 而非措辞：它在动笔之前先问场地（三类博物馆再问城市与场馆），再问语法点、水平与规模，而且不会替你脑补语法点。第一条自己给了语法点，于是跳过该题；第二条走 `🎲 随机` 话题来源；第三条直接点明水平，跳过水平那一问；第四条点了场地，场地随定，语法点题里该场地的推荐项自动置顶 —— 产出从 30 题圆桌换成五站路线；
-话题也随之定下（历史博物馆、艺术博物馆 → Lecture），不再单独问，简报里标「由场地派生，可改」。
-
-### anchor-spanish
-
-触发词：*西班牙语角、西语角、Spanish corner、主持西语角、西班牙语口语、西班牙语讨论、西班牙语话题、西班牙语会话、户外西语角、历史博物馆西语角、艺术博物馆西语角、科技博物馆西语角、visita al museo。*
-
-```text
-帮我准备这周的西语角，练虚拟式。
-```
-
-```text
-主持西语角，话题随机一个。
-```
-
-```text
-西语角话题是「家庭与朋友」，B2，8 个人。
-```
-
-```text
-这次去科技博物馆，五站走完，练被动。
-```
-
-它与 `anchor-french` 架构相同，主要差别在考试等级体系——一个用 DELE，
-一个用 DELF/DALF——以及各自独立的话题库与语法点编号。场地与实地场景两边都有：
-先问圆桌 / 户外 / 历史博物馆 / 艺术博物馆 / 科技博物馆，语法点题按场地把推荐项置顶，三类博物馆还要再定城市与场馆（城市默认按 IP 定位，题库按场馆分文件；上次选过的城市、场馆、水平与规模会置顶），
-圆桌以外的场地走五站路线，并把话题定成该场地的默认值（La lectura / La tecnología）——
-话题那一问因此跳过，简报里标出来源。第三条把问题答得只剩场地，
-第四条点了场地，正是文档里写明会被跳过的情形。
-
 ### meal-planner
 
 触发词：*一人食、今晚吃什么、这周买什么、排餐、菜单、食谱、热量、多少卡、蛋白质够不够、钠多少、控盐、低盐、采购清单、买几个、分装、冷冻、半成品、空气炸锅、海外厨房、烤箱温度、食材克数。*
@@ -350,13 +300,9 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty  | [设计](docs/design.md#project-py)        |
 | 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号       | [设计](docs/design.md#project-tex)       |
 | 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译           | [设计](docs/design.md#project-typ)       |
-| 语言角       | [`anchor-french`](#anchor-french)         | 法语角主持资料包                       | [设计](docs/design.md#anchor-french)     |
-| 语言角       | [`anchor-spanish`](#anchor-spanish)       | 西班牙语角主持资料包                   | [设计](docs/design.md#anchor-spanish)    |
 | 日常         | [`meal-planner`](#meal-planner)           | 一人食排餐：采购单元、热量与钠核算     | [设计](docs/design.md#meal-planner)      |
 | Scoop bucket | [`scoop-main-plus`](#scoop-main-plus)     | Main-Plus bucket 的 manifest           | [设计](docs/design.md#scoop-main-plus)   |
 | Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest         | [设计](docs/design.md#scoop-extras-plus) |
 | Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest           | [设计](docs/design.md#scoop-extras-cn)   |
-
-`anchor_core/` 不是 skill：它是 `anchor-french` 与 `anchor-spanish` 共用的引擎主源（五份 `corner_*.py`），由 `python tools/sync_core.py` 同步进两个包、`--check` 拦漂移；两个包各自的 `scripts/identity.py` 只放包名、语言键、配置名与 PDF 页眉表。
 
 上面每个 skill 的触发词与调用示例都在「调用 skill」。
