@@ -1198,12 +1198,19 @@ def detect_latest(manifest: dict, name: str = "") -> tuple[str | None, str]:
             return None, f"GitHub API request failed: {exc}"
         if not isinstance(payload, list):
             return None, "GitHub API response is not a release list"
+        def _version_key(tag: str) -> tuple[int, ...]:
+            parts = re.findall(r"\d+", tag.lstrip("vV"))
+            return tuple(int(part) for part in parts) if parts else (0,)
+
+        tags = []
         for release in payload:
             if release.get("draft") or release.get("prerelease"):
                 continue
-            tag = release.get("tag_name") or ""
-            return tag.lstrip("vV"), f"github releases of {repo}"
-        return None, f"{repo} has no usable stable release"
+            tags.append(release.get("tag_name") or "")
+        if not tags:
+            return None, f"{repo} has no usable stable release"
+        tag = max(tags, key=_version_key)
+        return tag.lstrip("vV"), f"github releases of {repo}"
 
     try:
         body = http_get(target).decode("utf-8", "replace")

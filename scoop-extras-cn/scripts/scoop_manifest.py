@@ -267,12 +267,22 @@ def _collect_specs(args: argparse.Namespace, catalog: dict) -> list[dict]:
 
 
 def _resolve_hash(spec: dict, args: argparse.Namespace, name: str) -> None:
-    """Fill hash into spec from --hash / --hash-from-file / --fetch-hash."""
+    """Fill hash into spec from --hash / --hash-from-file / --hash-arm64-from-file / --fetch-hash."""
+    hash_arm64_from_file = getattr(args, "hash_arm64_from_file", None)
+    if hash_arm64_from_file:
+        spec["hash_arm64"] = L.sha256_file(Path(hash_arm64_from_file))
+        print(
+            f"  hash_arm64 (from {Path(hash_arm64_from_file).name}): "
+            f"{spec['hash_arm64']}"
+        )
     if args.hash_from_file:
         digest = L.sha256_file(Path(args.hash_from_file))
         spec["hash64"] = digest
-        if spec.get("url_arm64"):
-            spec.setdefault("hash_arm64", digest)
+        if spec.get("url_arm64") and not spec.get("hash_arm64"):
+            print(
+                f"  [WARN] {name}: arm64 hash 未填：--hash-from-file 只提供一个 "
+                "digest，请用 --hash-arm64-from-file 单独提供"
+            )
         print(f"  hash (from {Path(args.hash_from_file).name}): {digest}")
         return
     if not args.fetch_hash:
@@ -280,7 +290,7 @@ def _resolve_hash(spec: dict, args: argparse.Namespace, name: str) -> None:
     targets = []
     if spec.get("url64"):
         targets.append(("hash64", spec["url64"]))
-    if spec.get("url_arm64"):
+    if spec.get("url_arm64") and not spec.get("hash_arm64"):
         targets.append(("hash_arm64", spec["url_arm64"]))
     if spec.get("url") and not spec.get("url64"):
         targets.append(("hash64", spec["url"]))
@@ -288,7 +298,7 @@ def _resolve_hash(spec: dict, args: argparse.Namespace, name: str) -> None:
         try:
             digest = L.sha256_url(url)
         except Exception as exc:  # noqa: BLE001
-            print(f"  [WARN] {name}: download failed, {key} left empty -- {exc}")
+            print(f"  [WARN] {name}: {key} 下载失败，manifest 已写出但该 hash 为空 —— 请用 --hash / --hash-from-file 补齐")
             continue
         spec[key] = digest
         print(f"  {key}: {digest}")
@@ -473,7 +483,8 @@ def _rewrite_version(manifest: dict, old: str, new: str) -> int:
                 child_path = f"{key_path}.{key}" if key_path else key
                 if (
                     isinstance(node[key], str)
-                    and "url" in child_path
+                    and child_path.rsplit(".", 1)[-1]
+                    in {"url", "url64", "url_arm64"}
                     and not child_path.startswith("checkver")
                 ):
                     if old and old in node[key]:
@@ -931,6 +942,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gen.add_argument(
         "--hash-from-file", help="compute sha256 from a local file (offline)"
+    )
+    gen.add_argument(
+        "--hash-arm64-from-file",
+        help="compute arm64 sha256 from a local file (offline)",
     )
     gen.add_argument(
         "--repo-url",

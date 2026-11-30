@@ -205,7 +205,9 @@ def draw(src: Path, canvas: Canvas, region, scale, font_dir: Path, marks: bool):
                     font = Font(font_path)
                     widest = max(font.advance(line, size) for line in lines)
                     box_w = min(box_w, (widest + 4) * scale)
-                except ValueError, struct.error:
+                except ValueError:
+                    pass
+                except struct.error:
                     pass
         block_h = min(h * scale, len(lines) * size * 1.25 * scale)
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2

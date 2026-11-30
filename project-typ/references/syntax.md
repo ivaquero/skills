@@ -130,6 +130,19 @@ python code/unwrap_columns_block.py --splits .tmp/columns-split.json --apply # �
   量每个前缀在**该块自己的单栏宽**下的自然高度，取第一个装不下的单元。
 - 这套脚本只存在于课件仓库。书稿（`book-*`）没有它们，摘壳是手工的 —— 见上「书稿（qooklet `chapter-style`）」。
 
+### 批量改一批 `.typ` 时的验证配方
+
+1. **改之前先渲染基线。** 输出名用 **ASCII 序号**（`f01-3.png`），不要用中文名 ——
+   shell 循环里的中文路径会被 Windows 编码搞坏（`os error 123`）；而且 Windows 上 Python 打印的
+   文件清单行尾是 CRLF，`read -r` 会把 `\r` 带进文件名，症状同样是「文件找不到」。
+   **用 Python `subprocess` 调 `typst`** 最稳。
+2. **逐页 md5 比对**：只有「确实改了的那几页」应当不同，其余逐字节一致，才说明改动是局部的。
+3. **触边检测**（不需要 numpy/Pillow，用 ImageMagick 复刻 `slide_qa.py` 的渲染级判据）：
+   `magick <pages...> -colorspace Gray -scale 1xH! -depth 8 gray:-` 把每页纵向压成一列，
+   每个字节就是该行的平均灰度；基线取同 deck「带页脚页」的逐行 min，再看底部 2.5% / 顶部 3%
+   带内的超出量是否 > 0.02。
+4. **页数**逐册比对；**片段别照单全收**，见 `SKILL.md` 的「踩坑点」第一条。
+
 ## 表格
 
 ```typst

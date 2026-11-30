@@ -17,7 +17,9 @@ from __future__ import annotations
 import argparse
 import collections
 import math
+import re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 TOL_JUNCTION = 4.0  # 线段断口的合并容差
 TOL_NODE = 12.0  # 悬空端吸附到节点的最大距离
@@ -90,7 +92,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--dry-run", action="store_true", help="只打印将要做的改动，不写文件")
     args = ap.parse_args()
+
+    if Path(args.src).resolve() == Path(args.out).resolve():
+        raise SystemExit("拒绝 --out 与 --src 指向同一路径（会破坏源文件）")
 
     tree = ET.parse(args.src)
     model = tree.getroot().find("diagram/mxGraphModel")
@@ -220,12 +226,6 @@ def main() -> None:
             first_edge = c
             break
 
-    insert_at = (
-        list(root).index(first_edge) if first_edge is not None else len(list(root))
-    )
-    for cell, _ in segs:
-        root.remove(cell)
-
     new_cells: list[ET.Element] = []
     for pts, si_head, c_start, c_end in paths:
         cell = segs[si_head][0]
@@ -315,10 +315,65 @@ def main() -> None:
         )
         new_cells.append(jc)
 
-    for offset, c in enumerate(new_cells):
-        root.insert(insert_at + offset, c)
+    # 保真写回：只在原字节文本上替换受影响的 mxCell，其余字节（注释、缩进、属性顺序）原样保留。
+    raw = Path(args.src).read_bytes()
+    text = raw.decode("utf-8")
+    nl = "\r\n" if "\r\n" in text else "\n"
+    cell_re = re.compile(r"<mxCell\b[^>]*?(?:/>|>.*?</mxCell>)", re.DOTALL)
+    id_re = re.compile(r'\sid="([^"]*)"')
 
-    tree.write(args.out, encoding="utf-8", xml_declaration=True)
+    spans: dict[str, tuple[int, int]] = {}
+    for m in cell_re.finditer(text):
+        found = id_re.search(m.group(0))
+        if found:
+            spans[found.group(1)] = (m.start(), m.end())
+
+    insert_id = first_edge.get("id") if first_edge is not None else None
+    if insert_id not in spans:
+        insert_id = segs[0][0].get("id")
+    insert_pos = spans[insert_id][0]
+    lead = text.rfind(nl, 0, insert_pos) + len(nl)
+    indent = text[lead:insert_pos]
+    if indent.strip():
+        indent = ""
+
+    def attr(value: str) -> str:
+        return '"' + value.replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;") + '"'
+
+    def serialize(elem: ET.Element, pad: str) -> str:
+        head = "<" + elem.tag + "".join(f" {k}={attr(v)}" for k, v in elem.attrib.items())
+        if not len(elem):
+            return pad + head + " />"
+        lines = [pad + head + ">"]
+        for child in elem:
+            lines.append(serialize(child, pad + "  "))
+        lines.append(pad + f"</{elem.tag}>")
+        return nl.join(lines)
+
+    inserted = (nl + indent).join(serialize(c, indent) for c in new_cells)
+    edits: list[tuple[int, int, str]] = [
+        (*spans[cid], "") for cid in {c.get("id") for c, _ in segs} if cid in spans
+    ]
+    edits.append((insert_pos, insert_pos, inserted))
+    edits.sort(key=lambda e: (e[0], e[1]))
+
+    out: list[str] = []
+    pos = 0
+    for start, end, repl in edits:
+        if start < pos:
+            continue
+        out.append(text[pos:start])
+        out.append(repl)
+        pos = end
+    out.append(text[pos:])
+    result = "".join(out)
+
+    if args.dry_run:
+        ids = ", ".join(c.get("id") or "?" for c in new_cells)
+        print(f"[dry-run] 将替换 {len(segs)} 个边 cell 为 {len(new_cells)} 个 cell：{ids}")
+        print("[dry-run] 未写文件")
+        return
+    Path(args.out).write_bytes(result.encode("utf-8"))
 
     total_points = sum(len(p) for p, *_ in paths)
     print(f"输入边 {n} 条 -> 输出边 {len(paths)} 条")

@@ -192,7 +192,10 @@ def main() -> int:
         return 0
 
     text = raw.decode("utf-8")
-    assert "\r\n" not in text, "文件是 CRLF，本脚本只按 LF 处理"
+    # 保留原行尾：CRLF 文件先归一化成 LF 处理，写回时再还原，其他行的行尾不变。
+    nl = "\r\n" if "\r\n" in text else "\n"
+    if nl == "\r\n":
+        text = text.replace("\r\n", "\n")
     for item in plan:
         cid = item["id"]
         mark = text.find(f'id="{cid}"')
@@ -227,7 +230,8 @@ def main() -> int:
             if new != block:
                 text = text[:at] + new + text[stop:]
 
-    Path(args.out).write_bytes(text.encode("utf-8"))
+    result = text if nl == "\n" else text.replace("\n", nl)
+    Path(args.out).write_bytes(result.encode("utf-8"))
     print(f"rewrote {len(plan)} cells -> {args.out}")
     return 0
 

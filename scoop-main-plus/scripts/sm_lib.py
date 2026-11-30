@@ -24,6 +24,7 @@ import sys
 import urllib.error
 import urllib.request
 from collections import OrderedDict
+from urllib.parse import urlsplit
 from collections.abc import Mapping
 from copy import deepcopy
 from pathlib import Path
@@ -1124,7 +1125,7 @@ def _request_headers(url: str) -> dict[str, str]:
     GITHUB_TOKEN / GH_TOKEN lift the cap and cost nothing when unset.
     """
     headers = {"User-Agent": USER_AGENT}
-    if "api.github.com" in url:
+    if urlsplit(url).hostname == "api.github.com":
         for name in ("GITHUB_TOKEN", "GH_TOKEN"):
             token = os.environ.get(name, "").strip()
             if token:
@@ -1304,12 +1305,19 @@ def detect_latest(manifest: dict, name: str = "") -> tuple[str | None, str]:
             return None, f"GitHub API request failed: {exc}"
         if not isinstance(payload, list):
             return None, "GitHub API response is not a release list"
+        def _version_key(tag: str) -> tuple[int, ...]:
+            parts = re.findall(r"\d+", tag.lstrip("vV"))
+            return tuple(int(part) for part in parts) if parts else (0,)
+
+        tags = []
         for release in payload:
             if release.get("draft") or release.get("prerelease"):
                 continue
-            tag = release.get("tag_name") or ""
-            return tag.lstrip("vV"), f"github releases of {repo}{bare_github_mismatch}"
-        return None, f"{repo} has no usable stable release"
+            tags.append(release.get("tag_name") or "")
+        if not tags:
+            return None, f"{repo} has no usable stable release"
+        tag = max(tags, key=_version_key)
+        return tag.lstrip("vV"), f"github releases of {repo}{bare_github_mismatch}"
 
     try:
         body = http_get(target).decode("utf-8", "replace")
