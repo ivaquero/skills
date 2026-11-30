@@ -6,7 +6,7 @@ This file holds the design principles, implementation trade-offs, algorithms and
 
 Where a group is one architecture ported more than once, the shared part is drawn once for the group and a member's diagram shows only what that member adds.
 
-Sections: [Tooling](#tooling) · [Project conventions](#project-conventions) · [Everyday](#everyday) · [Scoop buckets](#scoop-buckets) · [Working on a skill](#working-on-a-skill)
+Sections: [Tooling](#tooling) · [Project conventions](#project-conventions) · [Scoop buckets](#scoop-buckets) · [Working on a skill](#working-on-a-skill)
 
 ## Tooling
 
@@ -454,30 +454,6 @@ flowchart TD
     G -->|no| H["W105 fires and names the spelling it found"]
     G -->|yes| I["Row written, every other column byte-identical"]
 ```
-
-## Everyday
-
-### meal-planner
-
-Cooking for one carries three constraints — the pack sizes of three supermarkets, one frying pan and one pot, low salt and low sugar — and those deduce the menu, the shopping volume and each meal's calories and sodium, rather than working backwards from dishes someone wants to eat.
-
-The data is an artefact, not a source. `scripts/gen.py` writes seven JSON files from inline tables and `scripts/build_plan.py` derives the nine-week plan from them; both generators accept `--check`, which builds into memory, compares byte for byte with the JSON in the repo and writes nothing. The seventh stage of `selfcheck.py` relies on exactly that to catch two silent failures — "the JSON was edited by hand" and "the generator changed but was never re-run" — neither of which the first six stages can see.
-
-Conversion, criteria and aggregation live only in `scripts/rules.py`. The same `purchase_of()` lays out the weekly shopping and backs `price.py basket --dishes` and `shelf.py --dishes`, so a meal can be priced and scheduled the moment it is composed — "how many packs does this meal need" and "how many packs this week" are the same question.
-
-```mermaid
-flowchart LR
-    A["What to eat tonight"] --> B["query: filter by constraints"]
-    B --> C["compose: 1 protein + 2 vegetables + 1 staple"]
-    C --> D["price basket --dishes: packs and money"]
-    C --> E["shelf week --dishes: eat first, what to portion"]
-    C --> F["fruit week: 200 g edible per day"]
-    D --> G["One table + shopping list"]
-    E --> G
-    F --> G
-```
-
-Sodium is the most misread number here: `sodiumMg` in a recipe counts only the 1 g of salt you add yourself (400 mg); anything the package already contains is excluded and can only be read off the label. The 800 mg per-dish cap is therefore a salt-to-add budget, not a nutritional claim, and semi-prepared dishes are printed as "not counted (read the label)" — deliberately conspicuous rather than passing as low-salt food.
 
 ## Working on a skill
 

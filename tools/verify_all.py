@@ -29,7 +29,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # ruff / ty 只跑与本仓库维护相关的目录。仓库里还有别的包在并行改动，全仓 lint
 # 会把那边的中途状态算进来，红灯就失去指向性；它们的门禁由各自的维护流程负责。
-LINT_TARGETS = ("meal-planner", "tools")
+# meal-planner 迁往 D:/GitHub/survivor 之后，仓库自有的可 lint 目录只剩 tools。
+LINT_TARGETS = ("tools",)
 
 
 @dataclass(frozen=True)
@@ -41,20 +42,14 @@ class Step:
     cwd: str = "."
 
 
-# 不走统一闸门的包：自检入口就一个脚本，逐个列。
-SELFCHECK_STEPS = (
-    Step("meal-planner 自检", (sys.executable, "scripts/selfcheck.py"), "meal-planner"),
-)
+# 不走统一闸门的包：自检入口就一个脚本，逐个列。仓库内目前没有这样的包
+# （meal-planner 已迁出），新加时在这里补一行。
+SELFCHECK_STEPS: tuple[Step, ...] = ()
 
 
 def _table_files() -> tuple[str, ...]:
-    """要查表格对齐的包内 md；meal-planner 的 references 得现扫。"""
-    out: list[str] = []
-    pkg = ROOT / "meal-planner"
-    if pkg.is_dir():
-        out.append("meal-planner/SKILL.md")
-        out += [str(p.relative_to(ROOT)) for p in sorted(pkg.glob("references/*.md"))]
-    return tuple(out)
+    """要查表格对齐的包内 md。没有包内 md 时返回空，调用方据此跳过该步。"""
+    return ()
 
 
 def build_steps() -> list[Step]:

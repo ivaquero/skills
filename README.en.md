@@ -213,24 +213,6 @@ Lint every package in extras-cn and fix the formatting problems.
 
 The first exercises the four-column README and the Chinese display-name column that this bucket alone has; the second reaches `W105`, whose hint names the exact spelling it found, which is what makes the display-name-versus-manifest-name mismatch diagnosable without reading the README by hand.
 
-### meal-planner
-
-Triggers: *cooking for one, what to eat tonight, what to buy this week, meal plan, menu, recipe, calories, how many calories, enough protein, how much sodium, low sodium, low salt, shopping list, how many packs, portioning, freezing, semi-prepared food, air fryer, cooking abroad, overseas kitchen, oven temperature, ingredient grams.*
-
-```text
-Dinner for one tonight — eggs, broccoli and onion in the fridge, anything under 25 minutes?
-```
-
-```text
-List this week's shopping by pack, and tell me roughly what it costs and what to eat first.
-```
-
-```text
-Check a meal against 565 kcal and tell me whether the protein is enough.
-```
-
-The first prompt goes through `query.py --have`, which takes Chinese names directly and exits 2 with the names it could not find instead of pretending the library has no such dish. The second runs `compose.py` → `price.py basket --dishes` → `shelf.py week --dishes` on the same dish names, so pack counts and shelf-life deadlines are never multiplied by hand. The third passes `--kcal` explicitly: the default target is derived from the recipe library's median combination, while 565 is the plate-model anchor, and the two differ by more than 20%, so which one you are checking against has to be stated.
-
 ### svg2drawio
 
 Triggers: *SVG to draw.io, convert to drawio, .drawio file, Edraw to drawio, eddx to drawio, batch SVG conversion, PDF to SVG to drawio, glyph reconstruction, svg2drawio, plus the Chinese terms for converting diagrams and inferring glyphs.*
@@ -300,7 +282,6 @@ Five defects, one deterministic script each: dangling polylines, anchor projecti
 | Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty           | [Design](docs/design.en.md#project-py)        |
 | Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation              | [Design](docs/design.en.md#project-tex)       |
 | Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile             | [Design](docs/design.en.md#project-typ)       |
-| Everyday            | [`meal-planner`](#meal-planner)           | Meals for one: packs, calories and sodium                 | [Design](docs/design.en.md#meal-planner)      |
 | Scoop buckets       | [`scoop-main-plus`](#scoop-main-plus)     | Manifests for the Main-Plus bucket                        | [Design](docs/design.en.md#scoop-main-plus)   |
 | Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                      | [Design](docs/design.en.md#scoop-extras-plus) |
 | Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                        | [Design](docs/design.en.md#scoop-extras-cn)   |

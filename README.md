@@ -213,24 +213,6 @@ extras-plus 里哪些包的版本和 URL 已经对不上了？
 
 第一条会用到这个 bucket 独有的四列 README 与 `中文名称` 单元格；第二条会命中 `W105`，它的提示会报出实际找到的拼写，这正是让"展示名与 manifest 名不一致"这类问题无需手工翻 README 就能定位的原因。
 
-### meal-planner
-
-触发词：*一人食、今晚吃什么、这周买什么、排餐、菜单、食谱、热量、多少卡、蛋白质够不够、钠多少、控盐、低盐、采购清单、买几个、分装、冷冻、半成品、空气炸锅、海外厨房、烤箱温度、食材克数。*
-
-```text
-今晚一个人吃，冰箱里有鸡蛋、西兰花和洋葱，25 分钟内能做什么？
-```
-
-```text
-这周采购按包装单元列出来，顺便算下要多少钱、先吃哪个。
-```
-
-```text
-按 565 kcal 一餐核一下，蛋白够不够。
-```
-
-第一条走 `query.py --have`——中文名直接报，拼错会 exit 2 并列出没找到的名字，不会退化成「库里没有这道菜」。第二条走 `compose.py` → `price.py basket --dishes` → `shelf.py week --dishes`，三条命令同一批菜名，采购单元与时限不再手乘。第三条显式给 `--kcal`：默认目标是按菜库中位组合推的，565 是餐盘锚点，两者差 20% 以上，用哪个要说明。
-
 ### svg2drawio
 
 触发词：*SVG 转 draw.io、转成 drawio、.drawio 格式、drawio 文件、亿图转 drawio、eddx 转 drawio、批量转换 svg、PDF 转 svg 再转 drawio、字形反推、svg2drawio。*
@@ -300,7 +282,6 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty  | [设计](docs/design.md#project-py)        |
 | 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号       | [设计](docs/design.md#project-tex)       |
 | 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译           | [设计](docs/design.md#project-typ)       |
-| 日常         | [`meal-planner`](#meal-planner)           | 一人食排餐：采购单元、热量与钠核算     | [设计](docs/design.md#meal-planner)      |
 | Scoop bucket | [`scoop-main-plus`](#scoop-main-plus)     | Main-Plus bucket 的 manifest           | [设计](docs/design.md#scoop-main-plus)   |
 | Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest         | [设计](docs/design.md#scoop-extras-plus) |
 | Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest           | [设计](docs/design.md#scoop-extras-cn)   |
