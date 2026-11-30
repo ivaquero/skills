@@ -73,14 +73,13 @@ def build_steps() -> list[Step]:
     tablecheck = tools_dir / "tablecheck.py"
     if tablecheck.is_file():
         # 无参只扫 docs/（给目录会当文件读，直接 PermissionError）；包内 md 要显式点名，
-        # 故拆成两步。
+        # 故拆成两步。没有包内 md 时第二步无参，会退化成重扫 docs/，所以要跳过。
         out.append(Step("表格 docs/", (sys.executable, str(tablecheck))))
-        out.append(
-            Step(
-                "表格 包内",
-                (sys.executable, str(tablecheck), *_table_files()),
+        table_files = _table_files()
+        if table_files:
+            out.append(
+                Step("表格 包内", (sys.executable, str(tablecheck), *table_files))
             )
-        )
     return out
 
 
