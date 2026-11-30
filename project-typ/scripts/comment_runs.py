@@ -3,7 +3,7 @@
 三个子命令：
 
     python comment_runs.py scan   <路径...>          # 扫连续单行注释块，出 map 骨架
-    python comment_runs.py apply  <map.json> [--apply] [--backup DIR]
+    python comment_runs.py apply  <map.json> [--apply] [--backup DIR] [--src DIR]
     python comment_runs.py verify <backup_dir>       # 七项终检
 
 `<路径>` 给 `.typ` 时会自动解析里面的 `read("...")` 引用；给 `.py` 就直接用它。
@@ -13,12 +13,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -81,6 +84,36 @@ def lines_of(raw: str) -> list[str]:
 
 def nobreak(line: str) -> str:
     return line.removesuffix("\r")
+
+
+def atomic_write(path: Path, data: bytes) -> None:
+    """同目录临时文件 + fsync + os.replace，避免写一半留下半截文件。"""
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp, path.stat().st_mode & 0o7777)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+def safe_target(root: Path, rel: str) -> Path:
+    """把 map 里的路径钉在 root 内：越界（含 .. / 绝对路径）与 symlink 一律拒绝。"""
+    raw = root / rel
+    cur = raw
+    while cur != root and cur != cur.parent:
+        if cur.is_symlink():
+            raise SystemExit(f"[symlink] {rel} 含符号链接，拒绝写入")
+        cur = cur.parent
+    resolved = raw.resolve()
+    if not resolved.is_relative_to(root):
+        raise SystemExit(f"[越界] {rel} 不在 --src 根目录 {root} 内，拒绝写入")
+    return resolved
 
 
 def blocks(path: Path) -> list[tuple[int, int, list[str]]]:
@@ -179,18 +212,21 @@ def cmd_scan(paths: list[str]) -> int:
     return 0
 
 
-def cmd_apply(map_path: str, do_apply: bool, backup: str) -> int:
+def cmd_apply(
+    map_path: str, do_apply: bool, backup: str, src_root: Path | None = None
+) -> int:
     spec = json.loads(Path(map_path).read_text(encoding="utf-8"))
     table: dict[str, list[str]] = spec["map"]
     if not spec.get("files"):
         raise SystemExit("map.json 缺少 files 字段（应为 scan 时记录的 .py 列表）")
     targets = spec["files"]
+    root = (src_root or Path.cwd()).resolve()
 
     bdir = Path(backup)
     miss: list[str] = []
     changed = 0
     for rel in targets:
-        p = Path(rel)
+        p = safe_target(root, rel)
         bs = blocks(p)
         if not bs:
             continue
@@ -239,7 +275,7 @@ def cmd_apply(map_path: str, do_apply: bool, backup: str) -> int:
                 )
             if p.read_bytes().decode("utf-8") != raw:
                 raise SystemExit(f"[并发改动] {rel} 内容已变，中止")
-            p.write_bytes(out.encode("utf-8"))
+            atomic_write(p, out.encode("utf-8"))
 
     print(
         f"\n{'已写入' if do_apply else '干跑'}：{changed} 个文件；未覆盖 {len(miss)} 块"
@@ -383,7 +419,11 @@ def main() -> int:
         if "--backup" in rest:
             i = rest.index("--backup")
             rest = rest[:i] + rest[i + 2 :]
-        return cmd_apply(rest[0], do, bdir)
+        src = Path(rest[rest.index("--src") + 1]) if "--src" in rest else None
+        if "--src" in rest:
+            i = rest.index("--src")
+            rest = rest[:i] + rest[i + 2 :]
+        return cmd_apply(rest[0], do, bdir, src)
     if cmd == "verify":
         return cmd_verify(rest[0])
     print(__doc__)

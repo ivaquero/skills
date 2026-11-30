@@ -391,9 +391,12 @@ def _rules_table(package: Path) -> tuple[dict, list[str]]:
     if problems:
         return {}, problems
     try:
-        return json.loads(source), []
+        rules = json.loads(source)
     except (json.JSONDecodeError, ValueError) as exc:
         return {}, [f"file-types.json does not parse: {exc}"]
+    if not isinstance(rules, dict):
+        return {}, ["file-types.json is not a JSON object"]
+    return rules, []
 
 
 def self_check() -> int:
@@ -401,10 +404,16 @@ def self_check() -> int:
 
     Registered in `SELFCHECK_ENTRIES`, so this is what makes the pack's own
     "every package has a one-command self-check" rule true for skill-draft too.
+
+    Exit 2 when the self-check cannot run at all (rules table missing, unparseable
+    or empty); 1 for an ordinary failing finding; 0 when everything passes.
     """
     package = Path(__file__).resolve().parent.parent
-    results: list[tuple[bool, str]] = []
     rules, problems = _rules_table(package)
+    if problems:
+        print(f"skill-draft self-check: cannot run — {problems[0]}")
+        return 2
+    results: list[tuple[bool, str]] = []
     _check(
         not problems,
         f"file-types.json parses ({problems[0] if problems else 'ok'})",
@@ -412,6 +421,9 @@ def self_check() -> int:
     )
 
     types = rules.get("types") or []
+    if not types:
+        print("skill-draft self-check: cannot run — rules table defines no types")
+        return 2
     checks = [ref.get("check") for ref in rules.get("package_checks") or []]
     for block in types:
         checks.extend(ref.get("check") for ref in block.get("builtins") or [])
@@ -483,6 +495,17 @@ def self_check() -> int:
         good = work / "good.json"
         good.write_text('{"a": 1}', encoding="utf-8")
         _check(json_parse(good) == [], "valid JSON passes", results)
+
+        broken_py = work / "broken.py"
+        broken_py.write_text("def oops(:\n    pass\n", encoding="utf-8")
+        _check(
+            python_syntax(broken_py) != [],
+            "a syntactically invalid Python file is flagged",
+            results,
+        )
+        valid_py = work / "valid.py"
+        valid_py.write_text("def ok():\n    return 1\n", encoding="utf-8")
+        _check(python_syntax(valid_py) == [], "valid Python passes", results)
 
         leaky = work / "leaky.md"
         leaky.write_text(f"see {Path.home()}/notes", encoding="utf-8")

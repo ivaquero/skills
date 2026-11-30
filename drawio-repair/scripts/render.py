@@ -30,6 +30,22 @@ from fix_width import Font, parse_style, text_lines
 EDGE = (120, 120, 120)
 BORDER = (85, 85, 85)
 MARK = (170, 170, 170)
+FONT_WARNINGS: list[str] = []
+
+
+def report_font_warnings() -> None:
+    """统一输出字体解析失败，避免静默丢掉文字宽度自适应。"""
+    if not FONT_WARNINGS:
+        return
+    print(
+        f"warning: {len(FONT_WARNINGS)} 处字体解析失败，已按原始框宽绘制：",
+        file=sys.stderr,
+    )
+    for msg in FONT_WARNINGS[:10]:
+        print(f"  - {msg}", file=sys.stderr)
+    if len(FONT_WARNINGS) > 10:
+        print(f"  ... 另有 {len(FONT_WARNINGS) - 10} 处", file=sys.stderr)
+    FONT_WARNINGS.clear()
 
 
 def colour(value: str | None, fallback=(255, 255, 255)):
@@ -205,10 +221,10 @@ def draw(src: Path, canvas: Canvas, region, scale, font_dir: Path, marks: bool):
                     font = Font(font_path)
                     widest = max(font.advance(line, size) for line in lines)
                     box_w = min(box_w, (widest + 4) * scale)
-                except ValueError:
-                    pass
-                except struct.error:
-                    pass
+                except ValueError as exc:
+                    FONT_WARNINGS.append(f"{font_path.name}: 字体表解析失败（{exc}）")
+                except struct.error as exc:
+                    FONT_WARNINGS.append(f"{font_path.name}: 字体表数据不完整（{exc}）")
         block_h = min(h * scale, len(lines) * size * 1.25 * scale)
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         canvas.dash_rect(
@@ -247,6 +263,7 @@ def main() -> int:
     if not args.compare:
         left.png(Path(args.out))
         print(f"{width}x{height} -> {args.out}")
+        report_font_warnings()
         return 0
 
     right = Canvas(width, height, round(args.scale))
@@ -260,6 +277,7 @@ def main() -> int:
         both.buf[dst_at : dst_at + width * 3] = right.buf[src_at : src_at + width * 3]
     both.png(Path(args.out))
     print(f"2 x {width}x{height}（左旧右新）-> {args.out}")
+    report_font_warnings()
     return 0
 
 

@@ -29,8 +29,10 @@ Usage
 import argparse
 import collections
 import math
+import os
 import re
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import TypedDict
@@ -47,6 +49,27 @@ IDENT = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 
 Point = tuple[float, float]
 Box = tuple[float, float, float, float]
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """原子写字节：同目录临时文件 → flush/fsync → os.replace，失败清理。"""
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
 
 
 class Run(TypedDict):
@@ -1256,7 +1279,9 @@ def convert(
     for ln in free:
         em_out.text(ln)
 
-    out_path.write_text(em_out.render(Path(svg_path).stem), encoding="utf-8")
+    if out_path.is_symlink():
+        raise SystemExit("拒绝写入符号链接目标")
+    _atomic_write(out_path, em_out.render(Path(svg_path).stem).encode("utf-8"))
     if stats is not None:
         stats.update(
             boxes=len(boxes),
@@ -1298,6 +1323,10 @@ def main(argv=None):
         return probe(args.svg)
 
     out = Path(args.out) if args.out else Path(args.svg).with_suffix(".drawio")
+    if Path(args.svg).resolve() == out.resolve():
+        raise SystemExit("输出路径不得等于输入路径")
+    if out.is_symlink():
+        raise SystemExit("拒绝写入符号链接目标")
     stats = {}
     convert(args.svg, out, args.glyphs, args.font_family, args.cap_ratio, stats)
     print(f"output: {out}  ({out.stat().st_size / 1024.0:.1f} KB)")

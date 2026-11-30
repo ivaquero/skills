@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import argparse
 import collections
+import os
 import re
 import sys
+import tempfile
 import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -36,6 +38,27 @@ STYLE_RE = re.compile(r'\bstyle="([^"]*)"')
 LINESPLIT = re.compile(r"<br\s*/?>|\n", re.IGNORECASE)
 TAGS = re.compile(r"<[^>]+>")
 NS = "{http://www.w3.org/2000/svg}"
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """原子写字节：同目录临时文件 → flush/fsync → os.replace，失败清理。"""
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
 
 
 def parse_style(s: str) -> dict[str, str]:
@@ -110,6 +133,9 @@ def main() -> int:
     )
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+
+    if args.out and Path(args.src).resolve() == Path(args.out).resolve():
+        raise SystemExit("输出路径不得等于输入路径")
 
     raw = Path(args.src).read_bytes()
     text = raw.decode("utf-8")
@@ -196,7 +222,10 @@ def main() -> int:
         n += 1
     out.append(text[pos:])
     result = "".join(out)
-    Path(args.out).write_bytes(result.encode("utf-8"))
+    target = Path(args.out)
+    if target.is_symlink():
+        raise SystemExit("拒绝写入符号链接目标")
+    _atomic_write(target, result.encode("utf-8"))
     print(f"rewrote {n} cells -> {args.out} ({len(result.encode('utf-8'))} bytes)")
     return 0
 

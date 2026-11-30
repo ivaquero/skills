@@ -24,10 +24,124 @@ import re
 import zipfile
 import zlib
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
 EPS = 1e-5
+
+RuleSpec = dict[str, tuple[Any, bool]]
+
+
+def _type_errors(value: Any, kind: Any, where: str) -> list[str]:
+    if isinstance(kind, dict):
+        return _schema_errors(value, kind, where)
+    if isinstance(kind, list):
+        if not isinstance(value, list):
+            return [f"{where} 应为数组"]
+        return [
+            msg
+            for i, item in enumerate(value)
+            for msg in _type_errors(item, kind[0], f"{where}[{i}]")
+        ]
+    if kind == "str":
+        ok = isinstance(value, str)
+    elif kind == "str?":
+        ok = value is None or isinstance(value, str)
+    elif kind == "int":
+        ok = isinstance(value, int) and not isinstance(value, bool)
+    elif kind == "number":
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+    elif kind == "bool":
+        ok = isinstance(value, bool)
+    else:
+        return [f"{where} 的校验类型 {kind!r} 未定义"]
+    return [] if ok else [f"{where} 类型应为 {kind}，实际 {type(value).__name__}"]
+
+
+def _schema_errors(obj: Any, spec: RuleSpec, where: str) -> list[str]:
+    """轻量 schema：键白名单 + 类型 + 必填，返回可读错误而非抛异常。"""
+    if not isinstance(obj, dict):
+        return [f"{where} 应为 JSON 对象"]
+    errs: list[str] = []
+    wildcard = spec.get("*")
+    known = set(spec) - {"*"}
+    extra = sorted(set(obj) - known)
+    if extra and wildcard is None:
+        errs.append(f"{where} 含未知键: {', '.join(extra)}")
+    for key, (kind, required) in spec.items():
+        if key == "*":
+            continue
+        if key not in obj:
+            if required:
+                errs.append(f"{where} 缺少必填键 {key}")
+            continue
+        errs.extend(_type_errors(obj[key], kind, f"{where}.{key}"))
+    if wildcard is not None:
+        kind, _required = wildcard
+        for key in extra:
+            errs.extend(_type_errors(obj[key], kind, f"{where}.{key}"))
+    return errs
+
+
+RULES_SCHEMA: RuleSpec = {
+    "schema": ("int", True),
+    "ppi": ("number", True),
+    "note": ("str", False),
+    "required_parts": (["str"], True),
+    "compat": (
+        {
+            "forbidden_bytes": (["str"], True),
+            "required_bytes": (["str"], True),
+            "note": ("str", False),
+        },
+        True,
+    ),
+    "shapes": (
+        {
+            "*": (
+                {
+                    "points": ("int", True),
+                    "v_min": ("number", True),
+                    "v_max": ("number", True),
+                },
+                True,
+            )
+        },
+        True,
+    ),
+    "arrows": (
+        {
+            "required_per_edge": ("bool", True),
+            "points": ("int", True),
+            "tip_tolerance_in": ("number", True),
+            "note": ("str", False),
+        },
+        True,
+    ),
+    "document": (
+        {
+            "baseline": ("number", True),
+            "bottom_v_min": ("number", True),
+            "bottom_v_max": ("number", True),
+            "s_wave": ("bool", True),
+            "note": ("str", False),
+        },
+        True,
+    ),
+}
+
+
+def load_rules(path: Path) -> dict:
+    """读取规则表并做轻量 schema 校验，失败给友好报错。"""
+    try:
+        rules = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"规则表无法读取或解析: {path}: {exc}") from exc
+    errs = _schema_errors(rules, RULES_SCHEMA, "规则表")
+    if errs:
+        raise SystemExit("规则表格式错误: " + "; ".join(errs))
+    return rules
 
 
 def localname(tag: str) -> str:
@@ -284,7 +398,7 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    rules = json.loads(Path(args.rules).read_text(encoding="utf-8"))
+    rules = load_rules(Path(args.rules))
     ddir, vdir = Path(args.drawio_dir), Path(args.vsdx_dir)
     draws = {f.stem: f for f in sorted(ddir.glob("*.drawio"))}
     vsdxx = {f.stem: f for f in sorted(vdir.glob("*.vsdx"))}

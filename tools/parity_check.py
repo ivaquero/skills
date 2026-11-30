@@ -265,13 +265,20 @@ def check_doc_parity(forks: list[str]) -> tuple[list[str], list[str], list[str]]
     info: list[str] = []
     for family, (prefix, expected) in DOC_PARITY_FAMILIES.items():
         members = [f for f in forks if f.startswith(prefix)]
-        if len(members) != expected:
+        if len(members) < expected:
             failures.append(
                 f"[doc-parity] {family}: expected {expected} forks, found "
                 f"{len(members)} ({', '.join(members) or 'none'}) -- a fork that "
                 f"disappeared is drift too"
             )
             continue
+        if len(members) > expected:
+            # expected 是下限：多出 fork 是扩张而不是漂移，但仍要有人把新包纳入表格。
+            added = members[expected:]
+            info.append(
+                f"[doc-parity] {family}: 新增 fork：{', '.join(added)}，请确认已纳入 "
+                f"REQUIRED_SYMBOLS/VALUE_CHECKS/etc"
+            )
         recorded = DOC_DIVERGENCES.get(family, {})
         drop = set(recorded)
         info.extend(

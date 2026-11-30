@@ -51,8 +51,10 @@ import base64
 import collections
 import html
 import math
+import os
 import re
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
@@ -62,6 +64,28 @@ from pathlib import Path
 XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 NS = "http://schemas.microsoft.com/office/visio/2012/main"
 FONT = "Microsoft YaHei"
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """原子写字节：同目录临时文件 → flush/fsync → os.replace，失败清理。"""
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
+
 
 CONTENT_TYPES = XML_HEAD + (
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -683,20 +707,34 @@ def build_vsdx(diagrams: list[dict], out_path: Path, ppi: float) -> dict:
         f"{rels}</Relationships>"
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(
-            "[Content_Types].xml", CONTENT_TYPES.format(page_overrides=overrides)
-        )
-        z.writestr("_rels/.rels", ROOT_RELS)
-        z.writestr("docProps/core.xml", CORE_PROPS)
-        z.writestr("docProps/app.xml", APP_PROPS)
-        z.writestr("visio/document.xml", DOCUMENT)
-        z.writestr("visio/_rels/document.xml.rels", DOC_RELS)
-        z.writestr("visio/windows.xml", WINDOWS)
-        z.writestr("visio/pages/pages.xml", pages_xml)
-        z.writestr("visio/pages/_rels/pages.xml.rels", pages_rels)
-        for i, p in enumerate(pages):
-            z.writestr("visio/pages/page%d.xml" % (i + 1), p["xml"])
+    if out_path.is_symlink():
+        raise SystemExit("拒绝写入符号链接目标")
+    with tempfile.NamedTemporaryFile(
+        mode="wb",
+        dir=out_path.parent,
+        prefix=f".{out_path.name}.",
+        suffix=".zip.tmp",
+        delete=False,
+    ) as tmp:
+        tmp_zip = Path(tmp.name)
+    try:
+        with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(
+                "[Content_Types].xml", CONTENT_TYPES.format(page_overrides=overrides)
+            )
+            z.writestr("_rels/.rels", ROOT_RELS)
+            z.writestr("docProps/core.xml", CORE_PROPS)
+            z.writestr("docProps/app.xml", APP_PROPS)
+            z.writestr("visio/document.xml", DOCUMENT)
+            z.writestr("visio/_rels/document.xml.rels", DOC_RELS)
+            z.writestr("visio/windows.xml", WINDOWS)
+            z.writestr("visio/pages/pages.xml", pages_xml)
+            z.writestr("visio/pages/_rels/pages.xml.rels", pages_rels)
+            for i, p in enumerate(pages):
+                z.writestr("visio/pages/page%d.xml" % (i + 1), p["xml"])
+        _atomic_write(out_path, tmp_zip.read_bytes())
+    finally:
+        tmp_zip.unlink(missing_ok=True)
     return {"pages": n, "shapes": sum(p["shapes"] for p in pages)}
 
 

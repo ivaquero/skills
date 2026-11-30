@@ -203,6 +203,33 @@ def check_symbols(source: str) -> list[str]:
     return found
 
 
+def check_negative_samples(source: str) -> list[str]:
+    """``check_symbols`` must flag an undefined call, not pass on an empty match.
+
+    ``CALL_RE`` can silently match nothing, which would turn the symbol check
+    into a no-op that always passes. Probe it with two minimal fixtures: one
+    calling a name absent from packages.md, one calling a real symbol.
+    """
+    del source  # fixtures are self-contained; the real body is checked elsewhere
+    found: list[str] = []
+    heading = "### 自定义函数"
+    packages = " ".join(PACKAGE_NAMES)
+    prefix = "---\nname: project-typ\ndescription: fixture\n---\n\n" + heading + "\n\n"
+    bad = prefix + packages + " `zzz_missing_symbol_zzz()`\n"
+    good = prefix + packages + " `tableq()`\n"
+    if not any("zzz_missing_symbol_zzz" in row for row in check_symbols(bad)):
+        found.append(
+            "selfcheck: the symbol checker did not flag an undefined call "
+            "(CALL_RE may match nothing)"
+        )
+    if check_symbols(good):
+        found.append(
+            "selfcheck: the symbol checker flagged a call to a symbol that exists "
+            "in references/packages.md"
+        )
+    return found
+
+
 def check_sections(source: str) -> list[str]:
     """The claimed rule count is real, the lists are in place, the closing note is last.
 
@@ -294,6 +321,7 @@ CHECKS: tuple[tuple[str, Callable[[str], list[str]]], ...] = (
     ("identity", check_identity),
     ("docs", check_docs),
     ("symbols", check_symbols),
+    ("negative-samples", check_negative_samples),
     ("sections", check_sections),
     ("size", check_size),
 )

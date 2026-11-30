@@ -15,12 +15,13 @@
 import argparse
 import itertools
 import json
+import os
 import shlex
 import shutil
 import subprocess
 import sys
 import unicodedata
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -347,6 +348,23 @@ def even(value: int) -> int:
 def _p(path: Path) -> str:
     """绝对路径的统一写法：正斜杠，Windows 与 POSIX 下都能直接喂给 ffmpeg。"""
     return path.resolve().as_posix()
+
+
+def _temp_out(out: Path) -> Path:
+    """最终输出的临时名：保留原扩展名，ffmpeg 才认得出封装。"""
+    return out.with_name(f".{out.stem}.mmerge-tmp{out.suffix}")
+
+
+def guard_output(out: Path, inputs: Sequence[Path]) -> None:
+    """输出（含临时名）不得与任一输入同文件，否则 ffmpeg 的 -y 会毁掉源片。"""
+    resolved_out = out.resolve()
+    temp = _temp_out(resolved_out)
+    for src in inputs:
+        resolved_src = src.resolve()
+        if resolved_out == resolved_src or temp == resolved_src:
+            raise SystemExit(
+                f"错误：输出 {out} 与输入 {src} 指向同一个文件，拒绝覆盖源片"
+            )
 
 
 def _parse_canvas(canvas: str) -> tuple[int, int]:
@@ -680,6 +698,7 @@ def build_video_plan(
                 entries.append(_p(info.path))
                 continue
             target = seg_dir / f"{info.path.stem}.mp4"
+            guard_output(target, [info.path])
             cmd = [FFMPEG, "-y", "-i", _p(info.path)]
             if mode == "normalize":
                 cmd += ["-vf", vf]
@@ -818,6 +837,7 @@ def build_audio_plan(
                 entries.append(_p(info.path))
                 continue
             target = seg_dir / f"{info.path.stem}.{container}"
+            guard_output(target, [info.path])
             cmd = [FFMPEG, "-y", "-i", _p(info.path)]
             cmd += ["-map", "0:a:0", "-c:a", str(encoder)]
             if bit is not None:
@@ -1184,13 +1204,20 @@ def execute(plan: Plan) -> int:
             "".join(f"{_concat_line(entry)}\n" for entry in plan.entries),
             encoding="utf-8",
         )
-    for cmd in [*plan.encodes, plan.concat]:
-        shown = Path(cmd[-1]).name
+    # 拼接命令的末参在真正执行时才换成临时文件：预览里仍显示用户给的输出名，
+    # 实际先落临时文件再原子替换，避免 -y 把目标写成半截或覆盖到输入源片。
+    temp_out = _p(_temp_out(plan.out))
+    final = len(plan.encodes)
+    for index, cmd in enumerate([*plan.encodes, plan.concat]):
+        if index == final:
+            cmd = [*cmd[:-1], temp_out]
+        shown = plan.out.name if index == final else Path(cmd[-1]).name
         print(f"[执行] {shown}")
         code = subprocess.run(cmd, check=False).returncode
         if code != 0:
             print(f"!! 失败（退出码 {code}）：{shlex.join(cmd)}", file=sys.stderr)
             return code
+    os.replace(temp_out, plan.out)
     return 0
 
 
@@ -1259,6 +1286,28 @@ def group_out(base: str | None, kind: str, start: int, end: int) -> Path:
 # --------------------------------------------------------------------------- #
 # 入口
 # --------------------------------------------------------------------------- #
+def _crf(value: str) -> int:
+    """argparse type: x264 CRF is an integer in 0-63 (lower = better quality)."""
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("crf 必须是 0-63 的整数") from None
+    if not 0 <= number <= 63:
+        raise argparse.ArgumentTypeError(f"crf 必须是 0-63 的整数，收到 {value}")
+    return number
+
+
+def _bitrate(value: str) -> int:
+    """argparse type: audio bitrate is a positive integer in kbps."""
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("音频码率必须是正整数（kbps）") from None
+    if number <= 0:
+        raise argparse.ArgumentTypeError(f"音频码率必须是正整数（kbps），收到 {value}")
+    return number
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="mmerge",
@@ -1272,14 +1321,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "-c", "--canvas", default=None, help="强制画布 WxH，如 1080x1920（仅视频）"
     )
-    parser.add_argument("-q", "--crf", type=int, default=18, help="视频 CRF，默认 18")
+    parser.add_argument(
+        "-q", "--crf", type=_crf, default=18, help="视频 CRF（0-63），默认 18"
+    )
     parser.add_argument("-p", "--preset", default="slow", help="视频 preset，默认 slow")
     parser.add_argument(
         "-b",
         "--audio-bitrate",
-        type=int,
+        type=_bitrate,
         default=None,
-        help="重编码音频码率（kbps），默认跟住源码率",
+        help="重编码音频码率（正整数 kbps），默认跟住源码率",
     )
     parser.add_argument(
         "--audio-only",
@@ -1359,6 +1410,9 @@ def main(argv: list[str] | None = None) -> int:
         default = "merged.mp4" if kind == "video" else "merged.mka"
         out = Path(args.out) if args.out else Path(default)
         jobs.append((infos, make_plan(kind, infos, out, args, None, "")))
+
+    for _, plan in jobs:
+        guard_output(plan.out, [info.path for info in infos])
 
     report_inputs(infos, kind, args.format)
     if args.groups:

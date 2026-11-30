@@ -17,7 +17,9 @@ from __future__ import annotations
 import argparse
 import collections
 import math
+import os
 import re
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -25,6 +27,27 @@ TOL_JUNCTION = 4.0  # 线段断口的合并容差
 TOL_NODE = 12.0  # 悬空端吸附到节点的最大距离
 JUNCTION_STYLE = "ellipse;html=1;fillColor=none;strokeColor=none;"
 ANCHOR_KEYS = ("exitX", "exitY", "entryX", "entryY", "exitPerimeter", "entryPerimeter")
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """原子写字节：同目录临时文件 → flush/fsync → os.replace，失败清理。"""
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
 
 
 def edge_points(cell: ET.Element) -> list[tuple[float, float]] | None:
@@ -92,7 +115,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--dry-run", action="store_true", help="只打印将要做的改动，不写文件")
+    ap.add_argument(
+        "--dry-run", action="store_true", help="只打印将要做的改动，不写文件"
+    )
     args = ap.parse_args()
 
     if Path(args.src).resolve() == Path(args.out).resolve():
@@ -331,6 +356,8 @@ def main() -> None:
     insert_id = first_edge.get("id") if first_edge is not None else None
     if insert_id not in spans:
         insert_id = segs[0][0].get("id")
+    if insert_id not in spans:
+        raise SystemExit("找不到插入位置：首个边的 id 不在文档 cell 中")
     insert_pos = spans[insert_id][0]
     lead = text.rfind(nl, 0, insert_pos) + len(nl)
     indent = text[lead:insert_pos]
@@ -338,15 +365,20 @@ def main() -> None:
         indent = ""
 
     def attr(value: str) -> str:
-        return '"' + value.replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;") + '"'
+        return (
+            '"'
+            + value.replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;")
+            + '"'
+        )
 
     def serialize(elem: ET.Element, pad: str) -> str:
-        head = "<" + elem.tag + "".join(f" {k}={attr(v)}" for k, v in elem.attrib.items())
+        head = (
+            "<" + elem.tag + "".join(f" {k}={attr(v)}" for k, v in elem.attrib.items())
+        )
         if not len(elem):
             return pad + head + " />"
         lines = [pad + head + ">"]
-        for child in elem:
-            lines.append(serialize(child, pad + "  "))
+        lines.extend(serialize(child, pad + "  ") for child in elem)
         lines.append(pad + f"</{elem.tag}>")
         return nl.join(lines)
 
@@ -370,10 +402,15 @@ def main() -> None:
 
     if args.dry_run:
         ids = ", ".join(c.get("id") or "?" for c in new_cells)
-        print(f"[dry-run] 将替换 {len(segs)} 个边 cell 为 {len(new_cells)} 个 cell：{ids}")
+        print(
+            f"[dry-run] 将替换 {len(segs)} 个边 cell 为 {len(new_cells)} 个 cell：{ids}"
+        )
         print("[dry-run] 未写文件")
         return
-    Path(args.out).write_bytes(result.encode("utf-8"))
+    target = Path(args.out)
+    if target.is_symlink():
+        raise SystemExit("拒绝写入符号链接目标")
+    _atomic_write(target, result.encode("utf-8"))
 
     total_points = sum(len(p) for p, *_ in paths)
     print(f"输入边 {n} 条 -> 输出边 {len(paths)} 条")

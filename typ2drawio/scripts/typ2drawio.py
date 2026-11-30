@@ -9,8 +9,10 @@ XML 契约见 references/output-contract.md。
 import argparse
 import datetime
 import html
+import os
 import re
 import sys
+import tempfile
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +56,28 @@ CASE_FILL, CASE_STROKE = "#FFFFFF", "#BFA9C8"
 API_FILL, API_STROKE = "#DAE8FC", "#6C8EBF"
 RED, LABEL = "#FF0000", "#333333"
 GREEN = "#008000"
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """原子写字节：同目录临时文件 → flush/fsync → os.replace，失败清理。"""
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
+
 
 BASE = (
     "whiteSpace=wrap;html=1;align=center;verticalAlign=middle;"
@@ -926,6 +950,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"输入错误: {exc}", file=sys.stderr)
         return 2
 
+    input_paths = {p.resolve() for _key, p, _vnum, _title in jobs}
     rows: list[tuple[str, str, str, int, int, int, int, str]] = []
     cards: list[str] = []
     docx_by_key: dict[str, Path] = {}
@@ -971,7 +996,12 @@ def main(argv: list[str] | None = None) -> int:
                     )
         d = build_diagram(key, title, branches, labels, prereq)
         name = f"{key}-{title}.drawio"
-        (out_dir / name).write_text(d.xml(modified), encoding="utf-8")
+        out_file = out_dir / name
+        if out_file.resolve() in input_paths:
+            raise SystemExit("输出路径不得等于输入路径")
+        if out_file.is_symlink():
+            raise SystemExit("拒绝写入符号链接目标")
+        _atomic_write(out_file, d.xml(modified).encode("utf-8"))
         n_kids = sum(len(b.kids[:MAX_KIDS]) for b in branches)
         pre_show = " · ".join(prereq.split("\n")) if prereq else "—"
         rows.append(

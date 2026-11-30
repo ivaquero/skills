@@ -33,13 +33,36 @@ from __future__ import annotations
 import argparse
 import itertools
 import math
+import os
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 INSET = 1.5
 SAMPLE = 2.0
 GRID = 120.0
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """原子写字节：同目录临时文件 → flush/fsync → os.replace，失败清理。"""
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
 
 
 def build_grid(boxes):
@@ -255,6 +278,9 @@ def main() -> int:
     )
     args = ap.parse_args()
 
+    if args.out and Path(args.src).resolve() == Path(args.out).resolve():
+        raise SystemExit("输出路径不得等于输入路径")
+
     raw = Path(args.src).read_bytes()
     loaded = load(raw)
     if loaded is None:
@@ -331,7 +357,10 @@ def main() -> int:
 
     if args.dry_run or not args.out:
         return 0
-    Path(args.out).write_bytes(buf)
+    target = Path(args.out)
+    if target.is_symlink():
+        raise SystemExit("拒绝写入符号链接目标")
+    _atomic_write(target, buf)
     print(f"wrote {args.out}")
     return 0
 

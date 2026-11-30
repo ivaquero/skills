@@ -44,6 +44,22 @@ def _json_arg(raw: str, flag: str):
         raise L.SmError(f"{flag} needs valid JSON, got {raw!r} ({exc})") from exc
 
 
+_SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9._+-]+$")
+
+
+def _safe_name(value: str) -> str:
+    """Accept only a bare name: no separators, no '..', no absolute path."""
+    if (
+        not isinstance(value, str)
+        or not value
+        or not _SAFE_NAME_RE.fullmatch(value)
+        or ".." in value
+        or Path(value).is_absolute()
+    ):
+        raise SystemExit("参数 --name/--from 含非法字符")
+    return value
+
+
 def _key_value_pairs(items: list[str], flag: str) -> OrderedDict:
     """Turn repeated KEY=VALUE flags into an object, e.g. --env-set A=1 B=2."""
     pairs: OrderedDict = OrderedDict()
@@ -82,7 +98,7 @@ def readme_text_of(root: Path) -> str | None:
 
 
 def write_text_keep_eol(path: Path, text: str) -> None:
-    path.write_bytes(text.encode("utf-8"))
+    L._atomic_write(path, text.encode("utf-8"))
 
 
 # --------------------------------------------------------------------------
@@ -127,6 +143,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
 def _collect_specs(args: argparse.Namespace, catalog: dict) -> list[dict]:
     specs: list[dict] = []
     if args.from_file:
+        _safe_name(args.from_file)
         path = Path(args.from_file)
         if not path.is_file():
             raise L.SmError(f"--from file does not exist: {path}")
@@ -138,7 +155,7 @@ def _collect_specs(args: argparse.Namespace, catalog: dict) -> list[dict]:
     specs = [dict(s) for s in specs if isinstance(s, dict)]
 
     overrides = {
-        "name": args.name,
+        "name": _safe_name(args.name) if args.name else None,
         "recipe": args.recipe,
         "version": args.version,
         "desc": args.desc,
@@ -246,7 +263,9 @@ def _resolve_hash(spec: dict, args: argparse.Namespace, name: str) -> None:
         try:
             digest = L.sha256_url(url)
         except Exception as exc:  # noqa: BLE001
-            print(f"  [WARN] {name}: {key} 下载失败，manifest 已写出但该 hash 为空 —— 请用 --hash / --hash-from-file 补齐")
+            print(
+                f"  [WARN] {name}: {key} 下载失败（{exc}），manifest 已写出但该 hash 为空 —— 请用 --hash / --hash-from-file 补齐"
+            )
             continue
         spec[key] = digest
         print(f"  {key}: {digest}")
@@ -263,6 +282,7 @@ def _generate_one(
         )
         return 2
 
+    _safe_name(name)
     print(f"[generate] {name}")
     _resolve_hash(spec, args, name)
     try:
@@ -462,8 +482,7 @@ def _rewrite_version(manifest: dict, old: str, new: str) -> int:
                 child_path = f"{key_path}.{key}" if key_path else key
                 if (
                     isinstance(node[key], str)
-                    and child_path.rsplit(".", 1)[-1]
-                    in {"url", "url64", "url_arm64"}
+                    and child_path.rsplit(".", 1)[-1] in {"url", "url64", "url_arm64"}
                     and not child_path.startswith("checkver")
                 ):
                     if old and old in node[key]:
@@ -523,6 +542,7 @@ def cmd_update(args: argparse.Namespace) -> int:
 
 
 def _update_one(name: str, args: argparse.Namespace, root: Path, bucket: Path) -> int:
+    _safe_name(name)
     path = bucket / f"{name}.json"
     if not path.is_file():
         print(f"[update] {name}  ->  [FAIL] not found: {path}", file=sys.stderr)
@@ -723,7 +743,7 @@ def cmd_lint(args: argparse.Namespace) -> int:
     if args.path:
         targets = [Path(p) for p in args.path]
     elif args.name:
-        targets = [bucket / f"{n}.json" for n in args.name]
+        targets = [bucket / f"{_safe_name(n)}.json" for n in args.name]
     else:
         targets = sorted(bucket.glob("*.json"))
 

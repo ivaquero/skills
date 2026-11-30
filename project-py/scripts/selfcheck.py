@@ -208,6 +208,30 @@ def check_commands(source: str) -> list[str]:
     return found
 
 
+def check_negative_samples(source: str) -> list[str]:
+    """``check_commands`` must flag a real violation, not pass on an empty match.
+
+    ``BASH_BLOCK_RE`` can silently match nothing, which would turn the command
+    check into a no-op that always passes. Probe it with two minimal fixtures:
+    one that drops a mandatory flag, one that carries it.
+    """
+    del source  # fixtures are self-contained; the real body is checked elsewhere
+    found: list[str] = []
+    bad = "```bash\nruff format .\n```\n"
+    good = "```bash\nruff format --exclude notebooks .\n```\n"
+    if not check_commands(bad):
+        found.append(
+            "selfcheck: the command checker did not flag a bash block missing "
+            "--exclude (BASH_BLOCK_RE may match nothing)"
+        )
+    if check_commands(good):
+        found.append(
+            "selfcheck: the command checker flagged a compliant bash block that "
+            "carries --exclude"
+        )
+    return found
+
+
 def check_pip_guard(source: str) -> list[str]:
     """No `pip` instruction without a prohibition, and the legal entries shown."""
     found: list[str] = []
@@ -243,6 +267,7 @@ CHECKS: tuple[tuple[str, Callable[[str], list[str]]], ...] = (
     ("identity", check_identity),
     ("docs", check_docs),
     ("commands", check_commands),
+    ("negative-samples", check_negative_samples),
     ("pip-guard", check_pip_guard),
 )
 

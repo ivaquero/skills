@@ -5,6 +5,7 @@
 退出码 0 表示三项全过。
 """
 
+import copy
 import json
 import re
 import subprocess
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import Any
 from xml.etree import ElementTree as ET
 
 PKG = Path(__file__).resolve().parent.parent
@@ -48,6 +50,79 @@ MUST_NOT_APPEAR = (
     "#code",
     "…",
 )
+
+RuleSpec = dict[str, tuple[Any, bool]]
+
+
+def _type_errors(value: Any, kind: Any, where: str) -> list[str]:
+    if isinstance(kind, dict):
+        return _schema_errors(value, kind, where)
+    if isinstance(kind, list):
+        if not isinstance(value, list):
+            return [f"{where} 应为数组"]
+        return [
+            msg
+            for i, item in enumerate(value)
+            for msg in _type_errors(item, kind[0], f"{where}[{i}]")
+        ]
+    if kind == "str":
+        ok = isinstance(value, str)
+    elif kind == "str?":
+        ok = value is None or isinstance(value, str)
+    elif kind == "int":
+        ok = isinstance(value, int) and not isinstance(value, bool)
+    elif kind == "number":
+        ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+    elif kind == "bool":
+        ok = isinstance(value, bool)
+    else:
+        return [f"{where} 的校验类型 {kind!r} 未定义"]
+    return [] if ok else [f"{where} 类型应为 {kind}，实际 {type(value).__name__}"]
+
+
+def _schema_errors(obj: Any, spec: RuleSpec, where: str) -> list[str]:
+    """轻量 schema：键白名单 + 类型 + 必填，返回可读错误而非抛异常。"""
+    if not isinstance(obj, dict):
+        return [f"{where} 应为 JSON 对象"]
+    errs: list[str] = []
+    wildcard = spec.get("*")
+    known = set(spec) - {"*"}
+    extra = sorted(set(obj) - known)
+    if extra and wildcard is None:
+        errs.append(f"{where} 含未知键: {', '.join(extra)}")
+    for key, (kind, required) in spec.items():
+        if key == "*":
+            continue
+        if key not in obj:
+            if required:
+                errs.append(f"{where} 缺少必填键 {key}")
+            continue
+        errs.extend(_type_errors(obj[key], kind, f"{where}.{key}"))
+    if wildcard is not None:
+        kind, _required = wildcard
+        for key in extra:
+            errs.extend(_type_errors(obj[key], kind, f"{where}.{key}"))
+    return errs
+
+
+RULES_SCHEMA: RuleSpec = {
+    "root_tag": ("str", True),
+    "diagram_tag": ("str", True),
+    "model_tag": ("str", True),
+    "root_cell_tag": ("str", True),
+    "required_layer_cells": (
+        [{"id": ("str", True), "parent": ("str?", True)}],
+        True,
+    ),
+    "vertex_parent": ("str", True),
+    "required_vertex_attrs": (["str"], True),
+    "required_edge_attrs": (["str"], True),
+    "baseline_style_fragments": (["str"], True),
+    "required_relations": (["str"], True),
+    "min_vertices": ("int", True),
+    "min_edges": ("int", True),
+    "overlap_pairs": ("int", True),
+}
 
 
 def check_consistency() -> list[str]:
@@ -198,6 +273,51 @@ def check_roundtrip(tmp: Path) -> tuple[list[str], Path | None]:
             except (subprocess.CalledProcessError, OSError) as exc:
                 problems.append(f"带前置知识校验的产物校验失败: {exc}")
 
+            # 两个先修节点必须被拦住（校验器只接受 0 或 1 个）。
+            dup_dir = tmp / "dup-prereq"
+            dup_dir.mkdir()
+            root = ET.fromstring((aligned / names[0]).read_text(encoding="utf-8"))  # noqa: S314
+            parent_of = {child: parent for parent in root.iter() for child in parent}
+            cells = list(root.iter("mxCell"))
+            green = next(
+                c for c in cells if "fontColor=#008000" in (c.get("style") or "")
+            )
+            support = next(
+                e
+                for e in cells
+                if (e.get("value") or "") == "支持"
+                and e.get("source") == green.get("id")
+            )
+            twin_node = copy.deepcopy(green)
+            twin_node.set("id", (green.get("id") or "") + "-dup")
+            parent_of[green].append(twin_node)
+            twin_edge = copy.deepcopy(support)
+            twin_edge.set("id", (support.get("id") or "") + "-dup")
+            twin_edge.set("source", twin_node.get("id") or "")
+            parent_of[support].append(twin_edge)
+            (dup_dir / names[0]).write_text(
+                ET.tostring(root, encoding="unicode"), encoding="utf-8"
+            )
+            dup = subprocess.run(
+                [
+                    sys.executable,
+                    str(VERIFY),
+                    "--out-dir",
+                    str(dup_dir),
+                    "--docx-dir",
+                    str(docx_dir),
+                ],
+                capture_output=True,
+                check=False,
+                text=True,
+            )
+            if dup.returncode == 0:
+                problems.append("两个先修节点未被校验器拦住")
+            elif "先修节点" not in dup.stdout + dup.stderr:
+                problems.append(
+                    f"两个先修节点的报错原因不符: {dup.stdout + dup.stderr}"
+                )
+
     bare_dir = tmp / "docx-bare"
     bare_dir.mkdir()
     write_docx(
@@ -216,6 +336,23 @@ def check_roundtrip(tmp: Path) -> tuple[list[str], Path | None]:
         ]
         if hits:
             problems.append(f"缺先决栏时不应生成前置知识节点: {hits}")
+        # 0 个先修节点是合法产物，带 docx 校验也必须通过（不再强制唯一）。
+        try:
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(VERIFY),
+                    "--out-dir",
+                    str(bare),
+                    "--docx-dir",
+                    str(bare_dir),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+        except (subprocess.CalledProcessError, OSError) as exc:
+            problems.append(f"0 个先修节点的产物校验失败: {exc}")
 
     try:
         subprocess.run(
@@ -232,7 +369,13 @@ def check_roundtrip(tmp: Path) -> tuple[list[str], Path | None]:
 def check_baseline(path: Path) -> list[str]:
     """把产物逐项对照 references/mxgraph-rules.json 这条外部基线。"""
     problems: list[str] = []
-    rules = json.loads(RULES.read_text(encoding="utf-8"))
+    try:
+        rules = json.loads(RULES.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"规则表无法读取或解析: {exc}"]
+    errs = _schema_errors(rules, RULES_SCHEMA, "规则表")
+    if errs:
+        return [f"规则表格式错误: {issue}" for issue in errs]
     raw = path.read_text(encoding="utf-8")
     root = ET.fromstring(raw)  # noqa: S314 - 本包自产 XML，非外部输入
     if root.tag != rules["root_tag"]:

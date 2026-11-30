@@ -33,6 +33,7 @@ import os
 import re
 import struct
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple
@@ -68,6 +69,27 @@ FONT_FILES = {
     ("times new roman", 2): "timesi.ttf",
     ("times new roman", 3): "timesbi.ttf",
 }
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """原子写字节：同目录临时文件 → flush/fsync → os.replace，失败清理。"""
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
 
 
 class Font:
@@ -264,6 +286,9 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
+    if args.out and Path(args.src).resolve() == Path(args.out).resolve():
+        raise SystemExit("输出路径不得等于输入路径")
+
     if args.font_dir:
         font_dir = Path(args.font_dir)
     else:
@@ -353,7 +378,9 @@ def main() -> int:
         replaced += 1
 
     out = Path(args.out)
-    out.write_bytes(text.encode("utf-8"))
+    if out.is_symlink():
+        raise SystemExit("拒绝写入符号链接目标")
+    _atomic_write(out, text.encode("utf-8"))
     print(f"rewrote {replaced} cells -> {out}")
     return 0
 

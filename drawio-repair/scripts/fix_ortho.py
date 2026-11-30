@@ -27,8 +27,10 @@ from __future__ import annotations
 import argparse
 import itertools
 import math
+import os
 import re
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import NamedTuple
@@ -46,6 +48,27 @@ SNAP = 6.0
 EPS = 0.5
 HORIZONTAL = ("left", "right")
 VERTICAL = ("top", "bottom")
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """原子写字节：同目录临时文件 → flush/fsync → os.replace，失败清理。"""
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
 
 
 def parse_style(value: str) -> dict[str, str]:
@@ -223,6 +246,9 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
+    if args.out and Path(args.src).resolve() == Path(args.out).resolve():
+        raise SystemExit("输出路径不得等于输入路径")
+
     raw = Path(args.src).read_bytes()
     text = raw.decode("utf-8")
     tree = ET.fromstring(raw)
@@ -351,7 +377,10 @@ def main() -> int:
         text = text[: empty.start()] + block + text[empty.end() :]
         written += 1
 
-    Path(args.out).write_bytes(text.encode("utf-8"))
+    target = Path(args.out)
+    if target.is_symlink():
+        raise SystemExit("拒绝写入符号链接目标")
+    _atomic_write(target, text.encode("utf-8"))
     print(f"rewrote {written} edges -> {args.out}")
     return 0
 

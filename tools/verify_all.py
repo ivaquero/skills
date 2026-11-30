@@ -27,10 +27,24 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# ruff / ty 只跑与本仓库维护相关的目录。仓库里还有别的包在并行改动，全仓 lint
-# 会把那边的中途状态算进来，红灯就失去指向性；它们的门禁由各自的维护流程负责。
-# meal-planner 迁往 D:/GitHub/survivor 之后，仓库自有的可 lint 目录只剩 tools。
-LINT_TARGETS = ("tools",)
+# ruff / ty 覆盖本仓库全部自有包：meal-planner 迁出后，剩下的包都由本仓库维护，
+# 并且都已稳定，不再有「别的组并行改、红灯失去指向性」的借口；少 lint 一个包就是
+# 把那包的回归放出门禁。新包稳定后同样要加进这个清单。
+LINT_TARGETS = (
+    "tools",
+    "drawio-repair",
+    "drawio2vsdx",
+    "media-merge",
+    "project-py",
+    "project-tex",
+    "project-typ",
+    "skill-draft",
+    "svg2drawio",
+    "typ2drawio",
+    "scoop-main-plus",
+    "scoop-extras-plus",
+    "scoop-extras-cn",
+)
 
 
 @dataclass(frozen=True)

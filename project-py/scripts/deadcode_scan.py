@@ -155,11 +155,13 @@ def _defined_names(node: ast.stmt) -> list[str]:
 
 
 def _top_level_defs(path: Path, text: str) -> list[Definition]:
-    """Every top-level def, class or assignment in one module."""
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return []
+    """Every top-level def, class or assignment in one module.
+
+    A SyntaxError propagates to the caller: silently returning [] makes a
+    broken module look like an empty one and can turn into false dead-code
+    findings while the scan still exits 0.
+    """
+    tree = ast.parse(text)
     defs: list[Definition] = []
     for node in tree.body:
         decorated = bool(getattr(node, "decorator_list", []))
@@ -177,13 +179,20 @@ def _top_level_defs(path: Path, text: str) -> list[Definition]:
     return defs
 
 
-def _load_corpus(root: Path) -> dict[Path, str]:
-    """Read every reference-bearing file under ``root``, keyed by path."""
+def _load_corpus(root: Path, issues: list[str] | None = None) -> dict[Path, str]:
+    """Read every reference-bearing file under ``root``, keyed by path.
+
+    Unreadable files are reported through ``issues`` instead of vanishing: a
+    corpus with a missing file can yield wrong dead-code findings.
+    """
     texts: dict[Path, str] = {}
     for path in _iter_files(root):
         text = _read(path)
-        if text is not None:
-            texts[path] = text
+        if text is None:
+            if issues is not None:
+                issues.append(f"unreadable file: {path}")
+            continue
+        texts[path] = text
     return texts
 
 
@@ -191,12 +200,14 @@ def scan(
     src_dirs: list[Path],
     root: Path,
     on_phase: Callable[[str, float], None] | None = None,
+    issues: list[str] | None = None,
 ) -> list[tuple[Definition, bool]]:
     """Return ``(definition, is_chain)`` for everything nothing refers to.
 
     ``on_phase`` is an optional ``(label, seconds)`` callback used solely by
     ``--profile``. When it is ``None`` (the default) no timing code runs and the
-    result is identical to the plain scan.
+    result is identical to the plain scan. Unreadable or unparsable files are
+    appended to ``issues`` so the caller can fail instead of reporting green.
     """
 
     def _phase(label: str, started: float) -> None:
@@ -204,7 +215,7 @@ def scan(
             on_phase(label, time.perf_counter() - started)
 
     started = time.perf_counter() if on_phase is not None else 0.0
-    texts = _load_corpus(root)
+    texts = _load_corpus(root, issues)
     _phase("load corpus", started)
 
     started = time.perf_counter() if on_phase is not None else 0.0
@@ -214,7 +225,14 @@ def scan(
             continue
         if not any(path.is_relative_to(directory) for directory in src_dirs):
             continue
-        defs.extend(_top_level_defs(path, text))
+        try:
+            defs.extend(_top_level_defs(path, text))
+        except (SyntaxError, ValueError) as exc:
+            if issues is not None:
+                detail = getattr(exc, "msg", str(exc))
+                line = getattr(exc, "lineno", None)
+                where = f" line {line}" if line else ""
+                issues.append(f"parse failed: {path}{where}: {detail}")
     _phase("collect definitions", started)
 
     # Tokenize the corpus exactly once, remembering which identifiers sit on
@@ -303,19 +321,25 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
+    issues: list[str] = []
     if args.profile:
         timings: list[tuple[str, float]] = []
 
         def _record(label: str, seconds: float) -> None:
             timings.append((label, seconds))
 
-        reported = scan(src_dirs, root, on_phase=_record)
+        reported = scan(src_dirs, root, on_phase=_record, issues=issues)
         for label, seconds in timings:
             print(f"[profile] {label}: {seconds * 1000:.1f} ms", file=sys.stderr)
         total = sum(secs for _, secs in timings)
         print(f"[profile] total: {total * 1000:.1f} ms", file=sys.stderr)
     else:
-        reported = scan(src_dirs, root)
+        reported = scan(src_dirs, root, issues=issues)
+    if issues:
+        for item in issues:
+            print(item, file=sys.stderr)
+        print(f"{len(issues)} file(s) unreadable or unparsable", file=sys.stderr)
+        return 2
     if not reported:
         print("no unreferenced top-level definition found")
         return 0

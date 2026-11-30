@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from collections import OrderedDict
@@ -324,11 +325,27 @@ def dumps_manifest(data: dict, preserve_order: bool = False) -> str:
     return to_crlf(json.dumps(tree, indent=4, ensure_ascii=False)) + "\r\n"
 
 
-def write_manifest(path: Path, data: dict, preserve_order: bool = False) -> None:
+def _atomic_write(path: Path, data: bytes) -> None:
+    """Write *data* through a same-directory temp file, then rename it into place."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(
-        dumps_manifest(data, preserve_order=preserve_order).encode("utf-8")
-    )
+    tmp: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
+        ) as stream:
+            tmp = Path(stream.name)
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp is not None and tmp.exists():
+            tmp.unlink()
+
+
+def write_manifest(path: Path, data: dict, preserve_order: bool = False) -> None:
+    payload = dumps_manifest(data, preserve_order=preserve_order).encode("utf-8")
+    _atomic_write(path, payload)
 
 
 # --------------------------------------------------------------------------
@@ -352,6 +369,55 @@ CATALOG_NAME = "recipes.jsonc"
 _recipes_cache: tuple[dict, dict[str, dict]] | None = None
 
 
+CATALOG_KEYS = frozenset(
+    {
+        "bucket",
+        "default_recipe",
+        "param_docs",
+        "readme",
+        "recipes",
+        "schema",
+        "summary_sections",
+    }
+)
+
+
+def _validate_catalog(data: object, source: Path) -> None:
+    """Validate the recipe catalog before indexing it; *source* names errors."""
+    label = str(source)
+    if not isinstance(data, dict):
+        raise SmError(f"recipe catalog {label}: top level must be an object")
+    missing = [key for key in ("default_recipe", "recipes") if key not in data]
+    if missing:
+        raise SmError(
+            f"recipe catalog {label}: missing required key(s): {', '.join(missing)}"
+        )
+    if not isinstance(data["default_recipe"], str) or not data["default_recipe"]:
+        raise SmError(
+            f"recipe catalog {label}: default_recipe must be a non-empty string"
+        )
+    if not isinstance(data["recipes"], list):
+        raise SmError(f"recipe catalog {label}: recipes must be an array")
+    # Older catalogs predate the optional bucket field; validate it when present.
+    if "bucket" in data and not isinstance(data["bucket"], str):
+        raise SmError(f"recipe catalog {label}: bucket must be a string")
+    unknown = [key for key in data if key not in CATALOG_KEYS]
+    if unknown:
+        print(
+            f"warning: recipe catalog {label}: unknown top-level key(s): "
+            + ", ".join(unknown),
+            file=sys.stderr,
+        )
+    for index, recipe in enumerate(data["recipes"]):
+        if not isinstance(recipe, dict):
+            raise SmError(f"recipe catalog {label}: recipes[{index}] must be an object")
+        builder = recipe.get("builder")
+        if not isinstance(builder, str) or builder not in BUILDERS:
+            raise SmError(
+                f"recipe catalog {label}: recipes[{index}] has invalid builder {builder!r}"
+            )
+
+
 def _load_recipes_catalog() -> tuple[dict, dict[str, dict]]:
     global _recipes_cache
     if _recipes_cache is not None:
@@ -365,6 +431,7 @@ def _load_recipes_catalog() -> tuple[dict, dict[str, dict]]:
         catalog = json.loads(text, object_pairs_hook=OrderedDict)
     except json.JSONDecodeError as exc:
         raise SmError(f"recipe catalog is invalid JSON: {path} ({exc})") from exc
+    _validate_catalog(catalog, path)
     index = {item["id"]: item for item in catalog["recipes"]}
     _recipes_cache = (catalog, index)
     return _recipes_cache
@@ -1138,6 +1205,7 @@ def detect_latest(manifest: dict, name: str = "") -> tuple[str | None, str]:
             return None, f"GitHub API request failed: {exc}"
         if not isinstance(payload, list):
             return None, "GitHub API response is not a release list"
+
         def _version_key(tag: str) -> tuple[int, ...]:
             parts = re.findall(r"\d+", tag.lstrip("vV"))
             return tuple(int(part) for part in parts) if parts else (0,)
@@ -1410,16 +1478,62 @@ def _hash_entries(manifest: dict) -> list[tuple[str, object]]:
     return entries
 
 
-def lint_manifest_text(
-    text: str, name: str, readme_text: str | None = None
-) -> list[Finding]:
-    findings: list[Finding] = []
+class _LintState:
+    """Mutable state shared by the lint rules; ordering of findings is the API."""
 
-    # E002 encoding / BOM
-    if text.startswith("\ufeff"):
-        findings.append(Finding("E002", "file has a BOM (should be UTF-8 without BOM)"))
-    raw = text.replace("\ufeff", "")
-    # W109 formatting
+    __slots__ = (
+        "autoupdate",
+        "checkver",
+        "findings",
+        "manifest",
+        "name",
+        "raw",
+        "readme_text",
+        "text",
+        "version",
+    )
+
+    def __init__(self, text: str, name: str, readme_text: str | None) -> None:
+        self.findings: list[Finding] = []
+        self.text = text
+        self.raw = text.replace("\ufeff", "")
+        self.name = name
+        self.readme_text = readme_text
+        self.manifest: OrderedDict | None = None
+        self.version: str | None = None
+        self.checkver: object = None
+        self.autoupdate: object = None
+
+    def add(self, rule: str, message: str, key: str = "") -> None:
+        self.findings.append(Finding(rule, message, key))
+
+
+def _rule_E001(state: _LintState) -> bool:
+    """Parse the document; False stops the remaining rules."""
+    try:
+        manifest = json.loads(state.raw, object_pairs_hook=OrderedDict)
+    except json.JSONDecodeError as exc:
+        state.add(
+            "E001",
+            f"JSON parse failed: line {exc.lineno} column {exc.colno} {exc.msg}",
+        )
+        return False
+    if not isinstance(manifest, dict):
+        state.add("E001", "top level is not a JSON object")
+        return False
+    state.manifest = manifest
+    state.checkver = manifest.get("checkver")
+    state.autoupdate = manifest.get("autoupdate")
+    return True
+
+
+def _rule_E002(state: _LintState) -> None:
+    if state.text.startswith("\ufeff"):
+        state.add("E002", "file has a BOM (should be UTF-8 without BOM)")
+
+
+def _rule_W109(state: _LintState) -> None:
+    raw = state.raw
     formatting: list[str] = []
     if "\r\n" not in raw and "\n" in raw:
         formatting.append("line endings are LF, expected CRLF")
@@ -1430,157 +1544,153 @@ def lint_manifest_text(
     ):
         formatting.append("indent is not 4 spaces")
     if formatting:
-        findings.append(Finding("W109", "; ".join(formatting)))
+        state.add("W109", "; ".join(formatting))
 
-    try:
-        manifest = json.loads(raw, object_pairs_hook=OrderedDict)
-    except json.JSONDecodeError as exc:
-        findings.append(
-            Finding(
-                "E001",
-                f"JSON parse failed: line {exc.lineno} column {exc.colno} {exc.msg}",
-            )
-        )
-        return findings
-    if not isinstance(manifest, dict):
-        findings.append(Finding("E001", "top level is not a JSON object"))
-        return findings
 
-    # E003 required fields
+def _rule_E003(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
     missing = [field for field in REQUIRED_FIELDS if field not in manifest]
     if missing:
-        findings.append(
-            Finding("E003", "missing required fields: " + ", ".join(missing))
-        )
+        state.add("E003", "missing required fields: " + ", ".join(missing))
 
-    # E004 version
+
+def _rule_E004(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
     version = manifest.get("version")
     if not isinstance(version, str) or not version.strip():
-        findings.append(Finding("E004", f"invalid version: {version!r}", "version"))
+        state.add("E004", f"invalid version: {version!r}", "version")
         version = None
+    state.version = version
 
-    # W101 description
+
+def _rule_W101(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
     desc = manifest.get("description")
-    if isinstance(desc, str):
-        problems = []
-        if desc.rstrip().endswith("."):
-            problems.append("ends with a period")
-        if len(desc) > 120:
-            problems.append(f"length {len(desc)} > 120")
-        if desc and desc[0].islower():
-            problems.append("starts lowercase")
-        if problems:
-            findings.append(
-                Finding("W101", "description " + "; ".join(problems), "description")
-            )
+    if not isinstance(desc, str):
+        return
+    problems = []
+    if desc.rstrip().endswith("."):
+        problems.append("ends with a period")
+    if len(desc) > 120:
+        problems.append(f"length {len(desc)} > 120")
+    if desc and desc[0].islower():
+        problems.append("starts lowercase")
+    if problems:
+        state.add("W101", "description " + "; ".join(problems), "description")
 
-    # W106 license
+
+def _rule_W106(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
     license_value = manifest.get("license")
     if license_value is None:
-        pass
-    elif isinstance(license_value, str):
+        return
+    if isinstance(license_value, str):
         if not SPDX_LIKE.match(license_value):
-            findings.append(
-                Finding(
-                    "W106",
-                    f"license '{license_value}' does not look like an SPDX identifier",
-                    "license",
-                )
-            )
-    elif isinstance(license_value, dict):
-        if not (license_value.get("identifier") or license_value.get("url")):
-            findings.append(
-                Finding("W106", "license object lacks identifier / url", "license")
-            )
-    else:
-        findings.append(
-            Finding(
+            state.add(
                 "W106",
-                f"unexpected license type: {type(license_value).__name__}",
+                f"license '{license_value}' does not look like an SPDX identifier",
                 "license",
             )
-        )
+        return
+    if isinstance(license_value, dict):
+        if not (license_value.get("identifier") or license_value.get("url")):
+            state.add("W106", "license object lacks identifier / url", "license")
+        return
+    state.add(
+        "W106",
+        f"unexpected license type: {type(license_value).__name__}",
+        "license",
+    )
 
-    # W107 version shape
+
+def _rule_W107(state: _LintState) -> None:
+    version = state.version
     if version and not re.fullmatch(r"[\d.]+", version):
-        findings.append(
-            Finding(
-                "W107",
-                f"version '{version}' has non-numeric characters, autoupdate may misbehave",
-                "version",
-            )
+        state.add(
+            "W107",
+            f"version '{version}' has non-numeric characters, autoupdate may misbehave",
+            "version",
         )
 
-    # E007 architecture without 64bit
-    if "architecture" in manifest:
-        arches = manifest["architecture"]
-        if not isinstance(arches, dict) or not arches:
-            findings.append(
-                Finding(
-                    "E007", "architecture is empty or of the wrong type", "architecture"
-                )
-            )
-        elif "64bit" not in arches:
-            findings.append(
-                Finding(
-                    "E007",
-                    f"architecture has no 64bit entry (present: {', '.join(arches)})",
-                    "architecture",
-                )
+
+def _rule_E007(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
+    if "architecture" not in manifest:
+        return
+    arches = manifest["architecture"]
+    if not isinstance(arches, dict) or not arches:
+        state.add("E007", "architecture is empty or of the wrong type", "architecture")
+    elif "64bit" not in arches:
+        state.add(
+            "E007",
+            f"architecture has no 64bit entry (present: {', '.join(arches)})",
+            "architecture",
+        )
+
+
+def _check_shortcuts(state: _LintState, node, label: str) -> None:
+    if node is None:
+        return
+    if not isinstance(node, list):
+        state.add("E008", f"{label} should be an array", "shortcuts")
+        return
+    for index, item in enumerate(node):
+        if (
+            not isinstance(item, list)
+            or len(item) < 2
+            or not isinstance(item[0], str)
+            or not isinstance(item[1], str)
+        ):
+            state.add(
+                "E008",
+                f"{label}[{index}] should start with [exe, name]: {item!r}",
+                "shortcuts",
             )
 
-    # E008 shortcuts (Scoop allows [exe, name] or [exe, name, args, icon]; the first two must be strings)
-    def check_shortcuts(node, label: str) -> None:
-        if node is None:
-            return
-        if not isinstance(node, list):
-            findings.append(Finding("E008", f"{label} should be an array", "shortcuts"))
-            return
-        for index, item in enumerate(node):
-            if (
-                not isinstance(item, list)
-                or len(item) < 2
-                or not isinstance(item[0], str)
-                or not isinstance(item[1], str)
-            ):
-                findings.append(
-                    Finding(
-                        "E008",
-                        f"{label}[{index}] should start with [exe, name]: {item!r}",
-                        "shortcuts",
-                    )
-                )
 
-    check_shortcuts(manifest.get("shortcuts"), "shortcuts")
+def _rule_E008(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
+    _check_shortcuts(state, manifest.get("shortcuts"), "shortcuts")
     for arch, entry in (manifest.get("architecture") or {}).items():
         if isinstance(entry, dict):
-            check_shortcuts(entry.get("shortcuts"), f"architecture.{arch}.shortcuts")
+            _check_shortcuts(
+                state, entry.get("shortcuts"), f"architecture.{arch}.shortcuts"
+            )
 
-    # E005 checkver / E006 autoupdate
-    checkver = manifest.get("checkver")
+
+def _rule_E005(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
+    checkver = state.checkver
     if isinstance(checkver, str):
         if checkver.lower() != "github" and not manifest.get("homepage"):
             # Any other string is the regex shorthand, which Scoop runs against
             # the homepage -- so without one there is nothing to scrape.
-            findings.append(
-                Finding(
-                    "E005",
-                    "bare-string checkver needs a homepage to scrape",
-                    "checkver",
-                )
+            state.add(
+                "E005", "bare-string checkver needs a homepage to scrape", "checkver"
             )
-    elif isinstance(checkver, dict):
+        return
+    if isinstance(checkver, dict):
         if not checkver:
-            findings.append(Finding("E005", "checkver is an empty object", "checkver"))
+            state.add("E005", "checkver is an empty object", "checkver")
         known = set(CHECKVER_ORDER)
         unknown = [k for k in checkver if k not in known]
         if unknown:
-            findings.append(
-                Finding(
-                    "E005",
-                    "checkver has unknown keys: " + ", ".join(unknown),
-                    "checkver",
-                )
+            state.add(
+                "E005", "checkver has unknown keys: " + ", ".join(unknown), "checkver"
             )
         if not (
             checkver.get("github")
@@ -1588,55 +1698,46 @@ def lint_manifest_text(
             or checkver.get("script")
             or checkver.get("sourceforge")
         ):
-            findings.append(
-                Finding(
-                    "E005",
-                    "checkver lacks github / url / sourceforge / script",
-                    "checkver",
-                )
-            )
-        if checkver.get("github") or checkver.get("sourceforge"):
-            # these two resolve the version themselves and need no regex
-            pass
-        elif checkver.get("script"):
-            if not checkver.get("regex"):
-                findings.append(
-                    Finding(
-                        "E005",
-                        "checkver using script must also provide regex",
-                        "checkver",
-                    )
-                )
-        elif not checkver.get("regex"):
-            findings.append(
-                Finding(
-                    "E005", "checkver using url must also provide regex", "checkver"
-                )
-            )
-    elif checkver is not None:
-        findings.append(
-            Finding(
+            state.add(
                 "E005",
-                f"unexpected checkver type: {type(checkver).__name__}",
+                "checkver lacks github / url / sourceforge / script",
                 "checkver",
             )
+        if checkver.get("github") or checkver.get("sourceforge"):
+            return  # these two resolve the version themselves, need no regex
+        if checkver.get("script"):
+            if not checkver.get("regex"):
+                state.add(
+                    "E005", "checkver using script must also provide regex", "checkver"
+                )
+        elif not checkver.get("regex"):
+            state.add("E005", "checkver using url must also provide regex", "checkver")
+        return
+    if checkver is not None:
+        state.add(
+            "E005",
+            f"unexpected checkver type: {type(checkver).__name__}",
+            "checkver",
         )
 
-    # W111 checkver.github pointing at the API host
-    if isinstance(checkver, dict):
-        github_value = checkver.get("github")
-        if isinstance(github_value, str) and "api.github.com" in github_value:
-            findings.append(
-                Finding(
-                    "W111",
-                    "checkver.github is an api.github.com URL, but Scoop appends "
-                    "'/releases/latest' to it, so the request 404s and the version "
-                    "is never detected -- put the API endpoint in checkver.url instead",
-                    "checkver",
-                )
-            )
 
-    autoupdate = manifest.get("autoupdate")
+def _rule_W111(state: _LintState) -> None:
+    checkver = state.checkver
+    if not isinstance(checkver, dict):
+        return
+    github_value = checkver.get("github")
+    if isinstance(github_value, str) and "api.github.com" in github_value:
+        state.add(
+            "W111",
+            "checkver.github is an api.github.com URL, but Scoop appends "
+            "'/releases/latest' to it, so the request 404s and the version "
+            "is never detected -- put the API endpoint in checkver.url instead",
+            "checkver",
+        )
+
+
+def _rule_E006(state: _LintState) -> None:
+    autoupdate = state.autoupdate
     if isinstance(autoupdate, dict):
         has_url = bool(autoupdate.get("url")) or bool(
             isinstance(autoupdate.get("architecture"), dict)
@@ -1646,169 +1747,229 @@ def lint_manifest_text(
             )
         )
         if not has_url:
-            findings.append(
-                Finding(
-                    "E006",
-                    "autoupdate has neither a top-level url nor architecture.url",
-                    "autoupdate",
-                )
+            state.add(
+                "E006",
+                "autoupdate has neither a top-level url nor architecture.url",
+                "autoupdate",
             )
         unknown_au = [k for k in autoupdate if k not in AUTOUPDATE_ORDER]
         if unknown_au:
-            findings.append(
-                Finding(
-                    "E006",
-                    "autoupdate has unknown keys (possible typo): "
-                    + ", ".join(unknown_au),
-                    "autoupdate",
-                )
-            )
-        if "architecture" in manifest and "architecture" not in autoupdate:
-            findings.append(
-                Finding(
-                    "W103",
-                    "manifest uses architecture but autoupdate only has a flat url; Excavator will not update per-architecture URLs",
-                    "autoupdate",
-                )
+            state.add(
+                "E006",
+                "autoupdate has unknown keys (possible typo): " + ", ".join(unknown_au),
+                "autoupdate",
             )
     elif autoupdate is not None:
-        findings.append(Finding("E006", "autoupdate should be an object", "autoupdate"))
+        state.add("E006", "autoupdate should be an object", "autoupdate")
 
-    # E011 hash (Scoop allows a single sha256, a sha256 array matching the url array, or an autoupdate hash source)
-    def hash_ok(value) -> bool:
-        if isinstance(value, str):
-            return bool(re.fullmatch(r"[0-9a-f]{64}", value)) or value.startswith("$")
-        if isinstance(value, list):
-            return bool(value) and all(
-                isinstance(item, str) and re.fullmatch(r"[0-9a-f]{64}", item)
-                for item in value
-            )
-        return isinstance(value, dict)
 
-    hash_sources = _hash_entries(manifest)
+def _rule_W103(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
+    autoupdate = state.autoupdate
+    if (
+        isinstance(autoupdate, dict)
+        and "architecture" in manifest
+        and "architecture" not in autoupdate
+    ):
+        state.add(
+            "W103",
+            "manifest uses architecture but autoupdate only has a flat url; "
+            "Excavator will not update per-architecture URLs",
+            "autoupdate",
+        )
+
+
+def _hash_ok(value) -> bool:
+    if isinstance(value, str):
+        return bool(re.fullmatch(r"[0-9a-f]{64}", value)) or value.startswith("$")
+    if isinstance(value, list):
+        return bool(value) and all(
+            isinstance(item, str) and re.fullmatch(r"[0-9a-f]{64}", item)
+            for item in value
+        )
+    return isinstance(value, dict)
+
+
+def _rule_E011(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
+    autoupdate = state.autoupdate
     au_has_hash = isinstance(autoupdate, dict) and bool(autoupdate.get("hash"))
-    for key, value in hash_sources:
-        if hash_ok(value) or au_has_hash:
+    for key, value in _hash_entries(manifest):
+        if _hash_ok(value) or au_has_hash:
             continue
-        findings.append(
-            Finding(
-                "E011",
-                f"{key} is not a 64-char lowercase sha256 ({type(value).__name__}); add autoupdate.hash if Excavator should fill it",
-                key,
-            )
+        state.add(
+            "E011",
+            f"{key} is not a 64-char lowercase sha256 ({type(value).__name__}); "
+            "add autoupdate.hash if Excavator should fill it",
+            key,
         )
     if (
         isinstance(manifest.get("url"), list)
         and isinstance(manifest.get("hash"), list)
         and len(manifest["url"]) != len(manifest["hash"])
     ):
-        findings.append(
-            Finding(
-                "E011",
-                f"url has {len(manifest['url'])} entries but hash has {len(manifest['hash'])}; they must correspond",
-                "hash",
-            )
+        state.add(
+            "E011",
+            f"url has {len(manifest['url'])} entries but hash has "
+            f"{len(manifest['hash'])}; they must correspond",
+            "hash",
         )
 
-    # W110 autoupdate URL longevity
-    if isinstance(autoupdate, dict) and version:
-        au_urls: list[str] = []
-        if isinstance(autoupdate.get("url"), str):
-            au_urls.append(autoupdate["url"])
-        au_urls.extend(
-            entry["url"]
-            for entry in (autoupdate.get("architecture") or {}).values()
-            if isinstance(entry, dict) and isinstance(entry.get("url"), str)
-        )
-        current_urls = _all_urls(manifest)
-        if (
-            au_urls
-            and any(re.search(r"\d+\.\d+", url) for url in current_urls)
-            and not any("$version" in url for url in au_urls)
-        ):
-            findings.append(
-                Finding(
-                    "W110",
-                    "the download URL carries a version but the autoupdate URL has no $version -- it will not follow a bump",
-                    "autoupdate",
-                )
-            )
 
-    # E009 file name
+def _rule_W110(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
+    autoupdate = state.autoupdate
+    if not (isinstance(autoupdate, dict) and state.version):
+        return
+    au_urls: list[str] = []
+    if isinstance(autoupdate.get("url"), str):
+        au_urls.append(autoupdate["url"])
+    au_urls.extend(
+        entry["url"]
+        for entry in (autoupdate.get("architecture") or {}).values()
+        if isinstance(entry, dict) and isinstance(entry.get("url"), str)
+    )
+    current_urls = _all_urls(manifest)
+    if (
+        au_urls
+        and any(re.search(r"\d+\.\d+", url) for url in current_urls)
+        and not any("$version" in url for url in au_urls)
+    ):
+        state.add(
+            "W110",
+            "the download URL carries a version but the autoupdate URL has no "
+            "$version -- it will not follow a bump",
+            "autoupdate",
+        )
+
+
+def _rule_E009(state: _LintState) -> None:
+    name = state.name
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name):
-        findings.append(
-            Finding("E009", f"file name '{name}' does not match ^[a-z0-9][a-z0-9-]*$")
-        )
+        state.add("E009", f"file name '{name}' does not match ^[a-z0-9][a-z0-9-]*$")
 
-    # E010 dangerous scripts
+
+def _rule_E010(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
     for script in _script_texts(manifest):
         for pattern, label in DANGEROUS:
             if pattern.search(script):
-                findings.append(
-                    Finding("E010", f"script matches a dangerous pattern: {label}")
-                )
+                state.add("E010", f"script matches a dangerous pattern: {label}")
 
-    # W102 http
+
+def _rule_W102(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
     for path, url in _iter_urls(manifest):
         if url.startswith("http://") and not any(
             host in url for host in HTTP_ALLOW_HOSTS
         ):
-            findings.append(
-                Finding(
-                    "W102", f"{path or 'url'} uses plaintext http: {url[:70]}", path
-                )
+            state.add("W102", f"{path or 'url'} uses plaintext http: {url[:70]}", path)
+
+
+def _rule_W104(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
+    version = state.version
+    if not version:
+        return
+    for path, url in _iter_urls(manifest):
+        if path.startswith("autoupdate"):
+            continue
+        found = re.findall(r"\d+\.\d+(?:\.\d+)*", url)
+        if not found:
+            continue
+        if version not in url and not any(version.startswith(f) for f in found):
+            state.add(
+                "W104",
+                f"version {found[0]} in {path} does not match the version field {version}",
+                path,
             )
 
-    # W104 version consistency
-    if version:
-        for path, url in _iter_urls(manifest):
-            if path.startswith("autoupdate"):
-                continue
-            found = re.findall(r"\d+\.\d+(?:\.\d+)*", url)
-            if not found:
-                continue
-            if version not in url and not any(version.startswith(f) for f in found):
-                findings.append(
-                    Finding(
-                        "W104",
-                        f"version {found[0]} in {path} does not match the version field {version}",
-                        path,
-                    )
-                )
 
-    # W108 top-level url alongside architecture
+def _rule_W108(state: _LintState) -> None:
+    manifest = state.manifest
+    if manifest is None:
+        return
     if "url" in manifest and "architecture" in manifest:
-        findings.append(
-            Finding(
-                "W108", "top-level url and architecture coexist; redundant field", "url"
-            )
+        state.add(
+            "W108", "top-level url and architecture coexist; redundant field", "url"
         )
 
-    # W105 README listing
-    if readme_text is not None and "## ⭐️ Summary" in readme_text:
-        occurrences = len(re.findall(rf"\[{re.escape(name)}\]\(", readme_text))
-        if occurrences == 0:
-            documented = readme_app_names(readme_text)
-            close = difflib.get_close_matches(name, documented, n=1, cutoff=0.75)
-            hint = (
-                f"; the README seems to spell it '{close[0]}' (spelling mismatch)"
-                if close
-                else ""
-            )
-            findings.append(
-                Finding(
-                    "W105", f"{name} is missing from the README summary table{hint}"
-                )
-            )
-        elif occurrences > 1:
-            findings.append(
-                Finding(
-                    "W105",
-                    f"{name} appears {occurrences} times in the README summary table",
-                )
-            )
 
-    return findings
+def _rule_W105(state: _LintState) -> None:
+    readme_text = state.readme_text
+    if readme_text is None or "## ⭐️ Summary" not in readme_text:
+        return
+    name = state.name
+    occurrences = len(re.findall(rf"\[{re.escape(name)}\]\(", readme_text))
+    if occurrences == 1:
+        return
+    if occurrences == 0:
+        documented = readme_app_names(readme_text)
+        close = difflib.get_close_matches(name, documented, n=1, cutoff=0.75)
+        hint = (
+            f"; the README seems to spell it '{close[0]}' (spelling mismatch)"
+            if close
+            else ""
+        )
+        state.add("W105", f"{name} is missing from the README summary table{hint}")
+    else:
+        state.add(
+            "W105",
+            f"{name} appears {occurrences} times in the README summary table",
+        )
+
+
+# Finding order is observable (CLI output and selftest baselines), so the
+# dispatch order below mirrors the original function body rather than RULES order.
+LINT_RULES = OrderedDict(
+    [
+        ("E002", _rule_E002),
+        ("W109", _rule_W109),
+        ("E001", _rule_E001),
+        ("E003", _rule_E003),
+        ("E004", _rule_E004),
+        ("W101", _rule_W101),
+        ("W106", _rule_W106),
+        ("W107", _rule_W107),
+        ("E007", _rule_E007),
+        ("E008", _rule_E008),
+        ("E005", _rule_E005),
+        ("W111", _rule_W111),
+        ("E006", _rule_E006),
+        ("W103", _rule_W103),
+        ("E011", _rule_E011),
+        ("W110", _rule_W110),
+        ("E009", _rule_E009),
+        ("E010", _rule_E010),
+        ("W102", _rule_W102),
+        ("W104", _rule_W104),
+        ("W108", _rule_W108),
+        ("W105", _rule_W105),
+    ]
+)
+
+
+def lint_manifest_text(
+    text: str, name: str, readme_text: str | None = None
+) -> list[Finding]:
+    """Run every lint rule through the dispatch table, in the historical order."""
+    state = _LintState(text, name, readme_text)
+    for rule in LINT_RULES.values():
+        if rule(state) is False:
+            break
+    return state.findings
 
 
 # Directories that never hold repo content: VCS metadata, tool caches and agent

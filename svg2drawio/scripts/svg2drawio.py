@@ -49,6 +49,7 @@ ET.register_namespace("xlink", XLINK_NS)
 GRAPHICS_TAGS = {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"}
 CONTAINER_TAGS = {"g", "svg", "a"}
 SKIP_TAGS = {"style", "defs", "title", "desc", "metadata"}
+MALFORMED_ATTR_WARNINGS: list[str] = []
 
 NUM_RE = re.compile(r"[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
 PATH_TOKEN_RE = re.compile(
@@ -357,10 +358,9 @@ def element_points(el, tag, steps):
                 (cx + rx * math.cos(a), cy + ry * math.sin(a))
                 for a in [k * math.pi / 18 for k in range(36)]
             ]
-    except TypeError:
-        # a malformed attribute is not worth aborting the file for
-        return []
-    except ValueError:
+    except (TypeError, ValueError) as exc:
+        # 畸形属性不值得中断整份文件，但被跳过的图元必须明确提示。
+        MALFORMED_ATTR_WARNINGS.append(f"<{tag}> 属性解析失败（{exc}），跳过该图元")
         return []
     return []
 
@@ -1040,6 +1040,7 @@ def main(argv=None):
         "--no-bg", action="store_true", help="do not emit the page background"
     )
     args = ap.parse_args(argv)
+    MALFORMED_ATTR_WARNINGS.clear()
 
     files = iter_svgs(args.targets, args.recursive)
     if not files:
@@ -1089,6 +1090,15 @@ def main(argv=None):
     print("-" * 70)
     print(f"{'total':<38} {'':>6} {total['units']:>6} {total['texts']:>6}")
     print(f"done: {len(rows)} file(s)")
+    if MALFORMED_ATTR_WARNINGS:
+        print(
+            f"warning: {len(MALFORMED_ATTR_WARNINGS)} 个图元因属性畸形被跳过：",
+            file=sys.stderr,
+        )
+        for msg in MALFORMED_ATTR_WARNINGS[:10]:
+            print(f"  - {msg}", file=sys.stderr)
+        if len(MALFORMED_ATTR_WARNINGS) > 10:
+            print(f"  ... 另有 {len(MALFORMED_ATTR_WARNINGS) - 10} 个", file=sys.stderr)
     return 0
 
 

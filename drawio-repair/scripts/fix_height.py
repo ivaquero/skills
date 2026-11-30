@@ -24,8 +24,10 @@ from __future__ import annotations
 import argparse
 import itertools
 import math
+import os
 import re
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -39,6 +41,27 @@ DEFAULT_SIZE = 13.0
 LINE_HEIGHT = 1.2
 TOL = 2.0
 GEOM_RE = re.compile(r"<mxGeometry\b[^>]*>")
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """原子写字节：同目录临时文件 → flush/fsync → os.replace，失败清理。"""
+    tmp_name = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp:
+            tmp_name = tmp.name
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp_name, path)
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
 
 
 def font_size(style: dict[str, str]) -> float:
@@ -116,6 +139,9 @@ def main() -> int:
     ap.add_argument("--quiet", action="store_true", help="只打统计，不列明细")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+
+    if args.out and Path(args.src).resolve() == Path(args.out).resolve():
+        raise SystemExit("输出路径不得等于输入路径")
 
     raw = Path(args.src).read_bytes()
     loaded = load_zorder(raw)
@@ -231,7 +257,10 @@ def main() -> int:
                 text = text[:at] + new + text[stop:]
 
     result = text if nl == "\n" else text.replace("\n", nl)
-    Path(args.out).write_bytes(result.encode("utf-8"))
+    target = Path(args.out)
+    if target.is_symlink():
+        raise SystemExit("拒绝写入符号链接目标")
+    _atomic_write(target, result.encode("utf-8"))
     print(f"rewrote {len(plan)} cells -> {args.out}")
     return 0
 

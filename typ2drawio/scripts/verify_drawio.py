@@ -232,8 +232,10 @@ def check_prereq(cells: list[ET.Element], edges: list[ET.Element]) -> list[str]:
         if cell.get("vertex") == "1"
         and "fontColor=#008000" in (cell.get("style") or "")
     ]
-    if len(green) != 1:
-        problems.append(f"先修节点应有且仅有 1 个，实际 {len(green)} 个")
+    if len(green) > 1:
+        problems.append(f"先修节点最多 1 个，实际 {len(green)} 个")
+    if not green:
+        # 生成器在没有「《…》相关概念」先决条目、或先决栏只有章名时，合法产出 0 个。
         return problems
     node = green[0]
     value = node.get("value") or ""

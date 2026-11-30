@@ -218,7 +218,12 @@ def load_checkers() -> dict[str, Checker]:
     if spec is None or spec.loader is None:
         raise GateError(f"cannot load the checkers module: {CHECKERS_PATH}")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    try:
+        spec.loader.exec_module(module)
+    except Exception as exc:
+        # A broken checkers.py must fail as a gate error (exit 2), not as an
+        # uncaught traceback that looks like an ordinary finding (exit 1).
+        raise GateError(f"cannot execute the checkers module: {exc}") from exc
     registry = getattr(module, "CHECKERS", None)
     if not isinstance(registry, dict):
         raise GateError("checkers.py does not define a CHECKERS dict")
@@ -265,6 +270,30 @@ def iter_files(targets: Iterable[str]) -> list[Path]:
             if item.is_file() and not any(part in SKIP_PARTS for part in item.parts):
                 found.add(item)
     return sorted(found)
+
+
+def _package_check_files(files: Sequence[Path]) -> list[Path]:
+    """Anchor package checks on each involved package's SKILL.md.
+
+    The rules table filters ``package-selfcheck`` with ``only: ["SKILL.md"]``.
+    Passing it only the input files skips the self-check whenever the gate is
+    aimed at a single script. Walking up from each input to the nearest
+    SKILL.md keeps the self-check running once per package, whatever the input
+    file set looks like. As a last resort the gate's own package is used, so a
+    gate invocation always runs at least one self-check.
+    """
+    anchors: set[Path] = set(files)
+    for path in files:
+        for parent in path.parents:
+            skill = parent / "SKILL.md"
+            if skill.is_file():
+                anchors.add(skill)
+                break
+    if not any(path.name == "SKILL.md" for path in anchors):
+        own = SCRIPT_DIR.parent / "SKILL.md"
+        if own.is_file():
+            anchors.add(own)
+    return sorted(anchors)
 
 
 def build_cmd(step: Sequence[str], files: Sequence[Path]) -> list[str]:
@@ -323,7 +352,13 @@ def run_group(
     residual = collect_builtin_problems(rule, files, checkers)
     before = sum(path.stat().st_size for path in files) if rule.report_savings else 0
     for step in rule.fix:
-        run(build_cmd(step, files))
+        code, out = run(build_cmd(step, files))
+        if code != 0:
+            detail = _indent(out) if out else "(no output)"
+            residual.append(
+                f"{' '.join(step)} fix failed (exit {code})\n{DETAIL_INDENT}{detail}"
+            )
+            return residual, []
     config_errors: list[str] = []
     for step in rule.verify:
         code, out = run(build_cmd(step, files))
@@ -337,6 +372,10 @@ def run_group(
             )
             continue
         residual.append(f"{' '.join(step)} (exit {code})\n{DETAIL_INDENT}{detail}")
+    missing = [path for path in files if not path.exists()]
+    if missing:
+        residual.append(f"fix 后文件消失: {', '.join(str(path) for path in missing)}")
+        return residual, config_errors
     after = sum(path.stat().st_size for path in files)
     note = _savings_note(before, after) if rule.report_savings else ""
     bad = len(residual) + len(config_errors)
@@ -425,7 +464,9 @@ def main(argv: Sequence[str]) -> int:
         if not files:
             print(f"No checkable files found: {' '.join(args.paths)}")
             return 2
-        package_problems = run_checks(package_checks, files, checkers, "package_checks")
+        package_problems = run_checks(
+            package_checks, _package_check_files(files), checkers, "package_checks"
+        )
         groups = group_by_rule(rules, files)
         needed = sorted(
             {

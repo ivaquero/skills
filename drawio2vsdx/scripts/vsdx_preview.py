@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import re
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
@@ -35,10 +36,23 @@ def cells_of(shape: ET.Element) -> dict[str, str]:
     return {e.get("N"): e.get("V") for e in shape.iter() if L(e.tag) == "Cell"}  # ty: ignore[invalid-explicit-return]
 
 
-def svg_of(vsdx: Path) -> tuple[str, float, float, int]:
+def pages_of(vsdx: Path) -> list[str]:
+    """按页号自然排序返回所有 page*.xml（page1、page2 ... page10）。"""
+    with zipfile.ZipFile(vsdx) as z:
+        names = [
+            n for n in z.namelist() if re.fullmatch(r"visio/pages/page\d+\.xml", n)
+        ]
+    if not names:
+        return ["visio/pages/page1.xml"]  # 保住单页产物的既有行为
+    return sorted(names, key=lambda n: int(n.rsplit("page", 1)[-1].split(".")[0]))
+
+
+def svg_of(
+    vsdx: Path, page: str = "visio/pages/page1.xml"
+) -> tuple[str, float, float, int]:
     with zipfile.ZipFile(vsdx) as z:
         pages = ET.fromstring(z.read("visio/pages/pages.xml"))
-        root = ET.fromstring(z.read("visio/pages/page1.xml"))
+        root = ET.fromstring(z.read(page))
     pw = float(pages.find('.//{*}Cell[@N="PageWidth"]').get("V"))  # ty: ignore[invalid-argument-type, missing-union-attribute]
     ph = float(pages.find('.//{*}Cell[@N="PageHeight"]').get("V"))  # ty: ignore[invalid-argument-type, missing-union-attribute]
     w_px, h_px = pw * PPI, ph * PPI
@@ -181,23 +195,29 @@ def main() -> int:
     if png_dir:
         png_dir.mkdir(parents=True, exist_ok=True)
 
-    cards, png_ok = [], 0
+    cards, png_ok, page_count = [], 0, 0
     png_note = ""
     for f in files:
-        svg, w, h, n = svg_of(f)
-        cards.append(
-            '<section class="card"><h3>%s</h3>'
-            '<p class="meta">%.0f x %.0f px · %d 形状</p>%s</section>'
-            % (html.escape(f.stem), w, h, n, svg)
-        )
-        if png_dir:
-            tmp = png_dir / (f.stem + ".svg")
-            tmp.write_text(svg, encoding="utf-8")
-            ok, note = svg_to_png(tmp, png_dir / (f.stem + ".png"))
-            if ok:
-                png_ok += 1
-            elif note:
-                png_note = note
+        page_names = pages_of(f)
+        for idx, page in enumerate(page_names, start=1):
+            svg, w, h, n = svg_of(f, page)
+            page_count += 1
+            # 单页沿用旧标题与文件名；多页才追加页码，避免覆盖已有单页预览。
+            label = f.stem if len(page_names) == 1 else f"{f.stem} · 第 {idx} 页"
+            base = f.stem if len(page_names) == 1 else f"{f.stem}-page{idx}"
+            cards.append(
+                '<section class="card"><h3>%s</h3>'
+                '<p class="meta">%.0f x %.0f px · %d 形状</p>%s</section>'
+                % (html.escape(label), w, h, n, svg)
+            )
+            if png_dir:
+                tmp = png_dir / (base + ".svg")
+                tmp.write_text(svg, encoding="utf-8")
+                ok, note = svg_to_png(tmp, png_dir / (base + ".png"))
+                if ok:
+                    png_ok += 1
+                elif note:
+                    png_note = note
     out_html.parent.mkdir(parents=True, exist_ok=True)
     out_html.write_text(
         '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
@@ -217,9 +237,9 @@ def main() -> int:
         ),
         encoding="utf-8",
     )
-    print("预览：%d 张 -> %s" % (len(files), out_html))
+    print("预览：%d 页（%d 个文件）-> %s" % (page_count, len(files), out_html))
     if png_dir:
-        print("PNG：%d/%d 张 -> %s" % (png_ok, len(files), png_dir))
+        print("PNG：%d/%d 页 -> %s" % (png_ok, page_count, png_dir))
         if png_note:
             print("提示：%s" % png_note)
     return 0

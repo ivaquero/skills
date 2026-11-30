@@ -199,6 +199,57 @@ def table_drift(doc: str) -> tuple[list[str], list[str]]:
     return missing, extra
 
 
+def rule_negative_samples() -> list[str]:
+    """Every rule regex must flag its bad fixture and skip its good fixture.
+
+    A broken pattern can match nothing and silently turn the whole checker into
+    a no-op. Re-measure each rule through the same region scan ``check_file``
+    uses, so a dead regex becomes a loud selfcheck failure.
+    """
+    fixtures: dict[str, tuple[str, str]] = {
+        "array": (r"\begin{array}{cc}", r"\begin{gathered}"),
+        "bigg": (r"\left(", r"\big("),
+        "underset-slots": (r"\underset{a}", r"\underset{a}{b}"),
+        "transpose": (r"A^{T}", r"A^{\top}"),
+        "limit-arrow": (r"\rightarrow", r"\to"),
+        "underset-limits": (r"\limits_", r"\underset{}{}"),
+        "mathrm": (r"\rm", r"\mathrm{}"),
+        "mathbf": (r"\bf", r"\mathbf{}"),
+        "mathit": (r"\it", r"\mathit{}"),
+    }
+
+    def flagged(text: str) -> set[str]:
+        masked, regions = _regions(text, whole_file=True)
+        hits: set[str] = set()
+        for rule in RULES:
+            for pattern in rule.patterns:
+                compiled = re.compile(pattern)
+                if any(
+                    compiled.search(masked, region.start, region.end)
+                    for region in regions
+                ):
+                    hits.add(rule.id)
+        return hits
+
+    found: list[str] = []
+    known = {rule.id for rule in RULES}
+    if known != set(fixtures):
+        found.append(
+            "selfcheck: fixtures out of sync with RULES: "
+            f"missing={sorted(known - set(fixtures))} "
+            f"extra={sorted(set(fixtures) - known)}"
+        )
+    for rule in RULES:
+        bad, good = fixtures.get(rule.id, ("", ""))
+        if rule.id not in flagged(bad):
+            found.append(
+                f"selfcheck: rule {rule.id} does not flag its bad fixture {bad!r}"
+            )
+        if rule.id in flagged(good):
+            found.append(f"selfcheck: rule {rule.id} flags its good fixture {good!r}")
+    return found
+
+
 def list_rules() -> int:
     """Print the rule table, then audit it against SKILL.md in both directions."""
     width = max(len(rule.id) for rule in RULES)
@@ -218,7 +269,10 @@ def list_rules() -> int:
             f"{', '.join(extra)}",
             file=sys.stderr,
         )
-    if missing or extra:
+    negatives = rule_negative_samples()
+    for message in negatives:
+        print(f"\n! {message}", file=sys.stderr)
+    if missing or extra or negatives:
         return 2
     print(f"\nall {len(RULES)} rule ids match SKILL.md's table, both ways")
     return 0
