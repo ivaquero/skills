@@ -6,7 +6,7 @@ This file holds the design principles, implementation trade-offs, algorithms and
 
 Where a group is one architecture ported more than once, the shared part is drawn once for the group and a member's diagram shows only what that member adds.
 
-Sections: [Tooling](#tooling) · [Project conventions](#project-conventions) · [Language corners](#language-corners) · [Everyday](#everyday) · [Scoop buckets](#scoop-buckets) · [Working on a skill](#working-on-a-skill)
+Sections: [Tooling](#tooling) · [Project conventions](#project-conventions) · [Everyday](#everyday) · [Scoop buckets](#scoop-buckets) · [Working on a skill](#working-on-a-skill)
 
 ## Tooling
 
@@ -333,128 +333,6 @@ flowchart TD
     L --> M["Report the conclusion: did it build, which line failed, which pages were flagged"]
 ```
 
-## Language corners
-
-Two sibling skills that generate the host kit for a weekly conversation circle: one page of immersive foreign-language host script, with thirty discussion questions woven into the host's lines rather than listed as a block, three to five hint words on their own line under each question, plus a vocabulary table grouped by part of speech. Both target the same fixed format — ten people or fewer, ninety minutes, with no tutoring, no grouping and no homework; the site is a round table, the outdoors, or a venue (history / art / science museum), and anything but the round table becomes a five-station route.
-
-They are the same package ported to two languages, so they share a file layout (`scripts/corner_config.py`, `corner_skill.py`, `corner_audit.py`), the same command set, and the same intake shape. What differs is the language itself, the exam ladder each one tags against, the grammar tree and the topic pool; the site dimension, the recommendation mechanism and the field-visit scenario are the same on both sides.
-
-|             | `anchor-french`                | `anchor-spanish`               |
-| :---------- | :----------------------------- | :----------------------------- |
-| Language    | French only                    | Spanish only                   |
-| Exam ladder | DELF / DALF                    | DELE                           |
-| Level range | B1–C2, plus mixed              | B1–C2, plus mixed              |
-| Output      | `docs/fr-<topic>.md`           | `docs/es-<topic>.md`           |
-| Config      | `assets/fr-corner-config.json` | `assets/es-corner-config.json` |
-
-**The config file is the only data source.** Grammar points, levels, scales, topic pool and dimensions, time allocation, vocabulary targets, the per-question hint-word count, the exam ladder and the output path template all live in the package's single JSON asset; `SKILL.md` describes the process, the style and the method and carries no option data of its own. Adding or removing an option means editing the JSON and nothing else.
-
-**Each package serves one language, deliberately.** Neither one branches on language at run time. The only permitted differences between the two builds live in `scripts/identity.py` — the package name, the language key, the config filename, the PDF header table, plus the exam
-families used in level tags and the regex for the question-index heading (`EXAM_TAGS` / `INDEX_HEADING`) — so the five engine files are byte-identical, and the audit fails if a package references the other one's config. The only editable copy of the engine sits in `anchor_core/scripts/` at the repo root; `python tools/sync_core.py` propagates it and `--check` refuses drift.
-
-**Five scripts, one gate.** Run them from the package root:
-
-| Command                           | Job                                                              |
-|-----------------------------------|------------------------------------------------------------------|
-| `python scripts/corner_config.py` | Load and validate the JSON, then print what it resolved          |
-| `python scripts/corner_skill.py`  | Drive the intake state machine and export the brief              |
-| `python scripts/corner_bank.py`   | Build a bank skeleton, append questions, check, dump, verify md  |
-| `python scripts/corner_audit.py`  | Five-segment audit: schema, identity, docs ↔ config, refs, banks |
-| `python scripts/corner_pdf.py`    | Typeset a finished md as a read-aloud PDF (calls `typst`)        |
-
-The first four are standard-library only and never go online; `corner_pdf` shells out to
-`typst compile` and exits with an error when typst is missing, leaving the md untouched.
-One or two commands per package are not a gate: `python tools/verify_all.py` at the repo root
-runs every check for both packages in a fixed order (`ruff` / `ty` / `rumdl` / line endings /
-tables / twin-package parity) and closes with a "which step went red" summary.
-
-`corner_skill.py selftest` checks the recommendation pairings, the memory buckets and the
-intake rules (no brief before the site is answered, recommendations never write state)
-instead of starting an intake.
-
-**The intake asks before it writes.** The question plan — order, type, dependency, per-question cap and the split into sub-questions past six options — comes from the config, not from the model's judgement. Every option is clickable, the second-level grammar question is only expanded once the first level is answered, and if you already stated a parameter in your message that question is skipped rather than asked again.
-
-**Defaults never stand in for answers.** The first scenario and the `mixed` level are ordinary config values, not fallbacks: `preview_brief()` raises and names the missing question when Q1 is unanswered, and `submit()` rejects any id that is not in the config; a question with
-`allow_custom: true` (city, venue, topic) additionally accepts free text — another
-question's option ids and the random sentinel are still rejected, and the error names
-the question they belong to.
-
-### anchor-french
-
-Host kit for a French conversation circle, tagged against DELF / DALF (B1–C2). The question
-plan lists eight questions — site, city and venue (the three museum sites only; the city
-defaults to IP geolocation, and the last city and venue are floated back to the top, and so are the last level and group size), first-level grammar (up to two, with that site's picks floated
-to the top), second-level grammar derived from it, participant level, topic, and group size.
-**How many are actually asked depends on the site: six at the round table, seven at the
-museum sites, five outdoors.**
-The topic question offers three routes: pick from the pool, take a random one, or type your own.
-Independent questions (grammar, level, group size) share one round; a dependent one (venue after
-city, second-level grammar after first-level) waits until its input is in state.
-The topic question only appears at the round table: pick outdoor, the history, art or
-science museum and the topic comes from that site's default (`scenarios[].topics`),
-flagged as derived in the brief.
-
-The diagram below is the **structure of the question plan** with its prerequisites: a solid
-arrow is a real dependency (the next question's options come from the previous answer), a
-dashed one is display order only — those two can still share a round. Independent questions
-share one round, and `ask_next()` returns at most `questions_max_per_call` (4) sub-questions.
-
-The intake is a state machine driven by the config, not by the model's judgement:
-
-```mermaid
-flowchart TD
-    A["Host a French corner"] --> Q1["Q1 site: round table / outdoor / museum / gallery / science museum"]
-    Q1 -->|museum sites| Q2["Q2 city: IP geolocation by default, or type one"]
-    Q1 -->|round table / outdoor| Q4["Q4 first-level grammar, up to two, picks on top"]
-    Q2 --> Q3["Q3 venue in that city, or type one — it fixes the bank file name"]
-    Q3 --> Q4
-    Q4 --> Q5["Q5 second-level point, options derived from Q4"]
-    Q5 -.-> Q6["Q6 participant level"]
-    Q6 -.-> Q7{"Q7 topic"}
-    Q7 -.->|from the pool| Q8
-    Q7 -.->|a random one| Q8
-    Q7 -.->|your own| Q8
-    Q8["Q8 group size"] --> B["corner_skill.py exports fr-corner-brief.md into the state dir"]
-    B --> C["Read the brief, never re-ask what it already fixes"]
-    C --> D["One page of host script: 30 questions in 3 parts indoors, 5 stations of 2-3 elsewhere"]
-    D --> E["3–5 hint words on their own line under each question"]
-    E --> F["Vocabulary table grouped by part of speech"]
-    F --> G["Write docs/fr-voyage.md"]
-    G --> H["rumdl fmt, skipped silently when rumdl is unavailable"]
-    H --> I["Open the preview"]
-```
-
-### anchor-spanish
-
-Host kit for a Spanish conversation circle, the same pipeline tagged against DELE instead. The topic pool is its own rather than a translation of the French one, and so are the grammar tree, the POS group names and the vocabulary targets; the intake itself runs the identical plan: eight questions on the list, **six / seven / five actually asked** — six at the round table, seven at the museum sites (city and venue come first, topic derived from the site),
-five outdoors, because a site with a default topic (`scenarios[].topics`) skips the topic question.
-
-The same state machine, tagged against DELE (the diagram is the plan's dependency
-structure; sharing a round does not imply order):
-
-```mermaid
-flowchart TD
-    A["Host a Spanish corner"] --> Q1["Q1 site: round table / outdoor / museum / gallery / science museum"]
-    Q1 -->|museum sites| Q2["Q2 city: IP geolocation by default, or type one"]
-    Q1 -->|round table / outdoor| Q4["Q4 first-level grammar, up to two, picks on top"]
-    Q2 --> Q3["Q3 venue in that city, or type one — it fixes the bank file name"]
-    Q3 --> Q4
-    Q4 --> Q5["Q5 second-level point, options derived from Q4"]
-    Q5 -.-> Q6["Q6 participant level"]
-    Q6 -.-> Q7{"Q7 topic"}
-    Q7 -.->|from the pool| Q8
-    Q7 -.->|a random one| Q8
-    Q7 -.->|your own| Q8
-    Q8["Q8 group size"] --> B["corner_skill.py exports es-corner-brief.md into the state dir"]
-    B --> C["Read the brief, never re-ask what it already fixes"]
-    C --> D["One page of host script: 30 questions in 3 parts indoors, 5 stations of 2-3 elsewhere"]
-    D --> E["3–5 hint words on their own line under each question"]
-    E --> F["Vocabulary table grouped by part of speech"]
-    F --> G["Write docs/es-viajes.md"]
-    G --> H["rumdl fmt, skipped silently when rumdl is unavailable"]
-    H --> I["Open the preview"]
-```
-
 ## Scoop buckets
 
 Three sibling skills that turn "upstream shipped something new" or "upstream shipped a new version" into a single command. They share an architecture: a recipe catalog, a shared library, a three-command CLI, a self-check, and a rule engine that validates the result before it is written.
@@ -609,9 +487,6 @@ Each skill validates itself offline:
 python scripts/selfcheck.py                # most packages: identity, doc pointers, round trip
 python scripts/sm_selftest.py              # Scoop skills: full self-check
 python scripts/check_style.py --selfcheck  # project-tex: script ↔ rule table, both ways
-python scripts/corner_audit.py             # anchor-*: identity, schema, docs ↔ config, purity
-python scripts/corner_bank.py check        # anchor-*: the bank is the source of truth
-python scripts/corner_skill.py selftest    # anchor-*: recommendation pairings + intake rules
 python scripts/verify.py .                 # skill-draft: gate every file + package self-checks
 ```
 
@@ -619,7 +494,7 @@ The self-checks are not decoration. They enforce recipe ↔ builder coverage bot
 
 When the gate is aimed at a whole package or the whole repo, `package-selfcheck` runs the checks above along with it; a single-file gate does not. Column widths in `docs/*.md` are the only hard rule for tables; those in a package's `references/` are diagnosed but never reflowed — the three Scoop self-checks require byte-identical README round trips, and a blanket reformat would break them.
 
-For a read-only check: `python skill-draft/scripts/verify.py --list` prints the gate's rules table, and `python tools/parity_check.py` checks that the shared scripts in the Scoop and anchor forks have not drifted, and that each family's `SKILL.md` keeps the same section skeleton and `references/` index: wording may differ, a missing section or a dropped index entry may not. The only editable copy of the anchor engine is `anchor_core/scripts/` at the repo root: `python tools/sync_core.py --check` compares without writing, and `python tools/sync_core.py` overwrites each language fork with the master. A full gate writes to disk during repair, so it is not a read-only check.
+For a read-only check: `python skill-draft/scripts/verify.py --list` prints the gate's rules table, and `python tools/parity_check.py` checks that the shared scripts across the Scoop forks have not drifted, and that each family's `SKILL.md` keeps the same section skeleton and `references/` index: wording may differ, a missing section or a dropped index entry may not. A full gate writes to disk during repair, so it is not a read-only check.
 
 ### Three conventions worth knowing before you edit
 
