@@ -87,6 +87,10 @@ REQUIRED_SYMBOLS = {
             r"--profile",
             r"# Recompute hash",  # pins the rehash-after-bump ordering fix
         ],
+        "scripts/sm_selftest.py": [
+            r"--verbose",
+            r"use_utf8_stdio",
+        ],
     },
 }
 

@@ -166,3 +166,15 @@ draw.io 的行距是 `1.2 × fontSize`（13.33 → 16.0，实测源 SVG 的基�
 加高时要让开两样东西：别的框，以及**过路的连线**。`Occident` 实测 85 个溢出框，
 纯按空隙加高会新增 21 条「线穿标签」（最深 12px，边在框之上画，肉眼可见）；
 把连线也算进障碍后新增降到 0，代价是 9 个框上下都被卡住，只能留给加宽重排。
+
+## 15 `diag` 的 `unmeasured N` 是「有填充但无从度量」，不是病
+
+`diag.py` 对**有填充的顶点**调 `measure()`，凡是返回 `None` 就计一个 `unmeasured`。
+返回 `None` 的三条路：无文本（`value` 为空或全是标签）、字体缺失（`font_for` 找不到
+TTF）、几何缺失。最常见的是**页面背景矩形**——它 `fillColor=#ffffff` 有填充、但没有任何
+文本，于是必被计为 `unmeasured 1`。这是预期行为，不是病灶；N 里不含被跳过的
+无填充 text cell，也不含被内嵌成 `shape=image` 的整组单元（旋转文字就是这种情况，
+svg2drawio 会把整组 SVG 内嵌为 image cell，其 style 无 `fillColor`，本就被跳过）。
+
+看到 `unmeasured=N` 不要慌：先 `--top` 看有没有 `oversize`，那才决定要不要跑
+`fix_width.py`。
