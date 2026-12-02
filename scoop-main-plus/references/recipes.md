@@ -40,7 +40,7 @@ is the one sample that lives in the sibling Extras-Plus bucket.
 
 **Use when** the release is a command-line tool: an archive or a bare exe
 holding one or more executables, and the manifest's whole job is putting them on
-PATH. This is the normal shape here -- 38 of the 39 manifests in this bucket,
+PATH. This is the normal shape here -- 40 of the 41 manifests in this bucket,
 and 1469 of the 1653 upstream.
 
 **Required** `version`, `desc`, `homepage`, `license`, `url64`, `bin_exe`

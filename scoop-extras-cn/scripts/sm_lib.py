@@ -1151,6 +1151,15 @@ def _repo_from_manifest(manifest: dict) -> str | None:
     return github_repo_of(manifest.get("homepage"))
 
 
+def _py_pattern(pattern: str) -> str:
+    """Translate .NET named groups (?<name>...) into Python's (?P<name>...).
+
+    Scoop manifests and this package's docs use the .NET spelling, which re
+    rejects. Lookbehind (?<=...) and (?<!...) are left alone.
+    """
+    return re.sub(r"\(\?<(?![=!])([A-Za-z_]\w*)>", r"(?P<\1>", pattern)
+
+
 def _regex_match(pattern: str, text: str, reverse: bool = False):
     """Return Scoop's match for `pattern`: the first one, or the last.
 
@@ -1158,6 +1167,7 @@ def _regex_match(pattern: str, text: str, reverse: bool = False):
     first match, which is what mirror directory listings need: they are sorted
     ascending, so the newest version is the last one.
     """
+    pattern = _py_pattern(pattern)
     matches = list(re.finditer(pattern, text))
     if not matches:
         return None
@@ -2373,7 +2383,10 @@ def _locate_summary_table(lines: Sequence[str], section: str) -> tuple[int, int]
         return None
     start = None
     for index in range(head_index + 1, len(lines)):
-        if lines[index].strip().startswith("|"):
+        stripped = lines[index].strip()
+        if stripped.startswith("#"):
+            break
+        if stripped.startswith("|"):
             start = index
             break
     if start is None or start + 1 >= len(lines):

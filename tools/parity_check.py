@@ -378,6 +378,7 @@ CORE_FUNCTIONS = (
     "_msi_on_disk_name",
     "_pick",
     "_place_urls",
+    "_py_pattern",
     "_read_text_bytes",
     "_render_table",
     "_repo_from_manifest",

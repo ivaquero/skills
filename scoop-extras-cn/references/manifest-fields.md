@@ -1,7 +1,7 @@
 # Scoop manifest field reference (this repo's conventions)
 
 This document describes the fields the **Extras-CN** repo (`bucket/*.json`)
-actually uses. It is derived from statistics over the 88 manifests here, the
+actually uses. It is derived from statistics over the 92 manifests here, the
 2,389-manifest survey in `references/coverage.md`, and the existing CI config;
 nothing is invented about Scoop internals. Treat the
 [Scoop Wiki · App Manifests](https://github.com/ScoopInstaller/Scoop/wiki/App-Manifests)

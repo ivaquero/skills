@@ -1,7 +1,7 @@
 # Scoop manifest field reference (this repo's conventions)
 
 This document describes the fields the Extras-Plus repo (`bucket/*.json`)
-actually uses. It is derived from statistics over the 56 manifests here, the
+actually uses. It is derived from statistics over the 65 manifests here, the
 2,389-manifest survey in `references/coverage.md`, and the existing CI config;
 nothing is invented about Scoop internals.
 [Scoop Wiki · App Manifests](https://github.com/ScoopInstaller/Scoop/wiki/App-Manifests)
@@ -16,7 +16,7 @@ as authoritative.
 | Indent        | 4 spaces                                                | `.editorconfig`                                                          |
 | Line endings  | CRLF                                                    | `.editorconfig`'s `end_of_line = crlf` plus `.gitattributes`' `eol=crlf` |
 | Trailing byte | exactly one newline required                            | `.editorconfig`'s `insert_final_newline = true`                          |
-| Non-ASCII     | written literally, never \uXXXX-escaped                 | all 56 manifests are plain ASCII today                                   |
+| Non-ASCII     | written literally, never \uXXXX-escaped                 | all 65 manifests are plain ASCII today                                   |
 
 Status: of the 56 files only `isobuster.json` uses LF endings, the single
 formatting deviation (`lint` reports W109; `lint --fix-format` repairs it).

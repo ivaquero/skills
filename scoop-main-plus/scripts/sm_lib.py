@@ -1274,12 +1274,22 @@ def _reverse_flag(value) -> bool:
     return bool(value)
 
 
+def _py_pattern(pattern: str) -> str:
+    """Translate .NET named groups (?<name>...) into Python's (?P<name>...).
+
+    Scoop manifests and this package's docs use the .NET spelling, which re
+    rejects. Lookbehind (?<=...) and (?<!...) are left alone.
+    """
+    return re.sub(r"\(\?<(?![=!])([A-Za-z_]\w*)>", r"(?P<\1>", pattern)
+
+
 def _regex_match(pattern: str, text: str, reverse: bool = False):
     """The first match, or Scoop's last one when `checkver.reverse` is set.
 
     Scoop applies the same flag to the regex stage, so a manifest listing many
     candidates newest-last needs the last match to describe the real version.
     """
+    pattern = _py_pattern(pattern)
     if reverse:
         matches = list(re.finditer(pattern, text))
         return matches[-1] if matches else None
@@ -1573,7 +1583,7 @@ DANGEROUS = [
         "Set-ExecutionPolicy Unrestricted",
     ),
     (
-        re.compile(r"(?i)Remove-Item\s+.*-Recurse\s+.*C:\\\\"),
+        re.compile(r"(?i)Remove-Item\s+.*-Recurse\s+.*[A-Za-z]:\\"),
         "recursive delete of C:\\",
     ),
 ]

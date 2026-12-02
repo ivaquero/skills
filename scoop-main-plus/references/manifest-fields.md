@@ -1,7 +1,7 @@
 # Scoop manifest field reference (this repo's conventions)
 
 This document describes the fields the Main-Plus repo (`bucket/*.json`)
-actually uses. It is derived from statistics over the 39 manifests here, the
+actually uses. It is derived from statistics over the 41 manifests here, the
 1653-manifest survey of the upstream `ScoopInstaller/Main` bucket recorded in
 `references/coverage.md`, and the existing CI config; nothing is invented about
 Scoop internals. Treat the
@@ -17,7 +17,7 @@ as authoritative.
 | Indent        | 4 spaces                                                | `.editorconfig`                                                          |
 | Line endings  | CRLF                                                    | `.editorconfig`'s `end_of_line = crlf` plus `.gitattributes`' `eol=crlf` |
 | Trailing byte | exactly one newline required                            | `.editorconfig`'s `insert_final_newline = true`                          |
-| Non-ASCII     | written literally, never \uXXXX-escaped                 | all 39 manifests are plain ASCII today                                   |
+| Non-ASCII     | written literally, never \uXXXX-escaped                 | all 41 manifests are plain ASCII today                                   |
 
 Status: of the 39 files only `typst-ts.json` uses LF endings, the single
 formatting deviation (`lint` reports W109; `lint --fix-format` repairs it).
@@ -68,7 +68,7 @@ formatting deviation (`lint` reports W109; `lint --fix-format` repairs it).
 ### The architecture block
 
 This bucket writes an `architecture` block even when there is only one
-architecture: 19 of the 39 manifests carry a one-key `architecture.64bit`, and
+architecture: 20 of the 41 manifests carry a one-key `architecture.64bit`, and
 only 6 use a top-level `url` / `hash`. Upstream agrees (603 against 288), and so
 does Extras in the opposite direction only because it is a desktop bucket.
 

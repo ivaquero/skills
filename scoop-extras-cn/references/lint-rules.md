@@ -109,7 +109,7 @@ Warnings do not affect installation but they slow down maintenance. With
   difference (`manifest blender-cn` vs `README Blender-cn`) is the `开源镜像`
   mirror-table convention of listing display names, and a fuzzy match is a
   probable typo. Only a finding with no hint at all is a genuine omission.
-  This repo's 88 manifests produce 35 findings: 17 case-only (ignore) and 18
+  This repo's 92 manifests produce 35 findings: 17 case-only (ignore) and 18
   real gaps (`ainiee`, `pixpin`, `videocaptioner`, …).
 - **W106**: prefer an SPDX identifier for `license` (`MIT`, `Apache-2.0`,
   `GPL-3.0-or-later`); when unsure use `{"identifier": ..., "url": ...}`.
@@ -143,7 +143,7 @@ Warnings do not affect installation but they slow down maintenance. With
 | no `checkver` / `autoupdate` at all              | abandoned or single-release software                    | `edrawmax8`, `mpv.net-cm`                                     |
 | plaintext `http://`                              | the vendor has no https endpoint at all                 | `kingdraw`, `partition-assistant`                             |
 | `version` contains letters or a date             | upstream archives are named `26H1-25388281` / by date   | `vmware-workstation-pro`, `msys2-cn`                          |
-| `description` in Chinese                         | this bucket targets Chinese users                       | 57 of the 88 manifests                                        |
+| `description` in Chinese                         | this bucket targets Chinese users                       | 61 of the 92 manifests                                        |
 | `checkver` uses `re` / `jp`                      | Scoop synonyms for `regex` / `jsonpath`, not typos      | `lyx-cn`, `quarkclouddrive` (`re`); `clash-mi` (`jp`)         |
 | `jsonpath` with no `regex`                       | the picked value already is the version                 | `hbuilderx`, `wpsoffice-cn`, `baidunetdisk`                   |
 | `Invoke-Expression` on an installed hook script  | the snippet cannot reach the network                    | `miniforge-cn`                                                |

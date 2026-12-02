@@ -34,7 +34,7 @@ from this repo where a manifest of that shape exists, and says "none in this
 bucket" and falls back to the upstream `ScoopInstaller/Extras` bucket otherwise.
 
 The distribution here leans non-GitHub much harder than upstream does: 21 of the
-88 manifests are plain `url` + `regex` against a vendor site, which is why
+92 manifests are plain `url` + `regex` against a vendor site, which is why
 `webpage-regex` is the widest recipe in this bucket's practice as well as in
 theory. Eight of the sixteen recipes have no local example at all
 (`github-single-exe`, `github-asset-jsonpath`, `github-source-archive`,

@@ -656,9 +656,19 @@ def _update_one(name: str, args: argparse.Namespace, root: Path, bucket: Path) -
     if args.hash_from_file:
         digest = L.sha256_file(Path(args.hash_from_file))
         if "architecture" in manifest:
-            for entry in manifest["architecture"].values():
-                if isinstance(entry, dict):
-                    entry["hash"] = digest
+            arch = manifest["architecture"]
+            primary = arch.get("64bit")
+            if isinstance(primary, dict):
+                primary["hash"] = digest
+            others = [
+                key for key in arch if key != "64bit" and isinstance(arch[key], dict)
+            ]
+            if others:
+                print(
+                    f"  [WARN] {name}: 单文件 hash 只写入 64bit；"
+                    f"{', '.join(sorted(others))} 的 hash 未改（文件可能不同）。"
+                    "请用 --rehash 或各架构的 hash 参数单独补齐"
+                )
         else:
             manifest["hash"] = digest
         changed.append(f"hash (from {Path(args.hash_from_file).name})")

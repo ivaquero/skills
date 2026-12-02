@@ -1129,8 +1129,17 @@ def _repo_from_manifest(manifest: dict) -> str | None:
     return github_repo_of(manifest.get("homepage"))
 
 
+def _py_pattern(pattern: str) -> str:
+    """Translate .NET named groups (?<name>...) into Python's (?P<name>...).
+
+    Scoop manifests and this package's docs use the .NET spelling, which re
+    rejects. Lookbehind (?<=...) and (?<!...) are left alone.
+    """
+    return re.sub(r"\(\?<(?![=!])([A-Za-z_]\w*)>", r"(?P<\1>", pattern)
+
+
 def _regex_version(pattern: str, text: str) -> str | None:
-    match = re.search(pattern, text)
+    match = re.search(_py_pattern(pattern), text)
     if not match:
         return None
     if "version" in match.re.groupindex:
@@ -1247,7 +1256,11 @@ def detect_latest(manifest: dict, name: str = "") -> tuple[str | None, str]:
 
     if checkver.get("replace"):
         template = checkver["replace"]
-        match = re.search(checkver["regex"], body) if checkver.get("regex") else None
+        match = (
+            re.search(_py_pattern(checkver["regex"]), body)
+            if checkver.get("regex")
+            else None
+        )
         if match and match.groupdict():
             for key, value in match.groupdict().items():
                 template = template.replace("${" + key + "}", value or "")
@@ -1392,7 +1405,7 @@ DANGEROUS = [
         "Set-ExecutionPolicy Unrestricted",
     ),
     (
-        re.compile(r"(?i)Remove-Item\s+.*-Recurse\s+.*C:\\\\"),
+        re.compile(r"(?i)Remove-Item\s+.*-Recurse\s+.*[A-Za-z]:\\"),
         "recursive delete of C:\\",
     ),
 ]

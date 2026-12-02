@@ -147,8 +147,10 @@ python scripts/scoop_manifest.py upd --all --checkver --apply --rehash  # sweep
 `--version` rewrites the old version hard-coded in every download URL.
 
 `--checkver` understands the `github` string, `{"github": ...}`, bare-string
-regex (scraped from `homepage`), `{"url", "regex"}`, `{"url", "jsonpath",
-"regex", "replace"}`, `{"url", "xpath", ...}` and `{"sourceforge": ...}`.
+regex (scraped from `homepage`), `{"url", "regex"}`, and `{"url", "jsonpath",
+"regex", "replace"}`. The `{"url", "xpath", ...}` and `{"sourceforge": ...}`
+forms are valid Scoop manifests but **cannot be probed offline** -- the detector
+only follows the `github` and `url` keys; use `bin/checkver.ps1` for those.
 **The `{"script": ...}` form needs a Scoop environment and explicitly reports that
 it cannot probe offline**; use `bin/checkver.ps1` instead.
 

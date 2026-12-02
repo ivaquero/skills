@@ -129,7 +129,7 @@ objects whose keys are the `param_docs` names from `recipes.jsonc`, plus `name`,
 **Architecture**: `--arch 64bit+arm64` emits an `architecture` block with
 `url64` / `url_arm64`. A single architecture still gets a block for the recipes
 that set `arch_block` (`github-cli-archive`, `toolchain-env`,
-`github-single-exe`), because that is what 20 of the 40 manifests here do; pass
+`github-single-exe`), because that is what 20 of the 41 manifests here do; pass
 `--flat-url` to collapse it to a top-level `url` / `hash` instead.
 
 **32bit is not supported.** This bucket ships 64bit and arm64 only: `arch`
@@ -164,8 +164,10 @@ python scripts/scoop_manifest.py upd --all --checkver --apply --rehash  # sweep
 `--version` rewrites the old version hard-coded in every download URL.
 
 `--checkver` understands the `github` string, `{"github": ...}`, bare-string
-regex (scraped from `homepage`), `{"url", "regex"}`, `{"url", "jsonpath",
-"regex", "replace"}`, `{"url", "xpath", ...}` and `{"sourceforge": ...}`.
+regex (scraped from `homepage`), `{"url", "regex"}`, and `{"url", "jsonpath",
+"regex", "replace"}`. The `{"url", "xpath", ...}` and `{"sourceforge": ...}`
+forms are valid Scoop manifests but **cannot be probed offline** -- the detector
+only follows the `github` and `url` keys; use `bin/checkver.ps1` for those.
 `"reverse": true` is honoured, so a manifest whose candidates run newest-last
 reports the **last** match instead of the first.
 **The `{"script": ...}` form cannot be probed offline**; use `bin/checkver.ps1`
@@ -200,7 +202,7 @@ inside that pass are in the "Gotchas" section.
 Exit code: error-level findings give 1; warnings alone give 0, or 1 with
 `--strict`. Rules and their fixes live in `references/lint-rules.md`.
 
-**Baseline (40 manifests)**: 0 errors, 11 warnings, 29 fully clean. Real issues
+**Baseline (41 manifests)**: 0 errors, 11 warnings, 30 fully clean. Real issues
 found so far:
 
 | manifest | Issue | Rule |
