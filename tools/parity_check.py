@@ -32,6 +32,12 @@ DESIGN
                            forgotten in the others. Heading wording is not
                            compared; absences that are deliberate are recorded in
                            DOC_DIVERGENCES and reported, never silent.
+      4. core-parity     : the byte-identical function/assignment body set in
+                           sm_lib.py -- the de facto shared library. Each name
+                           in CORE_FUNCTIONS / CORE_ASSIGNMENTS must be present
+                           in all three forks with identical source text. This
+                           is the gate for the de-duplicated core: a change in
+                           one fork cannot silently miss the other two.
 
     Run from the repo root:  python tools/parity_check.py
     Exit 0 clean, 1 on any hard failure. Exit 0 with warnings still means the
@@ -42,6 +48,7 @@ Exit-code contract (mirrors the skills themselves): 0 = parity holds, 1 = drift.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import re
 import sys
@@ -325,6 +332,187 @@ def check_doc_parity(forks: list[str]) -> tuple[list[str], list[str], list[str]]
     return failures, warnings, info
 
 
+# --------------------------------------------------------------------------- #
+# Tier 4 — core parity: byte-identical bodies in the shared library
+# --------------------------------------------------------------------------- #
+# These are the top-level definitions whose source text is currently identical
+# in all three forks. They are the de-duplicated core: the physical copies stay
+# in each self-contained skill package, and this list plus the hash check below
+# is what makes them behave as one shared library. A body edited in one fork
+# only is a hard failure; a body edited in all three together passes (the hash
+# is recomputed each run, not pinned). To promote a new definition once it has
+# been propagated to all forks, add its name here.
+CORE_FUNCTIONS = (
+    "_all_urls",
+    "_apply_autoupdate",
+    "_apply_bin",
+    "_apply_comment",
+    "_apply_env",
+    "_apply_notes",
+    "_apply_shortcut",
+    "_apply_uninstall_hooks",
+    "_atomic_write",
+    "_au_hash_block",
+    "_autoupdate_url",
+    "_b_api_jsonpath",
+    "_b_github_asset_jsonpath",
+    "_b_github_exe_installer",
+    "_b_github_git_clone",
+    "_b_github_innosetup",
+    "_b_github_msi",
+    "_b_github_nsis_7z",
+    "_b_github_portable_zip",
+    "_b_github_source_archive",
+    "_b_non_github_single",
+    "_b_portable_multifile",
+    "_b_powershell_gallery",
+    "_b_redirect_arch",
+    "_b_webpage_regex",
+    "_base",
+    "_check_shortcuts",
+    "_extract_dir_au",
+    "_finish",
+    "_hash_entries",
+    "_hash_ok",
+    "_iter_urls",
+    "_msi_on_disk_name",
+    "_pick",
+    "_place_urls",
+    "_read_text_bytes",
+    "_render_table",
+    "_repo_from_manifest",
+    "_rule_E001",
+    "_rule_E002",
+    "_rule_E003",
+    "_rule_E004",
+    "_rule_E006",
+    "_rule_E007",
+    "_rule_E008",
+    "_rule_E009",
+    "_rule_E011",
+    "_rule_W102",
+    "_rule_W103",
+    "_rule_W104",
+    "_rule_W106",
+    "_rule_W107",
+    "_rule_W108",
+    "_rule_W109",
+    "_rule_W110",
+    "_rule_W111",
+    "_script_texts",
+    "_sorted_by",
+    "_split_row",
+    "_validate_catalog",
+    "assets_dir",
+    "bucket_dir",
+    "dumps_manifest",
+    "github_repo_of",
+    "jsonpath_get",
+    "lint_manifest_text",
+    "load_manifest",
+    "load_recipes",
+    "order_for",
+    "order_tree",
+    "place_new_keys",
+    "recipe_by_id",
+    "references_dir",
+    "scan_line_endings",
+    "sha256_file",
+    "skill_root",
+    "sub",
+    "to_crlf",
+    "use_utf8_stdio",
+    "write_manifest",
+)
+CORE_ASSIGNMENTS = (
+    "ARCH_HASH_PARAM",
+    "ARCH_MEMBER_ORDER",
+    "ARCH_ORDER",
+    "ARCH_PARAM",
+    "AUTOUPDATE_ORDER",
+    "CANONICAL_ORDER",
+    "CATALOG_KEYS",
+    "CHECKVER_ORDER",
+    "CHECKVER_SELFCONTAINED",
+    "HTTP_ALLOW_HOSTS",
+    "LINT_RULES",
+    "NSIS_PAYLOAD_ARM64",
+    "NSIS_PAYLOAD_DEFAULT",
+    "REPO_SCAN_EXCLUDE_DIRS",
+    "REQUIRED_FIELDS",
+    "SCOOP_ENV_VARS",
+    "SPDX_LIKE",
+    "_PARSE_SUMMARY_MEMO_MAX",
+    "_parse_summary_memo",
+    "_recipes_cache",
+)
+
+
+def _top_level_bodies(text: str) -> dict[str, tuple[str, str]]:
+    """Map top-level func/assignment name -> (kind, exact source text).
+
+    Source is sliced from the file rather than regenerated from the AST, so
+    whitespace and comments are part of the fingerprint. A definition's name
+    is unique per kind; functions and assignments live in separate namespaces
+    at this level, so the key is prefixed with the kind.
+    """
+    tree = ast.parse(text)
+    lines = text.splitlines(keepends=True)
+    out: dict[str, tuple[str, str]] = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            body = "".join(lines[node.lineno - 1 : node.end_lineno])
+            out[f"fn:{node.name}"] = ("function", body)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            body = "".join(lines[node.lineno - 1 : node.end_lineno])
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    out[f"as:{target.id}"] = ("assignment", body)
+    return out
+
+
+def check_core_parity(forks: list[str]) -> tuple[list[str], list[str]]:
+    """Return (failures, info) for the shared-library body set."""
+    failures: list[str] = []
+    info: list[str] = []
+    bodies = {
+        fork: _top_level_bodies(_read(f"{fork}/scripts/sm_lib.py")) for fork in forks
+    }
+    names = [("function", n) for n in CORE_FUNCTIONS]
+    names += [("assignment", n) for n in CORE_ASSIGNMENTS]
+    for kind, name in names:
+        key = f"{'fn' if kind == 'function' else 'as'}:{name}"
+        variants = {fork: bodies[fork].get(key, (None, None))[1] for fork in forks}
+        missing = [fork for fork, body in variants.items() if body is None]
+        if missing:
+            failures.append(
+                f"[core-parity] {kind} {name!r} missing from: "
+                f"{', '.join(missing)} — must exist in all {len(forks)} forks"
+            )
+            continue
+        hashes = {
+            fork: _sha(body) for fork, body in variants.items() if body is not None
+        }
+        if len(set(hashes.values())) > 1:
+            by_hash: dict[str, list[str]] = {}
+            for fork, digest in hashes.items():
+                by_hash.setdefault(digest, []).append(fork)
+            groups = "; ".join(
+                f"{digest[:8]}={','.join(sorted(members))}"
+                for digest, members in sorted(by_hash.items())
+            )
+            failures.append(
+                f"[core-parity] shared {kind} {name!r} has diverged "
+                f"({groups}) — propagate the change to every fork"
+            )
+    info.append(
+        f"[core-parity] {len(names)} shared definitions checked byte-for-byte "
+        f"across {len(forks)} forks"
+    )
+    return failures, info
+
+
 def main() -> int:
     forks = _scoop_forks()
     if not forks:
@@ -344,6 +532,9 @@ def main() -> int:
     failures += f3
     warnings += w3
     info += i3
+    f4, i4 = check_core_parity(forks)
+    failures += f4
+    info += i4
 
     # files present on disk but covered by no tier -> nudge (not a failure)
     uncovered = []

@@ -302,12 +302,17 @@ def check_repo(check: Checker, repo: Path) -> None:
             f"{len(actual)} lines vs {len(rendered)} rendered",
         )
         mismatched.append(f"{table.section} -> {first[:160]}")
+    detail = "; ".join(mismatched)
+    if mismatched:
+        detail += (
+            " | tables in this README use a different header alignment than "
+            "the current renderer; running `update` on one app rewrites its "
+            "table into the expected layout, or reformat the README by hand"
+        )
     check.expect(
         not mismatched,
         f"{len(tables)} summary tables round-trip identically",
-        "; ".join(mismatched)
-        if mismatched
-        else "the centering algorithm matches this repo exactly",
+        detail if mismatched else "the centering algorithm matches this repo exactly",
     )
 
     probe = {L.APP_COLUMN: L.app_cell("__selftest__", "https://example.com")}
