@@ -217,7 +217,7 @@ emitted; and any change under `bin/`, `scripts/` or `.github/`.
 
 ## Gotchas
 
-14 so far, one per thing this bucket, its CI or the tooling has
+16 so far, one per thing this bucket, its CI or the tooling has
 surprised us with. **The entries themselves are in `references/gotchas.md`**,
 written as Symptom / Cause / Action; the titles below are its index. Read it
 before hand-fixing a manifest, and add a line there the moment a new one
@@ -237,6 +237,8 @@ shows up.
 - **Probing versions for real: use the bucket wrapper, with a token.**
 - **GitHub's own `digest` is the hash source, so nothing needs downloading.**
 - **The self-check measures the installed bucket, not this package.**
+- **`/releases/latest` 404s when every release is a prerelease.**
+- **Global `--repo` after a subcommand is parsed as `--repo-url`.**
 
 ## Maintenance
 

@@ -140,3 +140,17 @@ a line as soon as a new one shows up -- this is where the density is.
   package ships no bucket of its own.
   Action: read the failure as news about the bucket rather than a broken skill;
   the package groups (catalog, docs, name) are the ones judging the package.
+- **`/releases/latest` 404s when every release is a prerelease.**
+  Symptom: `api.github.com/repos/o/r/releases/latest` returns 404 even though
+  `/releases` lists tagged builds, so a plain `checkver: github` cannot run.
+  Cause: GitHub excludes prereleases from the `latest` endpoint; when every tag
+  is a beta build (`ohmygame` v0.0.0-beta.*), there is no "latest" release.
+  Action: point `checkver.url` at `/releases?per_page=10` and capture the full
+  prerelease suffix in the regex, e.g. `v(\d+(?:\.\d+)*(?:-[\w.]+)?)`.
+- **Global `--repo` after a subcommand is parsed as `--repo-url`.**
+  Symptom: a generated manifest has `"checkver": {"github": "<bucket path>"}`
+  instead of the upstream repository URL.
+  Cause: the subparser's `--repo-url` accepts the abbreviation `--repo`, so the
+  bucket path overwrites `repo_url`.
+  Action: put the global `--repo <path>` before `gen` / `upd` / `lint`, and keep
+  `--repo-url <url>` after the subcommand.
