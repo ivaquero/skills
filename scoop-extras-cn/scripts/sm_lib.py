@@ -382,7 +382,7 @@ def write_manifest(path: Path, data: dict, preserve_order: bool = False) -> None
 # repository, so that match is not scoped to a sub-directory: anything named
 # *.json is validated against Scoop's schema.json, which requires version /
 # homepage / license / url and forbids unknown top-level keys. '*.json' does not
-# match 'recipes.jsonc'. The content stays strict JSON: skill-draft maps .jsonc
+# match 'recipes.jsonc'. The content stays strict JSON: skill-inspect maps .jsonc
 # to its json-parse checker, and a JSONC comment would fail that gate.
 CATALOG_NAME = "recipes.jsonc"
 

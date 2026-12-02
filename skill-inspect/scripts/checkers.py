@@ -1,4 +1,4 @@
-"""skill-draft builtin checkers: the validations that do not go through an external tool.
+"""skill-inspect builtin checkers: validations that do not go through an external tool.
 
 Each checker has the signature `(path: Path) -> list[str]`, returns problem descriptions,
 and an empty list means it passed. Reference one in `file-types.json` with
@@ -9,6 +9,7 @@ To extend: add a function here and register it in `CHECKERS`; the engine needs n
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -122,6 +123,172 @@ def _extra_frontmatter_keys(block: str) -> list[str]:
                 f"frontmatter key {match.group(1)!r} is not allowed; allowed: {allowed}"
             )
     return found
+
+
+def _frontmatter_parts(path: Path) -> tuple[str, str, list[str]]:
+    """Return (frontmatter block, body, problems) for a SKILL.md path."""
+    source, problems = _read_text(path)
+    if problems:
+        return "", "", problems
+    if not source.startswith("---"):
+        return "", source, ["frontmatter missing"]
+    end = source.find(FRONTMATTER_END, 3)
+    if end == -1:
+        return "", source, ["frontmatter not closed"]
+    return source[3:end], source[end + len(FRONTMATTER_END) :], []
+
+
+def _description_text(block: str) -> str:
+    """Read `description`, including folded YAML (`>` / `|`) descriptions."""
+    lines = block.splitlines()
+    folded = {">", "|", ">-", "|-", ">+", "|+"}
+    for index, line in enumerate(lines):
+        if not line.startswith("description:"):
+            continue
+        inline = line.partition(":")[2].strip()
+        if inline not in folded:
+            return inline
+        parts: list[str] = []
+        for following in lines[index + 1 :]:
+            if TOP_LEVEL_KEY_RE.match(following):
+                break
+            if following.startswith((" ", "\t")):
+                parts.append(following.strip())
+            elif not following.strip():
+                continue
+            else:
+                break
+        return " ".join(parts)
+    return ""
+
+
+TRIGGER_MARKERS: tuple[str, ...] = (
+    "触发",
+    "时使用",
+    "trigger",
+    "use when",
+    "use this skill when",
+    "when the user",
+    "when a user",
+)
+
+
+def skill_trigger_branches(path: Path) -> list[str]:
+    """A description must say when to fire and in which words a user would ask."""
+    if path.name != "SKILL.md":
+        return []
+    block, _, problems = _frontmatter_parts(path)
+    if problems:
+        return []
+    description = _description_text(block)
+    if not description:
+        return ["frontmatter description is empty"]
+    lowered = description.lower()
+    if not any(marker in lowered for marker in TRIGGER_MARKERS):
+        return [
+            (
+                "description has no trigger branch; add 触发词 / Triggers / Use when "
+                "and the words a user would actually say"
+            )
+        ]
+    return []
+
+
+SKILL_TYPE_TOKENS: tuple[str, ...] = (
+    "约束型",
+    "流程型",
+    "混合型",
+    "constraint",
+    "process",
+    "mixed",
+)
+
+
+def skill_type_declared(path: Path) -> list[str]:
+    """The opening of the body must say whether the skill is a constraint or a process."""
+    if path.name != "SKILL.md":
+        return []
+    _, body, problems = _frontmatter_parts(path)
+    if problems:
+        return []
+    opening = "\n".join(body.splitlines()[:40]).lower()
+    if not any(token in opening for token in SKILL_TYPE_TOKENS):
+        return ["body does not declare the skill type in its opening section"]
+    return []
+
+
+def references_index(path: Path) -> list[str]:
+    """Every file under references/ must be pointed to by SKILL.md."""
+    if path.name != "SKILL.md":
+        return []
+    source, problems = _read_text(path)
+    if problems:
+        return problems
+    folder = path.parent / "references"
+    if not folder.is_dir():
+        return []
+    return [
+        f"references/{item.relative_to(folder).as_posix()} is not pointed to by SKILL.md"
+        for item in sorted(folder.rglob("*"))
+        if item.is_file() and item.name not in source
+    ]
+
+
+SKIP_DIRS = {"__pycache__", ".git", ".venv", "venv", "node_modules", ".ruff_cache"}
+
+
+def no_empty_dirs(path: Path) -> list[str]:
+    """An empty directory is an unfinished thought, not a placeholder."""
+    if path.name != "SKILL.md":
+        return []
+    root = path.parent
+    found: list[str] = []
+    for item in sorted(root.rglob("*")):
+        if not item.is_dir() or any(part in SKIP_DIRS for part in item.parts):
+            continue
+        try:
+            contents = list(item.iterdir())
+        except OSError:
+            continue
+        if not contents:
+            found.append(f"empty directory: {item.relative_to(root).as_posix()}/")
+    return found
+
+
+def script_stdlib_only(path: Path) -> list[str]:
+    """Package scripts must import only the standard library or a sibling module."""
+    if path.name != "SKILL.md":
+        return []
+    scripts = path.parent / "scripts"
+    if not scripts.is_dir():
+        return []
+    local_names = {item.stem for item in scripts.rglob("*.py")} | {"scripts"}
+    found: list[str] = []
+    for item in sorted(scripts.rglob("*.py")):
+        source, problems = _read_text(item)
+        if problems:
+            continue
+        try:
+            tree = ast.parse(source, filename=str(item))
+        except SyntaxError:
+            continue
+        except ValueError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                roots = [alias.name.split(".")[0] for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                roots = [] if node.level else [(node.module or "").split(".")[0]]
+            else:
+                continue
+            for root in roots:
+                if not root or root in local_names or root in sys.stdlib_module_names:
+                    continue
+                found.append(
+                    f"{item.relative_to(scripts.parent).as_posix()}:{node.lineno} "
+                    f"imports third-party module {root}; package scripts use only stdlib"
+                )
+    return sorted(set(found))
 
 
 def _walk_png_chunks(data: bytes, found: list[str], seen: set[bytes]) -> int:
@@ -272,6 +439,10 @@ def package_selfcheck(path: Path) -> list[str]:
     with no failure primitive anywhere is a library someone named wrongly, one
     without a `__main__` guard never runs its own code, and a script that prints
     nothing tells you nothing even when it exits 0.
+
+    Shape checks are always read-only. Execution is opt-in via
+    `SKILL_INSPECT_RUN_SELFCHECKS`, because several packages' self-checks write
+    files; the audit engine sets that flag only for `--run-selfchecks`.
     """
     scripts = path.parent / "scripts"
     if not scripts.is_dir():
@@ -294,6 +465,8 @@ def package_selfcheck(path: Path) -> list[str]:
                 '`if __name__ == "__main__":` block, so running it directly '
                 "executes none of the checks"
             )
+            continue
+        if os.environ.get("SKILL_INSPECT_RUN_SELFCHECKS") != "1":
             continue
         try:
             result = subprocess.run(
@@ -369,6 +542,11 @@ CHECKERS: dict[str, Checker] = {
     "python-syntax": python_syntax,
     "json-parse": json_parse,
     "skill-frontmatter": skill_frontmatter,
+    "skill-trigger-branches": skill_trigger_branches,
+    "skill-type-declared": skill_type_declared,
+    "references-index": references_index,
+    "no-empty-dirs": no_empty_dirs,
+    "script-stdlib-only": script_stdlib_only,
     "png-integrity": png_integrity,
     "no-local-paths": no_local_paths,
     "package-selfcheck": package_selfcheck,
@@ -403,7 +581,7 @@ def self_check() -> int:
     """Check the rules table against `CHECKERS`, with a positive and a negative sample each.
 
     Registered in `SELFCHECK_ENTRIES`, so this is what makes the pack's own
-    "every package has a one-command self-check" rule true for skill-draft too.
+    "every package has a one-command self-check" rule true for skill-inspect too.
 
     Exit 2 when the self-check cannot run at all (rules table missing, unparseable
     or empty); 1 for an ordinary failing finding; 0 when everything passes.
@@ -411,7 +589,7 @@ def self_check() -> int:
     package = Path(__file__).resolve().parent.parent
     rules, problems = _rules_table(package)
     if problems:
-        print(f"skill-draft self-check: cannot run — {problems[0]}")
+        print(f"skill-inspect self-check: cannot run — {problems[0]}")
         return 2
     results: list[tuple[bool, str]] = []
     _check(
@@ -422,7 +600,7 @@ def self_check() -> int:
 
     types = rules.get("types") or []
     if not types:
-        print("skill-draft self-check: cannot run — rules table defines no types")
+        print("skill-inspect self-check: cannot run — rules table defines no types")
         return 2
     checks = [ref.get("check") for ref in rules.get("package_checks") or []]
     for block in types:
@@ -516,6 +694,71 @@ def self_check() -> int:
         portable.write_text("see <this skill dir>/scripts", encoding="utf-8")
         _check(no_local_paths(portable) == [], "the placeholder is accepted", results)
 
+        good_skill = work / "good-skill"
+        good_skill.mkdir()
+        (good_skill / "SKILL.md").write_text(
+            "---\nname: good-skill\n"
+            "description: >\n  Do X. Triggers: do x, 做 X.\n"
+            "agent_created: true\n---\n\n# X\n\n"
+            "**Skill type**: process (流程型).\n",
+            encoding="utf-8",
+        )
+        bad_skill = work / "bad-skill"
+        bad_skill.mkdir()
+        (bad_skill / "SKILL.md").write_text(
+            "---\nname: bad-skill\ndescription: A sentence with no branch.\n---\n"
+            "\n# X\n\nSome prose.\n",
+            encoding="utf-8",
+        )
+        _check(
+            skill_trigger_branches(good_skill / "SKILL.md") == []
+            and skill_trigger_branches(bad_skill / "SKILL.md") != [],
+            "a folded trigger description passes and a branchless one is flagged",
+            results,
+        )
+        _check(
+            skill_type_declared(good_skill / "SKILL.md") == []
+            and skill_type_declared(bad_skill / "SKILL.md") != [],
+            "a declared skill type passes and a missing one is flagged",
+            results,
+        )
+
+        pack = work / "ref-pack"
+        refs = pack / "references"
+        refs.mkdir(parents=True)
+        (refs / "orphan.md").write_text("orphan", encoding="utf-8")
+        (pack / "empty").mkdir()
+        skill = pack / "SKILL.md"
+        skill.write_text(
+            "---\nname: ref-pack\ndescription: d\n---\n\n# X\n\n"
+            "Read references/orphan.md.\n",
+            encoding="utf-8",
+        )
+        _check(references_index(skill) == [], "a referenced file passes", results)
+        (refs / "stray.md").write_text("stray", encoding="utf-8")
+        _check(
+            references_index(skill) != [],
+            "an unreferenced references file is flagged",
+            results,
+        )
+        _check(
+            no_empty_dirs(skill) != [], "an empty package directory is flagged", results
+        )
+        (pack / "empty" / "placeholder.md").write_text("x", encoding="utf-8")
+        _check(no_empty_dirs(skill) == [], "a filled directory passes", results)
+
+        scripts = pack / "scripts"
+        scripts.mkdir()
+        (scripts / "good.py").write_text("import json\n", encoding="utf-8")
+        (scripts / "bad.py").write_text("import numpy\n", encoding="utf-8")
+        imports = script_stdlib_only(skill)
+        _check(
+            any("bad.py" in item for item in imports)
+            and not any("good.py" in item for item in imports),
+            "third-party imports are flagged while stdlib passes",
+            results,
+        )
+
         fake = work / "fake.png"
         fake.write_bytes(b"not a png")
         _check(png_integrity(fake) != [], "a non-PNG is flagged", results)
@@ -558,7 +801,9 @@ def self_check() -> int:
         )
 
     failed = [label for ok, label in results if not ok]
-    print(f"skill-draft self-check: {len(results) - len(failed)}/{len(results)} passed")
+    print(
+        f"skill-inspect self-check: {len(results) - len(failed)}/{len(results)} passed"
+    )
     return 1 if failed else 0
 
 

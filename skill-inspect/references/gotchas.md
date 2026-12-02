@@ -1,6 +1,6 @@
 # Gotchas
 
-One entry per thing the gate or its tools have surprised us with, in the order
+One entry per thing the audit engine or its tools have surprised us with, in the order
 they were found. Read this before touching a script, a config file, or a gate
 result that does not make sense; add a line as soon as a new one shows up.
 
@@ -136,3 +136,19 @@ result that does not make sense; add a line as soon as a new one shows up.
   step's tool must accept the type's suffixes (`markdown hands .md to ruff,
   which only accepts .py`). Markdown content belongs to `rumdl`; `ruff` only
   ever sees `.py`.
+- **A read-only audit still has two ways to write.** `--fix` is the obvious
+  one: it runs every repair step in the rules table before re-verifying. The
+  quiet one is `--run-selfchecks`: several packages' self-check scripts create
+  temporary files or rewrite their own README. The default audit runs neither;
+  both flags require approval because an audit that mutates its subject cannot
+  be used to decide what to fix.
+- **A folded YAML description is one string, not many lines.** Scoop packages
+  write `description: >` followed by indented lines, so a checker that only
+  reads the rest of the `description:` line sees a single `>` and reports a
+  missing trigger branch. `_description_text()` folds the indented lines until
+  the next top-level key; the trigger check uses that, not the raw line.
+- **Static self-check shape and a live self-check run are different checks.**
+  Without `--run-selfchecks` the engine verifies that a registered script has
+  a failure primitive, a `__main__` guard, and no syntax errors, but it does
+  not execute it. A green static audit therefore says "this script can fail",
+  not "this script passed". Say which one the report means.

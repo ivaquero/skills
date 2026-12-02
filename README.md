@@ -57,23 +57,23 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 下面的例子都用各 skill 自己的触发词。凡是封装了 CLI 的 skill，也会给出它将要构造的调用形式——很多时候，知道一个精确调用的形状比知道触发词更有用。
 
-### skill-draft
+### skill-inspect
 
-触发词：*create a skill、new skill、write SKILL.md、save this workflow as a skill、edit a skill、validate a skill package、add a file type to the gate。*
+触发词：*audit skill、inspect skill、review a skill package、check SKILL.md、skill compliance、审核 skill、检查 skill、校验 skill 包、审查 SKILL.md、skill 合规。*
 
 ```text
-把我刚才做的事整理成一个 skill。
+审核一下 media-merge 这个 skill，把不合格的地方列出来。
 ```
 
 ```text
-建一个"旋转 PDF 页面"的 skill，然后对它跑一遍门禁。
+把 skills 仓库里所有 skill 都查一遍，先别改文件。
 ```
 
 ```text
-把 .toml 加进门禁的规则表，用 taplo。
+我批准了 references 死链那一条，按这项修一下再复测。
 ```
 
-第三条是扩展路径：新增一种文件类型通常只需编辑 `scripts/file-types.json` 一处，不必改代码，而这个 skill 知道这一点。
+第三条是修复路径：默认只读，只有明确指出要修的那一条才会带 `--fix` 执行，修完再跑一遍只读审核。
 
 ### media-merge
 
@@ -273,7 +273,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 
 | 分组         | Skill                                     | 一句话                                 | 设计                                     |
 | :----------- | :---------------------------------------- | :------------------------------------- | :--------------------------------------- |
-| 工具         | [`skill-draft`](#skill-draft)             | 构建 skill 包，并为其中每个文件设门禁  | [设计](docs/design.md#skill-draft)       |
+| 工具         | [`skill-inspect`](#skill-inspect)         | 构建 skill 包，并为其中每个文件设门禁  | [设计](docs/design.md#skill-inspect)     |
 | 工具         | [`media-merge`](#media-merge)             | 音视频拼接：先出表再问，按组最省地合并 | [设计](docs/design.md#media-merge)       |
 | 工具         | [`svg2drawio`](#svg2drawio)               | SVG 转 draw.io：内嵌与重建两条工序     | [设计](docs/design.md#svg2drawio)        |
 | 工具         | [`typ2drawio`](#typ2drawio)               | Typst 讲义批量生成 draw.io 思维导图    | [设计](docs/design.md#typ2drawio)        |

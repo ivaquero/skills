@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "comment": "skill-draft rules table. Add a file type = add a block to types; package_checks are builtin checks that ignore suffix and cover the whole package. Paths given on the command line are appended to each command by the engine.",
+  "comment": "skill-inspect rules table. Add a file type = add a block to types; package_checks are builtin checks that ignore suffix and cover the whole package. Paths given on the command line are appended to each command by the engine.",
   "tools": {
     "ruff": { "suffixes": [".py"] },
     "ty": { "suffixes": [".py"] },
@@ -30,6 +30,9 @@
   },
   "package_checks": [
     { "check": "no-local-paths" },
+    { "check": "references-index", "only": ["SKILL.md"] },
+    { "check": "no-empty-dirs", "only": ["SKILL.md"] },
+    { "check": "script-stdlib-only", "only": ["SKILL.md"] },
     { "check": "package-selfcheck", "only": ["SKILL.md"] }
   ],
   "types": [
@@ -53,7 +56,11 @@
       "id": "markdown",
       "label": "Markdown",
       "suffixes": [".md"],
-      "builtins": [{ "check": "skill-frontmatter", "only": ["SKILL.md"] }],
+      "builtins": [
+        { "check": "skill-frontmatter", "only": ["SKILL.md"] },
+        { "check": "skill-trigger-branches", "only": ["SKILL.md"] },
+        { "check": "skill-type-declared", "only": ["SKILL.md"] }
+      ],
       "fix": [
         ["rumdl", "check", "--no-cache", "--deny-config-warnings", "--fix"],
         ["rumdl", "fmt", "--no-cache", "--deny-config-warnings"]

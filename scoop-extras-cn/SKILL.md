@@ -74,7 +74,7 @@ Every example below is relative to the package root.
 - **Never add a `.json` file to this package.** The recipe catalog is data,
   not a manifest, hence `assets/recipes.jsonc`; keep its content strict JSON,
   because the name dodges the CI manifest gate rather than licensing
-  comments (`json-parse` in skill-draft would reject those). The "Gotchas" section has
+  comments (`json-parse` in skill-inspect would reject those). The "Gotchas" section has
   the mechanism.
 - **README is controlled**: each summary table's header is exactly three
   columns and a missing section skips the sync with an explanation.

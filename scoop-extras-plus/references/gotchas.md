@@ -12,7 +12,7 @@ a line as soon as a new one shows up -- this is where the density is.
   Action: keep data in `assets/recipes.jsonc` (or a `.py` module). The suffix is
   the whole point -- `*.json` does not match `.jsonc` -- and the content stays
   strict JSON, since the rename dodges the gate rather than licensing comments
-  (`json-parse` in skill-draft would reject those).
+  (`json-parse` in skill-inspect would reject those).
 - **The installed bucket outranks the cwd.**
   Symptom: run the script from inside a different checkout of this bucket, pass
   no `--repo`, and the manifest lands in the installed copy.

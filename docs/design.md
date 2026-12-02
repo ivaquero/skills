@@ -10,48 +10,47 @@
 
 ## 工具
 
-### skill-draft
+### skill-inspect
 
-把一段工作流或一块领域知识变成 Skill 包，并让其中每个文件在**落盘之前**就通过质量门禁。
+审核已有 Skill 包，逐条给出带证据的结论；默认不改文件，只有用户点头的那一条才进入修复。
 
-铁律是「门禁不过，文件就不算完成」，且每次写入后立刻重跑门禁。一条命令驱动全部：
+只读审核与显式修复分成两条命令：
 
 ```bash
-python <this skill dir>/scripts/verify.py <file-or-dir>...
+python <this skill dir>/scripts/verify.py <package-or-file>...      # 只读审核
+python <this skill dir>/scripts/verify.py --fix <approved-package>  # 只修已批准项
 ```
 
-每种文件类型都走三段式流水线——内置检查、修复、复核——复核阶段必须退出码为零。当前覆盖范围：
+默认只跑内置检查与复核工具，不跑修复阶段。`--run-selfchecks` 才执行包内自检，因为有些自检会写文件；`--list` 列规则表与工具可用性。退出码 `0` 干净、`1` 有发现、`2` 引擎或规则表坏了。复核工具的覆盖范围：
 
-| 类型                       | 工具                          |
-| :------------------------- | :---------------------------- |
-| `.py`                      | ruff + ty，外加进程内语法编译 |
-| `.md`                      | rumdl                         |
-| `.json` / `.jsonc`         | 解析校验                      |
-| `.ts` / `.js` 系           | oxlint + oxfmt                |
-| `.css` / `.scss` / `.less` | oxfmt                         |
-| `.png`                     | oxipng + chunk/CRC 完整性复检 |
+| 类型                       | 工具                             |
+| :------------------------- | :------------------------------- |
+| `.py`                      | ruff + ty，外加进程内语法编译    |
+| `.md`                      | rumdl                            |
+| `.json` / `.jsonc`         | 解析校验                         |
+| `.ts` / `.js` 系           | oxlint + oxfmt                   |
+| `.css` / `.scss` / `.less` | oxfmt                            |
+| `.png`                     | chunk / CRC 完整性复检，不跑压缩 |
 
 新增文件类型通常只需改 `scripts/file-types.json`，无需改代码；进程内检查写进 `scripts/checkers.py`。整个包只用 Python 标准库，因此任何机器上都能跑。
 
-包级另有一道独立的 `package` 规则：`no-local-paths` 与 `package-selfcheck`。后者动态发现包内 `scripts/` 下的自检入口，用当前解释器起子进程，把包内往返自检接进门禁——门禁跑 ruff / ty / rumdl，包内自检跑配方、题库、文档与代码的一致性，两者过去互不覆盖。它只在门禁指向整包或整个仓库时触发，单文件门禁不触发。`python <this skill dir>/scripts/verify.py --list` 只读列规则表；**完整门禁的修复阶段会写盘**，复核前别把它的输出当成只读结论。
+包级检查包括 `no-local-paths`、`references-index`（`references/` 无死文件）、`no-empty-dirs`、`script-stdlib-only` 和 `package-selfcheck`。后者默认只做静态形态检查——能失败、有 `__main__` 守卫、没有语法错误；只有 `--run-selfchecks` 才用当前解释器起子进程执行它们。静态绿不等于跑过，报告里必须说清是哪一种。`SKILL.md` 的 `Gotchas` 记录了真实调试过的坑：为什么 `oxlint` 需要 `--deny-warnings`、为什么 `oxipng` 的退出码不可信、为什么折叠的 YAML 描述骗得过只看一行的检查器。
 
-`SKILL.md` 里还有一节很长的 `Gotchas`，记录了那些花了真实调试时间的坑——为什么 `oxlint` 需要 `--deny-warnings`、为什么 `oxipng` 的退出码不可信、为什么 `.jsonc` 这个后缀有时是刻意为之而非拼错。
-
-流程如下，回跳门禁的那一环画在它真正发生的位置：
+流程如下，修复只在批准之后发生：
 
 ```mermaid
 flowchart TD
-    A["1 敲定身份：name、description、调用方式"] --> B["2 敲定骨架：SKILL.md、scripts、references、assets"]
-    B --> C["3 写文件"]
-    C --> D["4 逐个文件过门禁"]
-    D --> S1["内置检查"] --> S2["修复，退出码忽略"] --> S3["复核，必须全零"]
-    S3 --> E{"门禁退出码"}
-    E -->|0| F["5 用最小样例真跑一次入口脚本"]
-    E -->|1| G["残留问题：手改，或工具已把结果写回磁盘"]
-    E -->|2| H["门禁或规则表自身坏了"]
-    G --> D
-    H --> D
-    F --> I["6 汇报：文件 / 残留问题 / 门禁退出码"]
+    A["1 定范围：包路径，默认当前仓库全部"] --> B["2 只读审核：内置检查 + 复核工具"]
+    B --> C{"退出码"}
+    C -->|0| D["3 人工判读脚本判不了的硬规则"]
+    C -->|1| E["记录 FAIL / WARN 与证据"]
+    C -->|2| F["引擎或规则表坏了，先修引擎"]
+    E --> D
+    D --> G["4 写报告：包 / 检查 / 结论 / 证据 / 动作"]
+    G --> H{"用户逐项批准"}
+    H -->|批准| I["5 仅对批准项跑 --fix"]
+    H -->|不批准| J["到此结束，不动文件"]
+    I --> K["6 只读复测，报告前后退出码"]
 ```
 
 ### media-merge
@@ -467,19 +466,19 @@ flowchart TD
 python scripts/selfcheck.py                # 多数包：身份、文档指针、样例往返
 python scripts/sm_selftest.py              # Scoop 系：完整自检
 python scripts/check_style.py --selfcheck  # project-tex：脚本与规则表双向核对
-python scripts/verify.py .                 # skill-draft：逐文件门禁 + 包内自检
+python skill-inspect/scripts/verify.py .   # skill-inspect：只读审核，默认不写盘
 ```
 
 这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`project-tex` 的规则表必须与代码逐字相符，`project-py` / `project-typ` 的清单与规则对账）、针对真实 bucket 的往返序列化、README 同步幂等，以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
 
-门禁指向整包或整个仓库时，`package-selfcheck` 会把上列自检一起跑掉；单文件门禁不触发它。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排——Scoop 三包的自检要求 README 汇总表逐字节往返，盲目统一列宽会把它改坏。
+`package-selfcheck` 在只读审核里只查这些脚本的形态；加 `--run-selfchecks` 才真正执行，且指向整包或整个仓库时才触发。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排——Scoop 三包的自检要求 README 汇总表逐字节往返，盲目统一列宽会把它改坏。
 
-想只读核对：`python skill-draft/scripts/verify.py --list` 列门禁规则表，`python tools/parity_check.py` 核对外发 fork（Scoop 三个桶）的同源脚本有没有漂移，外加一层文档层比对：同一族 `SKILL.md` 的节骨架与 `references/` 索引必须一致，只差措辞不算漂移，少一节或漏索引一段就算。完整门禁的修复阶段会写盘，别把它当只读检查。
+想只读核对：`python skill-inspect/scripts/verify.py --list` 列审核规则表，`python tools/parity_check.py` 核对外发 fork（Scoop 三个桶）的同源脚本有没有漂移，外加一层文档层比对：同一族 `SKILL.md` 的节骨架与 `references/` 索引必须一致，只差措辞不算漂移，少一节或漏索引一段就算。审核默认只读；`--fix` 会写盘，`--run-selfchecks` 也可能写盘，两者都要用户先批准。
 
 ### 动手编辑前值得知道的三条约定
 
 **绝不要给 Scoop 系 skill 添加 `.json` 数据文件。** bucket CI 会把仓库里每个*变更过的* `.json` 都拿去按 Scoop 的 manifest schema 校验——而且是全仓库范围的，因为变更文件列表忽略了它的路径过滤。skill 里一个非 manifest 的 `.json` 就会让 CI 变红。这就是配方目录以 `assets/recipes.jsonc` 交付的原因：`.jsonc` 后缀是刻意的规避，而其内容保持严格 JSON，不使用注释。
 
-**绝不要把机器本地绝对路径写进 skill。** 包会被复制和移植，硬编码路径在复制的那一刻就变错。引用 skill 自身用 `<this skill dir>` 占位符，引用家目录用 `~`，工具与环境位置一律运行时解析。`skill-draft` 的 `no-local-paths` 检查为此兜底。
+**绝不要把机器本地绝对路径写进 skill。** 包会被复制和移植，硬编码路径在复制的那一刻就变错。引用 skill 自身用 `<this skill dir>` 占位符，引用家目录用 `~`，工具与环境位置一律运行时解析。`skill-inspect` 的 `no-local-paths` 检查为此兜底。
 
 **不要把多个异常交给 `ruff format` 去改写。** 在 Python 3.14 下，它会把 `except (A, B):` 变成 PEP 758 的裸形式 `except A, B:`，那只有 3.14+ 能解析；`except (A, B) as e:` 也不是退路，它会触发 F841，autofix 删掉 `as` 后格式化又改回裸形式。统一拆成独立 `except` 子句，并用 `ast.parse(src, feature_version=(3, 13))` 复核全仓可解析性。门禁的修复阶段会写盘，所以这不是理论风险。

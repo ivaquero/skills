@@ -12,7 +12,7 @@ a line as soon as a new one shows up -- this is where the density is.
   Action: keep data in `assets/recipes.jsonc` (or a `.py` module). The suffix is
   the whole point -- `*.json` does not match `.jsonc` -- and the content stays
   strict JSON, since the rename dodges the gate rather than licensing comments
-  (`json-parse` in skill-draft would reject those).
+  (`json-parse` in skill-inspect would reject those).
 - **A resolved `$Scoop` path anywhere fails the self-check.**
   Symptom: `sm_selftest.py` reports a literal `<drive>:\...\buckets\...`.
   Cause: the environment is read on every run precisely so that one package

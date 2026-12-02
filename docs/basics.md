@@ -2,7 +2,7 @@
 
 本文件只回答两个问题：**为什么这么做**、**什么算合格**。
 
-具体怎么做不在这里——骨架怎么搭、质量门怎么跑，见 `skill-draft`；正文怎么写给 agent 看，见 `writing-for-agents`。三份文件分工明确，不互相复制。
+具体怎么做不在这里——骨架怎么搭见 `skill-creator`，已有包怎么审见 `skill-inspect`；正文怎么写给 agent 看，见 `writing-for-agents`。三份文件分工明确，不互相复制。
 
 ## 怎么读这份文件
 
@@ -78,7 +78,7 @@
 4. **frontmatter 只写 `name` 和 `description`。** 不要 `title`（会被规则当成文档标题，把正文的一级标题降级），不要展示用字段，不要版本号。
    例外的方向是单向的：只有**宿主自己写进去的状态位**可以留，当前是 `agent_created` 与
    `disable-model-invocation` —— 它们是平台记的账，不是你补的信息。名单的唯一真源是
-   `skill-draft/scripts/checkers.py` 的 `ALLOWED_FRONTMATTER_KEYS`；`project-py`、`project-typ`
+   `skill-inspect/scripts/checkers.py` 的 `ALLOWED_FRONTMATTER_KEYS`；`project-py`、`project-typ`
    的自检各带一份同源副本，增删要三处一起改。
 5. **`name` 必须等于目录名。** 不等就不加载。
 

@@ -57,23 +57,23 @@ None of these skills needs an explicit command to fire. None declares `disable-m
 
 The examples below use each skill's own trigger words. Where a skill wraps a CLI, the invocation it will build is shown too, since knowing the shape of an exact call is often more useful than knowing the trigger phrase.
 
-### skill-draft
+### skill-inspect
 
-Triggers: *create a skill, new skill, write SKILL.md, save this workflow as a skill, edit a skill, validate a skill package, add a file type to the gate.*
+Triggers: *audit skill, inspect skill, review a skill package, check SKILL.md, skill compliance.*
 
 ```text
-Walk through what I just did and save it as a skill.
+Audit the media-merge skill and list every finding.
 ```
 
 ```text
-Create a skill for rotating PDF pages, then run the gate on it.
+Inspect every skill in this repo, but do not change any files yet.
 ```
 
 ```text
-Add .toml to the gate's rules table, for taplo.
+I approve the dead references finding; fix just that one and re-audit.
 ```
 
-The third one is the extension path: adding a file type normally means editing `scripts/file-types.json` alone, with no code change, and the skill knows that.
+The third one is the repair path: the default run is read-only, `--fix` runs only for a finding the user has explicitly approved, and the read-only audit runs again afterwards.
 
 ### media-merge
 
@@ -273,7 +273,7 @@ Five defects, one deterministic script each: dangling polylines, anchor projecti
 
 | Group               | Skill                                     | One line                                                  | Design                                        |
 | :------------------ | :---------------------------------------- | :-------------------------------------------------------- | :-------------------------------------------- |
-| Tooling             | [`skill-draft`](#skill-draft)             | Build a skill package and gate every file in it           | [Design](docs/design.en.md#skill-draft)       |
+| Tooling             | [`skill-inspect`](#skill-inspect)         | Audit an existing skill, report first, fix on approval    | [Design](docs/design.en.md#skill-inspect)     |
 | Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan | [Design](docs/design.en.md#media-merge)       |
 | Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io: embed, or rebuild                         | [Design](docs/design.en.md#svg2drawio)        |
 | Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                       | [Design](docs/design.en.md#typ2drawio)        |

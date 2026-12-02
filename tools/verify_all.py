@@ -38,7 +38,7 @@ LINT_TARGETS = (
     "project-py",
     "project-tex",
     "project-typ",
-    "skill-draft",
+    "skill-inspect",
     "svg2drawio",
     "typ2drawio",
     "scoop-main-plus",

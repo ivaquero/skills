@@ -26,14 +26,14 @@
 `ruff` / `ty` 也各有几条落在它身上。这不在本轮范围，等它落定后再跑一次即可。
 
 仍超 5000 token 软门槛的只剩 2 个，且各自写了篇幅说明：`project-typ` 8.8k、`project-py` 5.8k。
-`skill-draft`（3.2k）与三个 scoop 包（3.7k–4.2k）已回到门槛内。
+`skill-inspect`（原 `skill-draft`，3.2k）与三个 scoop 包（3.7k–4.2k）已回到门槛内。
 
 已验证、别改坏的部分：
 
 - `project-typ` 的篇幅说明是「不拆」的范文：逐节说清这一节为什么必须留在正文。
 - `drawio2vsdx` 的八步工序每条带可判定的完成标准，`rsvg-convert` / `magick` 缺失有回退。
 - `media-merge` 的「第一轮只出表、等用户点头」是真闸口，脚本层把 `--run` 与预览分开。
-- `skill-draft` 的规则表与 `checkers.py` 双源结构（`file-types.json` 加数据即可扩类型）不要改回硬编码。
+- `skill-inspect` 的规则表与 `checkers.py` 双源结构（`file-types.json` 加数据即可扩类型）不要改回硬编码；它现在是只读审核引擎，`--fix` 才走修复阶段。
 - 新加的 doc-parity 只比节骨架与 `references/` 索引，**不比措辞**，少一节或漏索引一段才算漂移。
   记录在 `DOC_DIVERGENCES` / `REF_DIVERGENCES` 里的例外每次运行都会打印。
 - 分歧台账现在只剩三条，每条都写了「为什么不能直接统一」：`E012`/`E013` 是 main-plus 独有的两条 checkver

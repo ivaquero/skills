@@ -10,48 +10,47 @@ Sections: [Tooling](#tooling) · [Project conventions](#project-conventions) · 
 
 ## Tooling
 
-### skill-draft
+### skill-inspect
 
-Turn a workflow or a piece of domain knowledge into a Skill package, and make every file in it pass a quality gate **before it lands on disk**.
+Audit an existing Skill package, give every finding with evidence, and change nothing until the user names the item to fix.
 
-The iron rule is that a file is not done until the gate passes, and the gate is re-run immediately after every write. One command drives everything:
+Read-only audit and explicit repair are two separate commands:
 
 ```bash
-python <this skill dir>/scripts/verify.py <file-or-dir>...
+python <this skill dir>/scripts/verify.py <package-or-file>...      # read-only audit
+python <this skill dir>/scripts/verify.py --fix <approved-package>  # repair approved items only
 ```
 
-Every file type gets a three-stage pipeline — builtin check, repair, verify — and the verify stage must exit zero. Coverage today:
+The default run covers builtin checks and verify-stage tools; repair steps are skipped. `--run-selfchecks` executes package self-checks because some of them write files; `--list` prints the rules table and tool availability. Exit codes: `0` clean, `1` findings, `2` the engine or rules table is broken. Verify-stage coverage:
 
-| Type                       | Tools                                         |
-| :------------------------- | :-------------------------------------------- |
-| `.py`                      | ruff + ty, plus in-process syntax compilation |
-| `.md`                      | rumdl                                         |
-| `.json` / `.jsonc`         | parse validation                              |
-| `.ts` / `.js` family       | oxlint + oxfmt                                |
-| `.css` / `.scss` / `.less` | oxfmt                                         |
-| `.png`                     | oxipng + a chunk/CRC integrity recheck        |
+| Type                       | Tools                                          |
+| :------------------------- | :--------------------------------------------- |
+| `.py`                      | ruff + ty, plus in-process syntax compilation  |
+| `.md`                      | rumdl                                          |
+| `.json` / `.jsonc`         | parse validation                               |
+| `.ts` / `.js` family       | oxlint + oxfmt                                 |
+| `.css` / `.scss` / `.less` | oxfmt                                          |
+| `.png`                     | chunk / CRC recheck only, no compression pass  |
 
 Adding a file type normally means editing `scripts/file-types.json` only, with no code change; in-process checks go into `scripts/checkers.py`. The package uses the Python standard library and nothing else, so it runs on any machine.
 
-There is also a package-level `package` rule: `no-local-paths` plus `package-selfcheck`. The latter discovers the self-check entry points under a package's `scripts/`, runs them as child processes on the current interpreter, and pulls the package's round-trip checks into the gate — the gate runs ruff / ty / rumdl, while the self-checks enforce recipe, question-bank and docs ↔ code consistency, and until now neither covered the other. It fires only when the gate is aimed at a whole package or the whole repo, not at a single file. `python <this skill dir>/scripts/verify.py --list` prints the rules table read-only; **a full gate writes to disk during its repair stage**, so do not read its output as a read-only verdict.
+Package checks are `no-local-paths`, `references-index` (no dead files under `references/`), `no-empty-dirs`, `script-stdlib-only`, and `package-selfcheck`. By default the last one inspects self-check scripts statically — can they fail, do they have a `__main__` guard, do they parse — and only `--run-selfchecks` runs them as child processes on the current interpreter. A static green is not a live pass; the report must say which one it means. The `Gotchas` section records the traps that cost real debugging time: why `oxlint` needs `--deny-warnings`, why `oxipng`'s exit code cannot be trusted, and why a folded YAML description fools a checker that reads only one line.
 
-`SKILL.md` also carries a long `Gotchas` section recording the traps that cost real debugging time — why `oxlint` needs `--deny-warnings`, why `oxipng`'s exit code cannot be trusted, why a `.jsonc` name is sometimes deliberate rather than a typo.
-
-The flow, with the loop back into the gate drawn where it really happens:
+The flow, with repair taking place only after approval:
 
 ```mermaid
 flowchart TD
-    A["1 Fix the identity: name, description, invocation"] --> B["2 Fix the skeleton: SKILL.md, scripts, references, assets"]
-    B --> C["3 Write the files"]
-    C --> D["4 Gate each file"]
-    D --> S1["builtin check"] --> S2["repair, exit code ignored"] --> S3["verify, must be all zero"]
-    S3 --> E{"gate exit code"}
-    E -->|0| F["5 Run the entry script once, on a real sample"]
-    E -->|1| G["Residual problem: fix by hand, or the tool already rewrote the file"]
-    E -->|2| H["The gate or the rules table itself is broken"]
-    G --> D
-    H --> D
-    F --> I["6 Report: file / residual problems / exit code"]
+    A["1 Fix the scope: package paths, all repo packages by default"] --> B["2 Read-only audit: builtin checks + verify tools"]
+    B --> C{"exit code"}
+    C -->|0| D["3 Judge the hard rules a script cannot see"]
+    C -->|1| E["Record FAIL / WARN with evidence"]
+    C -->|2| F["Engine or rules table is broken; fix that first"]
+    E --> D
+    D --> G["4 Report: package / check / verdict / evidence / action"]
+    G --> H{"User approves item by item"}
+    H -->|approved| I["5 Run --fix on approved items only"]
+    H -->|not approved| J["Stop here, change nothing"]
+    I --> K["6 Re-audit read-only and report both exit codes"]
 ```
 
 ### media-merge
@@ -463,19 +462,19 @@ Each skill validates itself offline:
 python scripts/selfcheck.py                # most packages: identity, doc pointers, round trip
 python scripts/sm_selftest.py              # Scoop skills: full self-check
 python scripts/check_style.py --selfcheck  # project-tex: script ↔ rule table, both ways
-python scripts/verify.py .                 # skill-draft: gate every file + package self-checks
+python skill-inspect/scripts/verify.py .   # skill-inspect: read-only audit, no writes by default
 ```
 
 The self-checks are not decoration. They enforce recipe ↔ builder coverage both ways, docs ↔ code consistency (`project-tex`'s rule table must match the code word for word, and `project-py` / `project-typ` reconcile their own checklists against the rules), round-trip serialization against the real bucket, README sync idempotence, and, in every package, the rules that `SKILL.md`'s `name` equals the directory name and that every file it references really exists.
 
-When the gate is aimed at a whole package or the whole repo, `package-selfcheck` runs the checks above along with it; a single-file gate does not. Column widths in `docs/*.md` are the only hard rule for tables; those in a package's `references/` are diagnosed but never reflowed — the three Scoop self-checks require byte-identical README round trips, and a blanket reformat would break them.
+In a read-only audit `package-selfcheck` inspects the shape of those scripts only; `--run-selfchecks` actually executes them, and only when the target is a whole package or the whole repo. Column widths in `docs/*.md` are the only hard rule for tables; those in a package's `references/` are diagnosed but never reflowed — the three Scoop self-checks require byte-identical README round trips, and a blanket reformat would break them.
 
-For a read-only check: `python skill-draft/scripts/verify.py --list` prints the gate's rules table, and `python tools/parity_check.py` checks that the shared scripts across the Scoop forks have not drifted, and that each family's `SKILL.md` keeps the same section skeleton and `references/` index: wording may differ, a missing section or a dropped index entry may not. A full gate writes to disk during repair, so it is not a read-only check.
+For a read-only check: `python skill-inspect/scripts/verify.py --list` prints the audit rules table, and `python tools/parity_check.py` checks that the shared scripts across the Scoop forks have not drifted, and that each family's `SKILL.md` keeps the same section skeleton and `references/` index: wording may differ, a missing section or a dropped index entry may not. An audit is read-only by default; `--fix` writes to disk, and `--run-selfchecks` may do so too, so both need prior approval.
 
 ### Three conventions worth knowing before you edit
 
 **Never add a `.json` data file to a Scoop skill.** The bucket CI validates every *changed* `.json` in the repository against Scoop's manifest schema — repo-wide, because the changed-file listing ignores its path filter. A non-manifest `.json` inside a skill turns CI red. That is why the recipe catalog ships as `assets/recipes.jsonc`: the `.jsonc` name is a deliberate dodge, and its content stays strict JSON rather than using comments.
 
-**Never write a machine-local absolute path into a skill.** Packages get copied and ported, and a hard-coded path becomes wrong the moment it is copied. Refer to the skill itself with the `<this skill dir>` placeholder and to the home directory with `~`, and resolve tool and environment locations at run time. `skill-draft`'s `no-local-paths` check backstops this.
+**Never write a machine-local absolute path into a skill.** Packages get copied and ported, and a hard-coded path becomes wrong the moment it is copied. Refer to the skill itself with the `<this skill dir>` placeholder and to the home directory with `~`, and resolve tool and environment locations at run time. `skill-inspect`'s `no-local-paths` check backstops this.
 
 **Do not leave a multi-exception clause for `ruff format` to rewrite.** On Python 3.14 it turns `except (A, B):` into the PEP 758 bare form `except A, B:`, which only 3.14+ can parse. `except (A, B) as e:` is no escape either: it trips F841, the autofix drops `as`, and formatting rewrites it back to the bare form. Split the exceptions into separate `except` clauses and verify the repo with `ast.parse(src, feature_version=(3, 13))`. The gate's repair stage writes to disk, so this is not a theoretical risk.

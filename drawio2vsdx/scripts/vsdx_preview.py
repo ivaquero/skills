@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ruff: noqa: B023, PLW1510, S314, UP031
-# 门控内联抑制（skill-draft 约定）：解析对象是本包自己生成的本地 .drawio/.vsdx，
+# 门控内联抑制（skill-inspect 约定）：解析对象是本包自己生成的本地 .drawio/.vsdx，
 # 不是不可信网络输入；包内只用标准库、不能安装 defusedxml，故 S314 不适用。
 # 以下规则按各文件实际命中情况精确列出；逐项改写会引入行为漂移。
 # 逐项改写会引入行为漂移。完整理由见 references/contract.md 第 8 节。

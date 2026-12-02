@@ -66,7 +66,7 @@ Every example below is relative to the package root.
   non-manifest `.json` here therefore turns CI red. The recipe catalog is data,
   not a manifest, hence `assets/recipes.jsonc`: `*.json` does not match
   `.jsonc`. Keep the content strict JSON, because the name dodges the gate
-  rather than licensing comments (`json-parse` in skill-draft would reject
+  rather than licensing comments (`json-parse` in skill-inspect would reject
   those). The CI mechanism is in the "Gotchas" section.
 - **README is controlled**: the header must be exactly the three columns
   `App / Auto-Update ? / Note`, and a missing section skips the sync with an

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""skill-draft gate engine: read the sibling file-types.json, group by suffix, fix and re-verify.
+"""skill-inspect audit engine: read the sibling rules table, check files, repair only on request.
 
-Usage: python verify.py [--list] <file-or-dir>...
-Exit codes: 0 = no residual problems after auto-fix; 1 = residual problems;
-2 = the gate itself or the rules table failed.
+Usage: python verify.py [--list] [--fix] [--run-selfchecks] <file-or-dir>...
+Exit codes: 0 = no residual problems; 1 = findings to report;
+2 = the engine itself or the rules table failed.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -76,13 +77,23 @@ class TypeRule:
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="verify.py",
-        description="skill-draft gate: fix and re-verify skill files using file-types.json.",
+        description="skill-inspect audit: check skill files; repair only with --fix.",
     )
     parser.add_argument("paths", nargs="*", help="files or directories to check")
     parser.add_argument(
         "--list",
         action="store_true",
         help="print the rules table and tool availability, then exit",
+    )
+    parser.add_argument(
+        "--fix",
+        action="store_true",
+        help="run repair steps, then re-verify (only after a finding is approved)",
+    )
+    parser.add_argument(
+        "--run-selfchecks",
+        action="store_true",
+        help="execute package self-checks, which may write files (needs approval)",
     )
     return parser.parse_args(argv)
 
@@ -347,18 +358,25 @@ def run_group(
     tool_paths: dict[str, str],
     tool_specs: dict[str, ToolSpec],
     checkers: dict[str, Checker],
+    fix: bool,
 ) -> tuple[list[str], list[str]]:
-    """Fix and re-verify one file type: returns (residual problems, suspected rules-table errors)."""
+    """Check one file type; repair first only when fix is True.
+
+    Returns (residual problems, suspected rules-table errors).
+    """
     residual = collect_builtin_problems(rule, files, checkers)
-    before = sum(path.stat().st_size for path in files) if rule.report_savings else 0
-    for step in rule.fix:
-        code, out = run(build_cmd(step, files))
-        if code != 0:
-            detail = _indent(out) if out else "(no output)"
-            residual.append(
-                f"{' '.join(step)} fix failed (exit {code})\n{DETAIL_INDENT}{detail}"
-            )
-            return residual, []
+    before = (
+        sum(path.stat().st_size for path in files) if fix and rule.report_savings else 0
+    )
+    if fix:
+        for step in rule.fix:
+            code, out = run(build_cmd(step, files))
+            if code != 0:
+                detail = _indent(out) if out else "(no output)"
+                residual.append(
+                    f"{' '.join(step)} fix failed (exit {code})\n{DETAIL_INDENT}{detail}"
+                )
+                return residual, []
     config_errors: list[str] = []
     for step in rule.verify:
         code, out = run(build_cmd(step, files))
@@ -374,13 +392,17 @@ def run_group(
         residual.append(f"{' '.join(step)} (exit {code})\n{DETAIL_INDENT}{detail}")
     missing = [path for path in files if not path.exists()]
     if missing:
-        residual.append(f"fix 后文件消失: {', '.join(str(path) for path in missing)}")
+        residual.append(
+            f"files disappeared after the repair step: "
+            f"{', '.join(str(path) for path in missing)}"
+        )
         return residual, config_errors
-    after = sum(path.stat().st_size for path in files)
-    note = _savings_note(before, after) if rule.report_savings else ""
+    after = sum(path.stat().st_size for path in files) if fix else 0
+    note = _savings_note(before, after) if fix and rule.report_savings else ""
     bad = len(residual) + len(config_errors)
-    status = "OK" if not bad else f"{bad} to fix"
-    print(f"{rule.label}: {len(files)} file(s): {status}{note}")
+    status = "OK" if not bad else f"{bad} finding(s)"
+    mode = "repaired" if fix else "audit"
+    print(f"{rule.label}: {len(files)} file(s) [{mode}]: {status}{note}")
     for item in config_errors:
         print(f"{INDENT}!! {item}")
     for item in residual:
@@ -451,6 +473,7 @@ def main(argv: Sequence[str]) -> int:
     try:
         args = parse_args(argv)
         rules, tool_specs, package_checks = load_rules(RULES_PATH)
+        os.environ["SKILL_INSPECT_RUN_SELFCHECKS"] = "1" if args.run_selfchecks else "0"
         if args.list:
             print_matrix(rules, tool_specs, package_checks)
             return 0
@@ -478,12 +501,17 @@ def main(argv: Sequence[str]) -> int:
         )
         tool_paths = resolve_tools(needed)
     except GateError as exc:
-        print(f"Gate cannot run: {exc}")
+        print(f"Audit engine cannot run: {exc}")
         return 2
 
+    mode = "repair" if args.fix else "audit"
+    print(
+        f"Mode: {mode}"
+        + (" (package self-checks enabled)" if args.run_selfchecks else "")
+    )
     print(f"Tools: {tool_banner(tool_paths, needed)}")
     if package_problems:
-        print(f"Package checks: {len(package_problems)} to fix")
+        print(f"Package checks: {len(package_problems)} finding(s)")
         for item in package_problems:
             print(INDENT + item)
     residual: list[str] = list(package_problems)
@@ -492,7 +520,7 @@ def main(argv: Sequence[str]) -> int:
         if not group:
             continue
         group_residual, group_config = run_group(
-            rule, group, tool_paths, tool_specs, checkers
+            rule, group, tool_paths, tool_specs, checkers, args.fix
         )
         residual += group_residual
         config_errors += group_config
@@ -510,9 +538,10 @@ def main(argv: Sequence[str]) -> int:
         print(f"Rules table has problems: {len(config_errors)}")
         return 2
     if residual:
-        print(f"Gate failed: {len(residual)} to fix")
+        print(f"Audit found {len(residual)} problem(s)")
         return 1
-    print(f"Gate passed: all {len(files)} files clean (after the gate's auto-fixes)")
+    tail = " after repair" if args.fix else " (read-only audit)"
+    print(f"Audit clean: all {len(files)} files passed{tail}")
     return 0
 
 
