@@ -23,14 +23,14 @@ python <this skill dir>/scripts/verify.py --fix <approved-package>  # repair app
 
 The default run covers builtin checks and verify-stage tools; repair steps are skipped. `--run-selfchecks` executes package self-checks because some of them write files; `--list` prints the rules table and tool availability. Exit codes: `0` clean, `1` findings, `2` the engine or rules table is broken. Verify-stage coverage:
 
-| Type                       | Tools                                          |
-| :------------------------- | :--------------------------------------------- |
-| `.py`                      | ruff + ty, plus in-process syntax compilation  |
-| `.md`                      | rumdl                                          |
-| `.json` / `.jsonc`         | parse validation                               |
-| `.ts` / `.js` family       | oxlint + oxfmt                                 |
-| `.css` / `.scss` / `.less` | oxfmt                                          |
-| `.png`                     | chunk / CRC recheck only, no compression pass  |
+| Type                       | Tools                                         |
+| :------------------------- | :-------------------------------------------- |
+| `.py`                      | ruff + ty, plus in-process syntax compilation |
+| `.md`                      | rumdl                                         |
+| `.json` / `.jsonc`         | parse validation                              |
+| `.ts` / `.js` family       | oxlint + oxfmt                                |
+| `.css` / `.scss` / `.less` | oxfmt                                         |
+| `.png`                     | chunk / CRC recheck only, no compression pass |
 
 Adding a file type normally means editing `scripts/file-types.json` only, with no code change; in-process checks go into `scripts/checkers.py`. The package uses the Python standard library and nothing else, so it runs on any machine.
 
@@ -303,7 +303,7 @@ The checker is worth a note on its own: it reads Markdown as well as `.tex`, ext
 Rules for writing and editing Typst lecture decks.
 
 - **Check the packages before writing a helper.** Before defining any custom function, search `qooklet`, `touying-quick` and `theorion` for an existing implementation — most layout needs (tables, code blocks, callouts, equation numbering, figure references) are already solved, and re-implementing them produces inconsistent typography.
-- **All external content lives in files, never inlined.** Code goes to `python/`, `blender/` or `cv40examples/` and comes back through `read()`; images go to `images/` and are wrapped in `figure(image(...), caption: none)`; data goes to `data/`, preferably as CSV, and feeds `tableq(data, k)`. Paths are always relative to the repository root.
+- **All external content lives in files, never inlined.** Code goes to `python/`, `blender/` or `exercises/` and comes back through `read()`; images go to `images/` and are wrapped in `figure(image(...), caption: none)`; data goes to `data/`, preferably as CSV, and feeds `tableq(data, k)`. Paths are always relative to the repository root.
 - **Layout.** Fixed-height two-column blocks use `columns()` with an explicit `#colbreak()` between the panes, each pane wrapped in its own `#[ … ]` — dropping the `#colbreak()` silently changes the layout, because `columns()` is flowing rather than positioned.
 - **Prose is not to be chopped up.** Long Chinese sentences stay intact; clause breaks use commas and semicolons, not periods.
 - **Don't show the PDF.** Compiling is for verification only. Report the conclusion — whether it built, which line failed, which pages `slide_qa.py` flagged — instead of pushing a PDF into the user's editor.
@@ -322,7 +322,7 @@ flowchart TD
     B -->|no| G
     E --> G["Everything external lands in a file"]
     F --> G
-    G --> H["Code to python/ blender/ cv40examples/, pulled back with read()"]
+    G --> H["Code to python/ blender/ exercises/, pulled back with read()"]
     G --> I["Images to images/, wrapped in figure(image(...), caption: none)"]
     G --> J["Data to data/, CSV first, feeding tableq(data, n)"]
     H --> K["typstyle; restore CRLF when the file was CRLF"]

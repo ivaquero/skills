@@ -289,7 +289,7 @@ rumdl check <this skill dir>/
 - **`ruff format` 会无条件把 CRLF 换成 LF，`--check` 的退出码因此骗人。**
   现象：`ruff format --check` 对一批文件报 `would be reformatted`，落盘后 `git diff` 却是整文件重写
   （每个 hunk 只有行尾变化）；对写完的临时副本再比对，行内容一模一样。
-  原因：`ruff format` 规范化行尾 —— 存量仓库里 `python/`、`blender/`、`cv40examples/` 大量文件是 CRLF。
+  原因：`ruff format` 规范化行尾 —— 存量仓库里 `python/`、`blender/`、`exercises/` 大量文件是 CRLF。
   对策：判断「内容是否已格式化」**不看 `--check` 退出码**：把文件复制到临时目录跑 `ruff format`，
   再按行比对（`splitlines()` 不看行尾），无差异即为已格式化；确认原文件确需落盘时，
   写回后要把换行还原（`write_text(..., newline="\r\n")`），否则整文件 diff。

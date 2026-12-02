@@ -54,14 +54,14 @@ agent_created: true
 | 内容 | 存放目录 | 引入方式 |
 | --- | --- | --- |
 | 课件演示用的 Python 脚本 | `python/` | `read("python/xxx.py")` |
-| 教材配套示例脚本 | `cv40examples/<主题>/` | `read("cv40examples/<主题>/xxx.py")` |
+| 教材配套示例脚本 | `exercises/<主题>/` | `read("exercises/<主题>/xxx.py")` |
 | Blender 脚本（bpy 合成数据） | `blender/` | `read("blender/xxx.py")` |
 | 工具/维护脚本（非课件内容） | `code/` | 一般不在课件里展示 |
 
 `python/` 与 `blender/` 的文件按 `vNN_主题.py` 命名（如 `v01_3_pixel.py`、`v04_blender_morphology.py`），
 与对应章节号对齐。
 
-`cv40examples/` 是教材配套示例，**只保留「主题目录一层」**（`cv40examples/<主题>/<文件>`，不再有更深的嵌套）；
+`exercises/` 是教材配套示例，**只保留「主题目录一层」**（`exercises/<主题>/<文件>`，不再有更深的嵌套）；
 新增示例脚本时按此层级放，不要再建节目录。这些脚本换个目录就取不到图，原因与调用方式见「踩坑点」。
 
 三种写法，按场合选：
@@ -225,7 +225,7 @@ agent_created: true
   #[
     #set text(size: 12pt)
     #set par(leading: 0.62em)
-    #code(read("cv40examples/06_object_counting/ex6.7_threshold_binary.py"))
+    #code(read("exercises/06_object_counting/ex6.7_threshold_binary.py"))
   ]
   #colbreak()
 
@@ -418,7 +418,7 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
   现象二：`ruff format --stdin-filename x.py -` 喂 CRLF 文本，输出行数从 40 涨到 70，全是插进来的空行，误报「format 有差异」。
   原因：ruff 对 stdin 按 `\n` 切行，行尾残留的 `\r` 被当作内容。
   对策：喂进去之前先 `.replace("\r\n","\n")`，新旧两侧同样处理再比。
-- **`cv40examples/` 的脚本只能经 `code/run_example.py` 跑。**
+- **`exercises/` 的脚本只能经 `code/run_example.py` 跑。**
   现象：从别的目录直接调用示例脚本，找不到图。
   原因：这些脚本自身用相对路径 `../../images/…` 取图，依赖 `code/run_example.py` 的
   `os.chdir(script.parent)`。

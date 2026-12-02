@@ -307,7 +307,7 @@ flowchart TD
 编写与修改 Typst 课件的规则。
 
 - **写辅助函数之前先查包。** 在定义任何自定义函数之前，先去 `qooklet`、`touying-quick` 和 `theorion` 里找现成实现——多数版式需求（表格、代码块、提示框、公式编号、图表引用）都已被解决，重造一遍只会带来不一致的排版。
-- **所有外部内容都落在文件里，绝不内联。** 代码放到 `python/`、`blender/` 或 `cv40examples/`，再通过 `read()` 引入；图片放到 `images/`，并用 `figure(image(...), caption: none)` 包起来；数据放到 `data/`，尽量用 CSV，供 `tableq(data, k)` 使用。路径一律相对于仓库根目录。
+- **所有外部内容都落在文件里，绝不内联。** 代码放到 `python/`、`blender/` 或 `exercises/`，再通过 `read()` 引入；图片放到 `images/`，并用 `figure(image(...), caption: none)` 包起来；数据放到 `data/`，尽量用 CSV，供 `tableq(data, k)` 使用。路径一律相对于仓库根目录。
 - **版式。** 定高两栏用 `columns()` 并在两栏之间显式写 `#colbreak()`，每栏各自包在 `#[ … ]` 里——漏掉 `#colbreak()` 会静默改变版式，因为 `columns()` 是流式的而非定位式的。
 - **散文不许切碎。** 中文长句保持完整，断句用逗号和分号，不用句号。
 - **不要展示 PDF。** 编译只用于验证。报告结论——是否构建成功、哪一行失败、`slide_qa.py` 标记了哪几页——而不是把 PDF 推到用户编辑器里。
@@ -326,7 +326,7 @@ flowchart TD
     B -->|不需要| G
     E --> G["所有外部内容都落成文件"]
     F --> G
-    G --> H["代码放 python/ blender/ cv40examples/，用 read() 取回"]
+    G --> H["代码放 python/ blender/ exercises/，用 read() 取回"]
     G --> I["图片放 images/，用 figure(image(...), caption: none) 包住"]
     G --> J["数据放 data/，CSV 优先，喂给 tableq(data, n)"]
     H --> K["跑 typstyle；原本是 CRLF 的要还原换行"]
