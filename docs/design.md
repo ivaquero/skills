@@ -154,6 +154,33 @@ flowchart TD
     D --> E["6 报告：cells、单元数、文字可编辑性"]
 ```
 
+原 `drawio-repair` 已并入本包，成为「转换完但几何被弄坏」的下游工序：线断成几十段、斜着穿框、框比字宽出两三倍。诊断先于动手，`diag.py` 一次给出六组指标，每项绑定一个只做一件事的脚本，"这条线该不该动"由计数归零回答，不靠肉眼：
+
+```bash
+python <this skill dir>/scripts/diag.py --src a.drawio --right 8700
+python <this skill dir>/scripts/render.py --src before.drawio --compare after.drawio --out cmp.png
+python <this skill dir>/scripts/selfcheck.py
+```
+
+```mermaid
+flowchart TD
+    A["7 diag：六组指标，先说清有哪几种病、各多少条"] --> S1["结构：fix_bare_edges 把断口串回路径"]
+    S1 --> S2["锚点：fix_anchors 去 perimeter 标记、写精确分数、框内端点沿线裁边"]
+    S2 --> S3["走向：fix_ortho 插拐点，短段改吸附，迭代 2~3 轮到 to rewrite 归零"]
+    S3 -->|"版式必须排在走向之后"| S4["版式：fix_width 收窄，fix_height 加高，fix_labels 按 SVG 证据改居中"]
+    S4 --> S5["图层：fix_zorder 只挪文档顺序，不动坐标"]
+    S5 --> V2["9 render：左旧右新并排，整图缩略加两处 1.5 倍局部"]
+    V2 --> C{"五查：cell 集合不变、几何数字可解释、幂等、不穿无关框、遮挡关系对得上"}
+    C -->|"不过"| S1
+    C -->|"过"| R["交付：改了哪几条、依据、哪些没动及原因"]
+```
+
+顺序固定为结构 → 锚点 → 走向 → 版式 → 图层，理由只有一条：**改框尺寸会移动锚点**。宽高放到最后，否则刚拉直的边会被下一次收窄重新拉斜；图层排最末，因为它一个坐标都不动，只问「到这一步为止的几何里，哪些本该被框盖住」。
+
+三处「看着是病、其实是意图」的形态决定了全部默认参数：7 个折点、相邻只差 2–4px 的密集短段是圆角采样，不是斜段；同宽同 x 等距纵排的框是表格式图例，收窄会把它拆散；自环边常是婚姻或继承线的一段，直角化会把 V 顶点从别的边的接头上挪开，因此 `fix_ortho.py` 默认跳过。
+
+写回一律字节级：只替换命中 cell 的那一个属性或折点数组，行尾与缩进都不动。改用 `ElementTree` 重排会让 diff 爆成整文件，universal newline 还会顺手把 CRLF 翻成 LF。修复侧的实测细节在 `references/repair-quirks.md`，验收清单与阈值在 `references/repair-verification.md`。
+
 ### typ2drawio
 
 把一批 `vNN-*.typ` 讲义按固定版式批量生成为可编辑的 `mxGraphModel` .drawio：中心只写章名，四个扇区照 `references/layout.md` 的几何与配色排布，先修知识点只从教案 docx 取。有 docx 目录时产物编号取 docx 文件名，否则取讲义的 `NN`。
@@ -196,37 +223,6 @@ flowchart TD
     D -->|不合格| B
     D -->|通过| E["5 反向渲染抽查"]
     E --> F["交付"]
-```
-
-### drawio-repair
-
-修 `svg2drawio` 反推出来的 `.drawio`：文件画得出来，但几何在转换时被弄坏了——线断成几十段、斜着穿框、框比字宽出两三倍。
-
-诊断先于动手。`diag.py` 一次给出六组指标，每一项绑定一个只做一件事的脚本，于是「这条线该不该动」不靠肉眼，而靠计数归零：
-
-```bash
-python <this skill dir>/scripts/diag.py --src a.drawio --right 8700
-python <this skill dir>/scripts/render.py --src before.drawio --compare after.drawio --out cmp.png
-python <this skill dir>/scripts/selfcheck.py
-```
-
-顺序固定为结构 → 锚点 → 走向 → 版式 → 图层，理由只有一条：**改框尺寸会移动锚点**。宽高放到最后，否则刚拉直的边会被下一次收窄重新拉斜；图层排最末，因为它一个坐标都不动，只问「到这一步为止的几何里，哪些本该被框盖住」。
-
-三处「看着是病、其实是意图」的形态决定了全部默认参数：7 个折点、相邻只差 2–4px 的密集短段是圆角采样，不是斜段；同宽同 x 等距纵排的框是表格式图例，收窄会把它拆散；自环边常是婚姻或继承线的一段，直角化会把 V 顶点从别的边的接头上挪开，因此 `fix_ortho.py` 默认跳过。
-
-写回一律字节级：只替换命中 cell 的那一个属性或折点数组，行尾与缩进都不动。改用 `ElementTree` 重排会让 diff 爆成整文件，universal newline 还会顺手把 CRLF 翻成 LF。
-
-```mermaid
-flowchart TD
-    A["1 diag：六组指标，先说清有哪几种病、各多少条"] --> S1["结构：fix_bare_edges 把断口串回路径"]
-    S1 --> S2["锚点：fix_anchors 去 perimeter 标记、写精确分数、框内端点沿线裁边"]
-    S2 --> S3["走向：fix_ortho 插拐点，短段改吸附，迭代 2~3 轮到 to rewrite 归零"]
-    S3 -->|"版式必须排在走向之后"| S4["版式：fix_width 收窄，fix_height 加高，fix_labels 按 SVG 证据改居中"]
-    S4 --> S5["图层：fix_zorder 只挪文档顺序，不动坐标"]
-    S5 --> V["2 render：左旧右新并排，整图缩略加两处 1.5 倍局部"]
-    V --> C{"五查：cell 集合不变、几何数字可解释、幂等、不穿无关框、遮挡关系对得上"}
-    C -->|"不过"| S1
-    C -->|"过"| R["3 交付：改了哪几条、依据、哪些没动及原因"]
 ```
 
 ## 项目规范

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """One-command self-check for the svg2drawio skill package.
 
-Four groups of checks, all offline and standard-library only:
+Five groups of checks, all offline and standard-library only:
 
 1. package consistency - ``name`` matches the directory, every path the docs
-   promise exists, documented CLI flags exist in the converters;
+   promise exists, every script and reference is named in SKILL.md, documented
+   CLI flags exist in the converters;
 2. round trip over real data - convert ``assets/sample.svg`` (embedded-shape
    pipeline) and re-parse the result, asserting the invariants that the draw.io
    renderer actually cares about (no semicolons inside a style value, group
@@ -15,7 +16,10 @@ Four groups of checks, all offline and standard-library only:
    rebuilt chart: blank glyph read as a space, every edge carrying ``edge="1"``
    plus explicit arrow flags, single waypoint kept, dash converted through the
    stroke width, document order equal to z-order;
-4. baseline comparison - cell and unit counts against ``assets/baseline.json``.
+4. baseline comparison - cell and unit counts against ``assets/baseline.json``;
+5. repair pipeline (the former drawio-repair package) - every script starts,
+   and the seven fixes run round trip on ``assets/sample.drawio`` with the
+   defect gone, the cell set unchanged and a second pass making no changes.
 
 Usage:
     python scripts/selfcheck.py            # exit 0 = all green
@@ -26,6 +30,7 @@ import importlib.util
 import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -115,6 +120,27 @@ def check_doc_paths():
         "doc paths",
         not missing,
         f"{len(refs)} referenced, missing: {', '.join(missing) or 'none'}",
+    )
+
+
+def check_all_named():
+    """Every script and reference must be named in SKILL.md (one-way index)."""
+    body = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+    scripts = sorted(
+        p.name for p in HERE.glob("*.py") if f"scripts/{p.name}" not in body
+    )
+    refs = sorted(
+        p.name
+        for p in (ROOT / "references").glob("*.md")
+        if f"references/{p.name}" not in body
+    )
+    missing = [f"scripts/{n}" for n in scripts] + [f"references/{n}" for n in refs]
+    return record(
+        "all named",
+        not missing,
+        f"{len(list(HERE.glob('*.py')))} scripts + "
+        f"{len(list((ROOT / 'references').glob('*.md')))} refs, "
+        f"missing: {', '.join(missing) or 'none'}",
     )
 
 
@@ -447,6 +473,146 @@ def check_determinism(tmp):
 
 
 # --------------------------------------------------------------------------
+# 5. repair pipeline (formerly drawio-repair)
+# --------------------------------------------------------------------------
+REPAIR_SCRIPTS = (
+    "diag.py",
+    "fix_anchors.py",
+    "fix_bare_edges.py",
+    "fix_height.py",
+    "fix_labels.py",
+    "fix_ortho.py",
+    "fix_width.py",
+    "fix_zorder.py",
+    "render.py",
+)
+
+
+def repair_run(script, *args):
+    return subprocess.run(
+        [sys.executable, str(HERE / script), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def repair_cells(path):
+    return {c.get("id") or "": c for c in ET.parse(path).iter("mxCell")}  # noqa: S314
+
+
+def check_repair_help():
+    bad = []
+    for name in REPAIR_SCRIPTS:
+        proc = repair_run(name, "--help")
+        if proc.returncode != 0:
+            bad.append(name)
+    return record("repair help", not bad, "; ".join(bad) or f"{len(REPAIR_SCRIPTS)} ok")
+
+
+def check_repair_sample(tmp):
+    sample = ROOT / "assets" / "sample.drawio"
+    if not sample.is_file():
+        return record("repair sample", False, "assets/sample.drawio missing")
+    work = Path(tmp)
+    base = work / "s0.drawio"
+    base.write_bytes(sample.read_bytes())
+    before = repair_cells(base)
+
+    proc = repair_run("diag.py", "--src", str(base))
+    ok = proc.returncode == 0 and "bare edges" in proc.stdout
+    if not record("repair diag.py", ok, "bare edges metric"):
+        return False
+
+    width = work / "s1.drawio"
+    proc = repair_run("fix_width.py", "--src", str(base), "--out", str(width))
+    step = repair_cells(width) if width.exists() else {}
+    ok = proc.returncode == 0 and bool(step)
+    if not record("repair fix_width.py", ok, "parseable output"):
+        return False
+    wide = step["wide"].find("mxGeometry")
+    got = float(wide.get("width") or 0) if wide is not None else 0.0
+    record("repair width narrowed", got < 300, f"width={got}")
+    record("repair width cells", set(step) == set(before), "cell set unchanged")
+
+    tall = work / "s1h.drawio"
+    proc = repair_run("fix_height.py", "--src", str(base), "--out", str(tall))
+    step = repair_cells(tall) if tall.exists() else {}
+    ok = proc.returncode == 0 and bool(step)
+    if not record("repair fix_height.py", ok, "parseable output"):
+        return False
+    geom = step["talltext"].find("mxGeometry")
+    got = float(geom.get("height") or 0) if geom is not None else 0.0
+    top = float(geom.get("y") or 0) if geom is not None else 0.0
+    record("repair height grown", got > 32, f"height={got}")
+    record("repair height centre", top < 520, f"y={top}")
+    record("repair height cells", set(step) == set(before), "cell set unchanged")
+    again = repair_run("fix_height.py", "--src", str(tall), "--dry-run")
+    record(
+        "repair height idempotent",
+        "growable                      0" in again.stdout,
+        "",
+    )
+
+    ortho = work / "s2.drawio"
+    proc = repair_run("fix_ortho.py", "--src", str(width), "--out", str(ortho))
+    if not record("repair fix_ortho.py", proc.returncode == 0, ""):
+        return False
+    geom = repair_cells(ortho)["slanted"].find("mxGeometry")
+    arr = geom.find("Array") if geom is not None else None
+    record(
+        "repair waypoint added",
+        arr is not None and len(arr.findall("mxPoint")) >= 1,
+        "",
+    )
+    again = repair_run("fix_ortho.py", "--src", str(ortho), "--dry-run")
+    record("repair ortho idempotent", "to rewrite 0" in again.stdout, "")
+
+    anchors = work / "s3.drawio"
+    proc = repair_run("fix_anchors.py", "--src", str(ortho), "--out", str(anchors))
+    if not record("repair fix_anchors.py", proc.returncode == 0, ""):
+        return False
+    style = repair_cells(anchors)["perimeter"].get("style") or ""
+    record("repair perimeter dropped", "exitPerimeter" not in style, "")
+
+    labels = work / "s4.drawio"
+    proc = repair_run("fix_labels.py", "--src", str(anchors), "--out", str(labels))
+    if not record("repair fix_labels.py", proc.returncode == 0, ""):
+        return False
+    style = repair_cells(labels)["label"].get("style") or ""
+    record(
+        "repair label centred",
+        "align=center" in style and "spacingLeft" not in style,
+        "",
+    )
+
+    bare = work / "s5.drawio"
+    proc = repair_run("fix_bare_edges.py", "--src", str(labels), "--out", str(bare))
+    if not record("repair fix_bare_edges.py", proc.returncode == 0, ""):
+        return False
+    cell = repair_cells(bare)["bare"]
+    record("repair bare joined", bool(cell.get("source") and cell.get("target")), "")
+
+    zorder = work / "s5z.drawio"
+    proc = repair_run("fix_zorder.py", "--src", str(bare), "--out", str(zorder))
+    if not record("repair fix_zorder.py", proc.returncode == 0, ""):
+        return False
+    ids = [c.get("id") for c in ET.parse(zorder).iter("mxCell")]  # noqa: S314
+    record(
+        "repair zorder moved",
+        ids.index("zorder") < ids.index("zbox"),
+        str(ids[-4:]),
+    )
+    again = repair_run("fix_zorder.py", "--src", str(zorder), "--dry-run")
+    record("repair zorder idempotent", "moved 0" in again.stdout, "")
+
+    repeat = work / "s6.drawio"
+    proc = repair_run("fix_width.py", "--src", str(bare), "--out", str(repeat))
+    record("repair width idempotent", "candidates 0" in proc.stdout, "")
+    return True
+
+
+# --------------------------------------------------------------------------
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         dest, converter = convert_sample(tmp)
@@ -456,6 +622,7 @@ def main():
         page_matrix = mod.parse_transform(g.get("transform") if g is not None else "")
         check_identity()
         check_doc_paths()
+        check_all_named()
         check_cli_docs()
         check_structure(cells)
         check_group_relative(cells)
@@ -471,6 +638,9 @@ def main():
         check_outline_structure(o_cells, o_seq)
         check_outline_baseline(o_stats, o_seq)
         check_outline_determinism(tmp)
+
+        check_repair_help()
+        check_repair_sample(tmp)
 
     width = max(len(n) for n, _, _ in results)
     failed = 0

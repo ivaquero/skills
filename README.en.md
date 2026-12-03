@@ -215,7 +215,7 @@ The first exercises the four-column README and the Chinese display-name column t
 
 ### svg2drawio
 
-Triggers: *SVG to draw.io, convert to drawio, .drawio file, Edraw to drawio, eddx to drawio, batch SVG conversion, PDF to SVG to drawio, glyph reconstruction, svg2drawio, plus the Chinese terms for converting diagrams and inferring glyphs.*
+Triggers: *SVG to draw.io, convert to drawio, .drawio file, Edraw to drawio, eddx to drawio, batch SVG conversion, PDF to SVG to drawio, glyph reconstruction, repair drawio, drawio edges wrong, edges not orthogonal, line cuts across a box, nodes too wide, text not centred, text overflow, svg2drawio leftovers, plus the Chinese terms for converting diagrams and inferring glyphs.*
 
 ```text
 Convert this Edraw SVG to draw.io, keeping the text editable.
@@ -225,7 +225,11 @@ Convert this Edraw SVG to draw.io, keeping the text editable.
 These SVGs came from a PDF; probe them first, then pick the pipeline.
 ```
 
-One question separates the two pipelines: does the SVG contain real `<text>` elements? If yes, graphics are embedded per unit and the text is pulled out into editable cells; if not, glyphs are decoded first and the boxes, connectors and labels are rebuilt as native objects.
+```text
+The right half of this drawio has diagonal edges where they should bend at right angles. Fix it.
+```
+
+One question separates the two pipelines: does the SVG contain real `<text>` elements? If yes, graphics are embedded per unit and the text is pulled out into editable cells; if not, glyphs are decoded first and the boxes, connectors and labels are rebuilt as native objects. Drawings that render but have broken geometry are repaired in the order diagnose, anchors, routing, layout, z-order, accepted by a side-by-side render and an idempotency re-run.
 
 ### typ2drawio
 
@@ -255,30 +259,15 @@ One shape in the vsdx is wrong; find the rule, then fix it.
 
 The OPC package is generated in pure Python. Static verification and reverse-render spot checks always come as a pair, and the shape-geometry regression stops a one-line fix from breaking the rest of the batch.
 
-### drawio-repair
-
-Triggers: *repair drawio, drawio edges wrong, edges not orthogonal, line cuts across a box, nodes too wide, text not centred, drawio layout, svg2drawio leftovers, plus the Chinese terms for repairing connections and box widths.*
-
-```text
-The right half of this drawio has diagonal edges where they should bend at right angles. Fix it.
-```
-
-```text
-These boxes are far wider than their text; tighten them up.
-```
-
-Five defects, one deterministic script each: dangling polylines, anchor projection, edge routing, box width, label alignment. The order is fixed — structure, anchors, routing, layout — because narrowing a box moves its anchors. Acceptance relies on a side-by-side self-render and an idempotency re-run.
-
 ## Contents
 
 | Group               | Skill                                     | One line                                                  | Design                                        |
 | :------------------ | :---------------------------------------- | :-------------------------------------------------------- | :-------------------------------------------- |
 | Tooling             | [`skill-inspect`](#skill-inspect)         | Audit an existing skill, report first, fix on approval    | [Design](docs/design.en.md#skill-inspect)     |
 | Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan | [Design](docs/design.en.md#media-merge)       |
-| Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io: embed, or rebuild                         | [Design](docs/design.en.md#svg2drawio)        |
+| Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io, then repair the reverse-engineered output | [Design](docs/design.en.md#svg2drawio)        |
 | Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                       | [Design](docs/design.en.md#typ2drawio)        |
 | Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks              | [Design](docs/design.en.md#drawio2vsdx)       |
-| Tooling             | [`drawio-repair`](#drawio-repair)         | Repair edges and layout of svg2drawio output              | [Design](docs/design.en.md#drawio-repair)     |
 | Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty           | [Design](docs/design.en.md#project-py)        |
 | Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation              | [Design](docs/design.en.md#project-tex)       |
 | Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile             | [Design](docs/design.en.md#project-typ)       |

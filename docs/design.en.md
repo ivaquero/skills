@@ -150,6 +150,33 @@ flowchart TD
     D --> E["6 report: cells, unit counts, what stays editable"]
 ```
 
+The former `drawio-repair` is now the downstream stage of this package: a diagram that renders but whose geometry was damaged in transit — lines broken into dozens of stubs, edges cutting diagonally across boxes, boxes two or three times wider than their text. Diagnosis comes before touching anything. `diag.py` reports six metrics at once, and each one is bound to a script that does exactly one thing, so "should this edge move" is answered by a count reaching zero rather than by eye:
+
+```bash
+python <this skill dir>/scripts/diag.py --src a.drawio --right 8700
+python <this skill dir>/scripts/render.py --src before.drawio --compare after.drawio --out cmp.png
+python <this skill dir>/scripts/selfcheck.py
+```
+
+```mermaid
+flowchart TD
+    A["7 diag: six metrics, then name the defects and their counts"] --> S1["Structure: fix_bare_edges re-joins the gaps"]
+    S1 --> S2["Anchors: fix_anchors drops perimeter flags, writes exact fractions, trims to the box edge"]
+    S2 --> S3["Routing: fix_ortho adds waypoints, short spans snap, iterated to a zero rewrite count"]
+    S3 -->|"layout must follow routing"| S4["Layout: fix_width, then fix_height, then fix_labels on SVG evidence"]
+    S4 --> S5["Z-order: fix_zorder moves document order only, never coordinates"]
+    S5 --> V2["9 render: old and new side by side, whole-page thumbnail plus two 1.5x crops"]
+    V2 --> C{"Five checks: cell set unchanged, geometry numbers explained, idempotent, no crossing, occlusion matches"}
+    C -->|"fails"| S1
+    C -->|"passes"| R["Deliver: which cells changed, on what evidence, what was left alone and why"]
+```
+
+The order is fixed at structure → anchors → routing → layout → z-order, for one reason: **resizing a box moves its anchors**. Width and height go last, or freshly straightened edges are pulled back into diagonals; z-order comes after everything, because it moves no coordinate and only asks which of the geometry so far should have been covered by a box.
+
+Three shapes that look like defects but are intent set every default: a run of seven waypoints 2–4 px apart is a rounded-corner sample, not a slanted segment; a grid of boxes sharing one width and one x is a table-style legend, and narrowing it takes the table apart; a self-loop is usually one leg of a marriage or inheritance line, and forcing it orthogonal moves the V vertex off the junction it shares with another edge, so `fix_ortho.py` skips those by default.
+
+Writes are byte-level: only the one attribute or waypoint array of the matched cell is replaced, and neither line endings nor indentation move. Re-serialising with `ElementTree` blows the diff up to the whole file, and universal newlines quietly turn CRLF into LF. Measured details live in `references/repair-quirks.md`; the acceptance checklist and thresholds live in `references/repair-verification.md`.
+
 ### typ2drawio
 
 Turns a batch of `vNN-*.typ` lecture notes into editable `mxGraphModel` .drawio files with a fixed layout: the centre carries only the chapter name, the four sectors follow the geometry and palette in `references/layout.md`, and prerequisite topics come solely from the lesson docx. With a docx directory the output numbers come from docx filenames; otherwise they come from the lecture `NN`.
@@ -192,37 +219,6 @@ flowchart TD
     D -->|rejected| B
     D -->|passed| E["5 Reverse-render spot check"]
     E --> F["Deliver"]
-```
-
-### drawio-repair
-
-Repairs the `.drawio` files that `svg2drawio` reverse-engineered: they render, but their geometry was damaged in transit — lines broken into dozens of stubs, edges cutting diagonally across boxes, boxes two or three times wider than their text.
-
-Diagnosis comes before touching anything. `diag.py` reports six metrics at once, and each one is bound to a script that does exactly one thing, so "should this edge move" is answered by a count reaching zero rather than by eye:
-
-```bash
-python <this skill dir>/scripts/diag.py --src a.drawio --right 8700
-python <this skill dir>/scripts/render.py --src before.drawio --compare after.drawio --out cmp.png
-python <this skill dir>/scripts/selfcheck.py
-```
-
-The order is fixed at structure → anchors → routing → layout → z-order, for one reason: **resizing a box moves its anchors**. Width and height go last, or freshly straightened edges are pulled back into diagonals; z-order comes after everything, because it moves no coordinate and only asks which of the geometry so far should have been covered by a box.
-
-Three shapes that look like defects but are intent set every default: a run of seven waypoints 2–4 px apart is a rounded-corner sample, not a slanted segment; a grid of boxes sharing one width and one x is a table-style legend, and narrowing it takes the table apart; a self-loop is usually one leg of a marriage or inheritance line, and forcing it orthogonal moves the V vertex off the junction it shares with another edge, so `fix_ortho.py` skips those by default.
-
-Writes are byte-level: only the one attribute or waypoint array of the matched cell is replaced, and neither line endings nor indentation move. Re-serialising with `ElementTree` blows the diff up to the whole file, and universal newlines quietly turn CRLF into LF.
-
-```mermaid
-flowchart TD
-    A["1 diag: six metrics, then name the defects and their counts"] --> S1["Structure: fix_bare_edges re-joins the gaps"]
-    S1 --> S2["Anchors: fix_anchors drops perimeter flags, writes exact fractions, trims to the box edge"]
-    S2 --> S3["Routing: fix_ortho adds waypoints, short spans snap, iterated to a zero rewrite count"]
-    S3 -->|"layout must follow routing"| S4["Layout: fix_width, then fix_height, then fix_labels on SVG evidence"]
-    S4 --> S5["Z-order: fix_zorder moves document order only, never coordinates"]
-    S5 --> V["2 render: old and new side by side, whole-page thumbnail plus two 1.5x crops"]
-    V --> C{"Five checks: cell set unchanged, geometry numbers explained, idempotent, no crossing, occlusion matches"}
-    C -->|"fails"| S1
-    C -->|"passes"| R["3 Report: which cells changed, on what evidence, what was left alone and why"]
 ```
 
 ## Project conventions

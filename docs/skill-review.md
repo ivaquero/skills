@@ -16,14 +16,13 @@
 | `ruff check` / `ty check`        | 0 / 0                                                             |
 | `ruff format --check`            | 47 个文件已格式化                                                 |
 | `rumdl check` / `fmt --check`    | 56 个文件 0 问题 / 0                                              |
-| 包自检                           | 13/14 退出码 0（`drawio-repair` 见下）                            |
+| 包自检                           | 14/14 退出码 0                                                    |
 | `tools/parity_check.py`          | 0 失败、3 处已登记分歧（理由均写明边界）、2 条提示（doc-parity）  |
 | `.workbuddy/tools/eolcheck.py`   | 158 个文件，无非纯行尾、无裸 CR                                   |
 | `.workbuddy/tools/tablecheck.py` | `docs/` 3 份全部对齐；全仓只剩登记在 `RECORDED_MISALIGNED` 的旧表 |
 
-上面的数字核对于本轮改动。唯一例外是并行会话正在写的 `drawio-repair/scripts/fix_zorder.py`：它是未跟踪文件，
-尚未记进该包 `SKILL.md`，所以 `drawio-repair` 自检报 1 项 `FAIL SKILL.md 点名 scripts/fix_zorder.py`，
-`ruff` / `ty` 也各有几条落在它身上。这不在本轮范围，等它落定后再跑一次即可。
+上面的数字核对于本轮改动。原先尚未跟踪的 `fix_zorder.py` 已落定并记进所属包的 `SKILL.md`，
+该例外随之消失；两个 drawio 包现已合并为 `svg2drawio`，自检入口随之改为单一一个。
 
 仍超 5000 token 软门槛的只剩 2 个，且各自写了篇幅说明：`project-typ` 8.8k、`project-py` 5.8k。
 `skill-inspect`（原 `skill-draft`，3.2k）与三个 scoop 包（3.7k–4.2k）已回到门槛内。

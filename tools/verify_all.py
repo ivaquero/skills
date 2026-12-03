@@ -32,7 +32,6 @@ ROOT = Path(__file__).resolve().parent.parent
 # 把那包的回归放出门禁。新包稳定后同样要加进这个清单。
 LINT_TARGETS = (
     "tools",
-    "drawio-repair",
     "drawio2vsdx",
     "media-merge",
     "project-py",
