@@ -51,6 +51,22 @@ CONTAINER = {
 #: 重编码时需要显式指定的编码器（编码器名不一定等于编码名）
 ENCODER = {"mp3": "libmp3lame", "aac": "aac", "flac": "flac"}
 
+#: 视频重编码编码器。目标编码由多数派决定，编码器必须跟着目标编码走；
+#: 写死 libx264 会在多数派是 hevc 时产出 hevc+h264 混编码的坏片。
+VIDEO_ENCODER = {"h264": "libx264", "hevc": "libx265"}
+
+#: hevc 的 level（H.265 表里 93 = 3.1、120 = 4.0），按像素数取够用的一档。
+#: H.265 与 H.264 的 level 数值体系不同，不能共用 guess_level 的 3.1 / 4.0。
+HEVC_LEVELS = [
+    (983_040, 93),   # 3.1，覆盖 1280x720
+    (2_228_224, 120),  # 4.0，覆盖 1920x1080
+    (8_912_896, 150),  # 5.0，覆盖 4K
+]
+
+#: 各编码默认的重编码 preset。hevc 的 slow 在 720p 上比实时慢 20 倍，
+#: 直接用 skill 的 slow 默认值会把 23 分钟素材编成 8 小时。
+VIDEO_PRESET = {"h264": "slow", "hevc": "veryfast"}
+
 MP4_SUFFIX = frozenset({".mp4", ".m4a", ".m4v", ".mov"})
 
 #: 档位缩写，只为在差异行里省宽度
@@ -95,6 +111,9 @@ class Info:
     abitrate: int
     sample_rate: int
     channels: int
+    #: hvcC / avcC 的参数集字节指纹。hevc 的 VPS/SPS/PPS 只在容器头里出现，
+    #: 不像 h264 那样随 IDR 在流内重复，所以 copy 拼接要求它逐字节一致。
+    extradata_hash: str = ""
 
     @property
     def res(self) -> str:
@@ -189,6 +208,8 @@ def probe(path: Path) -> Info:
                 "json",
                 "-show_streams",
                 "-show_format",
+                "-show_data_hash",
+                "sha256",
                 str(path),
             ],
             capture_output=True,
@@ -263,6 +284,7 @@ def probe(path: Path) -> Info:
     return Info(
         path=path,
         kind="video",
+        extradata_hash=str(video.get("extradata_hash", "")),
         vcodec=str(video.get("codec_name", "?")),
         profile=str(video.get("profile", "?")),
         width=_int(video.get("width")),
@@ -326,6 +348,15 @@ def natural_container(codec: str) -> str:
     if codec.startswith("pcm_"):
         return "wav"
     return CONTAINER.get(codec, "mka")
+
+
+def guess_hevc_level(width: int, height: int) -> int:
+    """按像素数估一个够用的 H.265 level（整数形式，93 = 3.1）。"""
+    pixels = width * height
+    for limit, level in HEVC_LEVELS:
+        if pixels <= limit:
+            return level
+    return HEVC_LEVELS[-1][1]
 
 
 def guess_level(width: int, height: int, fps: float) -> str:
@@ -414,14 +445,24 @@ def decide_video_mode(infos: list[Info]) -> str:
 
     音轨也必须一致：`-c copy` 拼接要求同一条轨道里编码相同。只差音轨时若让
     视频段直接 copy，成品会是一条混编码音轨，所以音轨差异一律走 normalize。
+
+    hevc 还要看 hvcC 参数集：VPS/SPS/PPS 只在容器头里出现，不像 h264 那样
+    随 IDR 在流内重复;不同来源的 hevc 即使编码名、分辨率、level 都一样，
+    copy 拼接也会让解码器拿错参数集而报 cu_qp_delta 越界。所以 hevc 必须在
+    extradata_hash 也一致时才允许 copy。
     """
     geometry_same = all(
         _same([getattr(info, field) for info in infos]) for field in GEOMETRY_FIELDS
     )
     audio_same = _same([info.audio_key for info in infos])
-    if geometry_same and audio_same and _same([i.vcodec for i in infos]):
-        return "copy"
-    if geometry_same and audio_same:
+    target = majority(infos, lambda i: i.vcodec) or infos[0].vcodec
+    hevc_hashes = [i.extradata_hash for i in infos if i.vcodec == "hevc"]
+    # 目标编码是 hevc 且参数集不一致时，任何原样拷贝的 hevc 段都会和重编段
+    # 拿不同的 SPS，必须整组重编到同一套参数，encode-minor 也不成立。
+    hevc_mismatch = target == "hevc" and not _same(hevc_hashes)
+    if geometry_same and audio_same and not hevc_mismatch:
+        if _same([i.vcodec for i in infos]):
+            return "copy"
         return "encode-minor"
     return "normalize"
 
@@ -461,20 +502,26 @@ def _x264_profile(info: Info) -> str:
     return "high"
 
 
-def _color_filter(color: str) -> list[str]:
+def _color_filter(color: str, codec: str) -> list[str]:
     """按源色彩空间补 VUI 标记。
 
-    libx264 的 -color_primaries / -color_trc 实测不写 VUI（输出仍是 unknown），
-    h264_metadata 比特流滤镜才真的改 SPS，所以在编码这一步就挂上。
+    libx264 / libx265 的 -color_primaries / -color_trc 实测不写 VUI（输出仍是
+    unknown），metadata 比特流滤镜才真的改 SPS，所以在编码这一步就挂上。
     只处理 bt709：Info 只探测到矩阵（color_space），BT.2020 的传输特性
     可能是 PQ 也可能是 HLG，猜错比不写更糟，所以其余情况原样留空。
     """
     if color != "bt709":
         return []
+    if codec == "hevc":
+        name = "hevc_metadata"
+    elif codec == "h264":
+        name = "h264_metadata"
+    else:
+        return []
     return [
         "-bsf:v",
         (
-            "h264_metadata=colour_primaries=1:transfer_characteristics=1:"
+            f"{name}=colour_primaries=1:transfer_characteristics=1:"
             "matrix_coefficients=1"
         ),
     ]
@@ -608,7 +655,7 @@ def build_video_plan(
     out: Path,
     canvas: str | None,
     crf: int,
-    preset: str,
+    preset: str | None,
     *,
     basis: list[Info] | None = None,
     label: str = "",
@@ -641,7 +688,15 @@ def build_video_plan(
         if info.vcodec == vcodec and (info.width, info.height) == (width, height)
     ]
     tb_den = (track[0] if track else main).tb_den
-    level = guess_level(width, height, float(main.fps))
+    if vcodec == "hevc":
+        level = str(guess_hevc_level(width, height))
+        profile = "main"  # libx265 的 8-bit 4:2:0 档位，与源 Main 对齐
+    else:
+        level = guess_level(width, height, float(main.fps))
+        profile = _x264_profile(main)
+    # hevc 的 slow 在 720p 比实时慢 20 倍，走专门的快速默认；显式 -p 仍优先。
+    if preset is None:
+        preset = VIDEO_PRESET.get(vcodec, "slow")
     audio = _video_audio_target(basis_infos)
     vt = VideoTarget(
         codec=vcodec,
@@ -653,7 +708,7 @@ def build_video_plan(
         tb_den=tb_den,
         pix_fmt=str(main.pix_fmt),
         audio=audio,
-        profile=_x264_profile(main),
+        profile=profile,
     )
 
     if mode == "copy":
@@ -672,6 +727,10 @@ def build_video_plan(
             notes.append("部分文件无音轨，输出改为纯视频（-an）")
         else:
             notes.append(f"音轨统一为 {audio.summary}")
+        if vcodec == "hevc" and not _same(
+            [i.extradata_hash for i in infos if i.vcodec == "hevc"]
+        ):
+            notes.append("hevc 参数集不一致，全部重编以统一 SPS")
         reason = "；".join(notes)
 
     work = _work_dir(out, work_tag)
@@ -680,6 +739,13 @@ def build_video_plan(
 
     encodes: list[list[str]] = []
     entries: list[str] = []
+    # hevc 参数集不一致时，没有任何一段能原样拷贝：拷贝段的 SPS 与重编段
+    # 的不同，解码器会用错参数集。即使某段几何/音轨都等于目标也必须重编。
+    hevc_must_reencode = (
+        mode == "normalize"
+        and vcodec == "hevc"
+        and not _same([i.extradata_hash for i in infos if i.vcodec == "hevc"])
+    )
 
     if mode == "copy":
         entries = [_p(info.path) for info in infos]
@@ -693,7 +759,11 @@ def build_video_plan(
             if mode == "encode-minor" and info.vcodec == vcodec:
                 entries.append(_p(info.path))
                 continue
-            if mode == "normalize" and _conforms(info, vt, vcodec):
+            if (
+                mode == "normalize"
+                and _conforms(info, vt, vcodec)
+                and not hevc_must_reencode
+            ):
                 # 这一段本来就等于目标，重编只会多压一代，直接原样进清单
                 entries.append(_p(info.path))
                 continue
@@ -704,19 +774,20 @@ def build_video_plan(
                 cmd += ["-vf", vf]
             cmd += [
                 "-c:v",
-                "libx264",
+                VIDEO_ENCODER.get(vcodec, "libx264"),
                 "-preset",
                 preset,
                 "-crf",
                 str(crf),
-                "-profile:v",
-                vt.profile,
-                "-level",
-                level,
                 "-pix_fmt",
                 str(main.pix_fmt),
             ]
-            cmd += _color_filter(str(main.color))
+            if vcodec == "h264":
+                cmd += ["-profile:v", vt.profile, "-level", level]
+            else:
+                # x265 用 -level 接受整数 level-idc（93 = 3.1）
+                cmd += ["-level", level]
+            cmd += _color_filter(str(main.color), vcodec)
             if audio is None:
                 cmd += ["-an"]
             else:
@@ -999,6 +1070,16 @@ def _diff_rows(infos: list[Info], kind: str) -> list[tuple[str, list, bool]]:
             ("像素格式", [i.pix_fmt for i in infos], True),
             ("SAR", [i.sar for i in infos], True),
             ("色彩空间", [i.color for i in infos], True),
+            # hevc 的 VPS/SPS/PPS 只在容器头，参数集不同时 copy 拼接必坏
+            (
+                "hevc参数集",
+                [
+                    i.extradata_hash[:12] or "-"
+                    for i in infos
+                    if i.vcodec == "hevc"
+                ],
+                any(i.vcodec == "hevc" for i in infos),
+            ),
             ("音频编码", [i.acodec for i in infos], True),
             ("采样率", [i.sample_rate for i in infos], True),
             ("声道数", [i.channels for i in infos], True),
@@ -1033,9 +1114,10 @@ def _target_text(plan: Plan) -> str:
         width, height = target.canvas
         if plan.mode == "copy":
             return f"{width}x{height} 原样拷贝"
+        codec_label = "H.264" if target.codec == "h264" else "H.265"
         return (
             f"{width}x{height} {_fps_text(target.fps)} fps "
-            f"H.264 CRF{target.crf} {target.preset}"
+            f"{codec_label} CRF{target.crf} {target.preset}"
         )
     text = f"{target.codec} {target.sample_rate}/{target.channels}ch"
     if target.bitrate_k:
@@ -1070,8 +1152,9 @@ def _plan_lines(plan: Plan) -> list[str]:
     target = plan.target
     if isinstance(target, VideoTarget):
         width, height = target.canvas
+        encoder = VIDEO_ENCODER.get(target.codec, "libx264")
         encode = (
-            f"-c:v libx264 -preset {target.preset} -crf {target.crf} "
+            f"-c:v {encoder} -preset {target.preset} -crf {target.crf} "
             f"-profile:v {target.profile} -level {target.level}"
         )
         if plan.mode == "copy":
@@ -1324,7 +1407,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "-q", "--crf", type=_crf, default=18, help="视频 CRF（0-63），默认 18"
     )
-    parser.add_argument("-p", "--preset", default="slow", help="视频 preset，默认 slow")
+    parser.add_argument(
+        "-p",
+        "--preset",
+        default=None,
+        help="视频 preset，默认 h264=slow、hevc=veryfast（hevc 的 slow 极慢）",
+    )
     parser.add_argument(
         "-b",
         "--audio-bitrate",

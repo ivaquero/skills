@@ -89,9 +89,10 @@ ffmpeg -v error -i out.mp4 -f null -   # 无输出即无错误
 
 | 探测结果 | 模式 | 处理 | 代价 |
 | :--- | :--- | :--- | :--- |
-| 几何、视频编码、音轨**全部一致** | `copy` | concat demuxer + `-c copy` | 零重编码 |
+| 几何、视频编码、音轨**全部一致**，且 hevc 的 `extradata_hash` 一致 | `copy` | concat demuxer + `-c copy` | 零重编码 |
 | **仅视频编码不同**，其余一致 | `encode-minor` | 只重编编码不同的那几段 | 只编少数段 |
 | 几何或音轨**任一不同** | `normalize` | 逐段等比缩放补边到统一画布 | 只编偏离目标的段 |
+| 目标编码 hevc 且**参数集不一致** | `normalize` | 全段重编到同一套 SPS，再 copy 拼接 | 全部重编（无段能原样拷贝） |
 
 音频（看编码、采样率、声道三元组）：
 
@@ -103,7 +104,7 @@ ffmpeg -v error -i out.mp4 -f null -   # 无输出即无错误
 
 判定的关键是把「几何」「编码」分开看：几何决定要不要缩放补边，编码决定要不要重编。混在一起判会把「只有编码不同」误判成全量归一化，白白重编主段。**但音轨不遵循这条**：`-c copy` 要求同一轨道里编码相同，只差音轨时让视频段直接 copy 会产出混编码音轨，所以音轨差异一律升级到 `normalize`。
 
-**档位（profile）不参与定档。** 同是 `h264`，一段 High 一段 Constrained Baseline，`-c copy` 拼接后依然逐帧像素一致——SPS/PPS 在流内随 IDR 重复，解码器自己换档（实测见 `references/casebook.md` 案例七）。但成品头里只记首段的档位，`ffprobe` 也只报首段，所以差异行用 `[info] 档位` 把这处分歧列出来，别默默抹平。
+**档位（profile）不参与定档——但只对 h264 成立。** 同是 `h264`，一段 High 一段 Constrained Baseline，`-c copy` 拼接后依然逐帧像素一致——SPS/PPS 在流内随 IDR 重复，解码器自己换档（实测见 `references/casebook.md` 案例七）。**hevc 不同**：VPS/SPS/PPS 只放在容器头的 hvcC 里，不随 IDR 在流内重复，两段参数集不同的 hevc（哪怕编码名、分辨率、level 都一样）copy 拼接后解码器会拿错参数集，报 `cu_qp_delta` 越界。探测时用 `ffprobe -show_data_hash sha256` 取 `extradata_hash` 做指纹：目标编码是 hevc 且指纹不一致时，`copy` 与 `encode-minor` 都不成立，整组走 `normalize` 全段重编。成品头里只记首段的档位，`ffprobe` 也只报首段，所以差异行用 `[info] 档位` 把这处分歧列出来，别默默抹平。
 
 指定画布（`-c`）或 `--uniform` 让目标与素材对不上时，`copy` 与 `encode-minor` 都不成立——后者不过缩放滤镜——脚本会把模式自动升级到 `normalize`，并在说明里写明原因。
 
@@ -127,7 +128,7 @@ ffmpeg -v error -i out.mp4 -f null -   # 无输出即无错误
 
 ## 参数怎么定
 
-**视频**：默认 `-c:v libx264 -preset slow -crf 18`，画布取「累计时长占比最大」的那一档，帧率取主帧率并统一转 CFR，时间基从主编码文件读 `time_base` 分母。
+**视频**：编码器跟随目标编码——h264 用 `libx264 -preset slow`，hevc 用 `libx265 -preset veryfast`（hevc 的 slow 在 720p 上比实时慢 20 倍，默认会把 23 分钟素材编成 8 小时），都是 `-crf 18`；`-p/--preset` 显式指定时优先。level 也按编码选：h264 走 H.264 官方限值表，hevc 走 H.265 表（1280×720 → level-idc 93，即 3.1）。画布取「累计时长占比最大」的那一档，帧率取主帧率并统一转 CFR，时间基从主编码文件读 `time_base` 分母。
 
 **音频**：目标编码按源决定——源全是无损就保持无损（`flac`）；主编码是 mp3 且采样率不超过 48 kHz 就回到 mp3；其余情况统一 `aac`。采样率与声道取各源的**最大值**（升采样不丢信息，降采样会丢）；码率跟住有损源的最高码率并留 25% 余量，夹在 128–320 kbps 之间。
 

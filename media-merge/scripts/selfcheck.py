@@ -272,6 +272,60 @@ def check_video_roundtrip(work: Path) -> None:
     )
 
 
+def check_hevc_sps_mismatch(work: Path) -> None:
+    """hevc 参数集不同 + 夹一段 h264：必须全段重编，成品统一 hevc 且能解码。
+
+     regress：曾只按编码名判 encode-minor，把 h264 段编成 h264 后与两段 hevc
+     直接 copy 拼接，产出 hevc+h264 混编码坏片;hevc 段之间 SPS 也不同，
+     即便都标 hevc，copy 拼接也会报 cu_qp_delta 越界。
+    """
+    home = work / "hevc-mix"
+    home.mkdir(parents=True, exist_ok=True)
+    a = home / "a.mp4"
+    b = home / "b.mp4"
+    c = home / "c.mp4"
+    # 两段 hevc 用不同 preset 造出不同的 hvcC，模拟“同编码但参数集不同”的
+    # 真实素材（如 15/16.mp4 的 level 93 vs 120）。
+    ok = (
+        make_video(a, "640x360", 30, 2, "libx265", preset="ultrafast")
+        and make_video(b, "640x360", 30, 2, "libx265", preset="veryfast")
+        and make_video(c, "640x360", 30, 2, "libx264")
+    )
+    if not ok:
+        check(False, "hevc 混编样本生成", "ffmpeg 造样本失败")
+        return
+    check(True, "hevc 混编样本生成（hevc×2 + h264×1）")
+
+    proc = run_entry("-o", str(home / "out.mp4"), "--run", str(a), str(b), str(c), cwd=home)
+    out = home / "out.mp4"
+    if proc.returncode != 0 or not out.is_file():
+        check(False, "hevc 参数集不一致走全段重编", proc.stderr.strip()[-300:])
+        return
+
+    segs = list((home / ".mmerge-tmp" / "segs").glob("*.mp4"))
+    listing = (home / ".mmerge-tmp" / "list.txt").read_text(encoding="utf-8")
+    passthrough = any(str(p).replace("\\", "/") in listing.replace("\\", "/") for p in (a, b, c))
+    check(
+        len(segs) == 3 and not passthrough,
+        "hevc 参数集不一致时三段全重编（无原样拷贝）",
+        f"转码段={len(segs)} 清单含源文件={passthrough}",
+    )
+
+    video = stream_of(probe_json(out), "video")
+    all_hevc = video.get("codec_name") == "hevc"
+    decode = subprocess.run(
+        [FFMPEG, "-v", "error", "-i", str(out), "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    check(
+        all_hevc and not decode.stderr.strip(),
+        "hevc 混编成品统一 hevc 且解码零错误",
+        f"codec={video.get('codec_name')} stderr={decode.stderr.strip()[:160]}",
+    )
+
+
 # --------------------------------------------------------------------------- #
 # 2. 真实数据往返：分组与表格
 # --------------------------------------------------------------------------- #
@@ -537,6 +591,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         check_video_roundtrip(work)
+        check_hevc_sps_mismatch(work)
         check_audio_roundtrip(work)
         check_groups(work)
         check_profile_row(work)
