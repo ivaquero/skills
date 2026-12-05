@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""article-scraper 包自检：一条命令跑完，只用标准库，全程离线。
+
+四类检查：
+
+    1. 包内一致性 —— frontmatter 与目录名、references 指针、assets 存在
+    2. 夹具往返 —— 用 assets/sample-x.json 跑解析与渲染，断言结构而非文本长相
+    3. 结构陷阱 —— entityMap 的 key 与数组下标不一致时，图片必须仍然对得上
+    4. 卫生 —— 包内没有本机绝对路径，没有空目录
+
+用法：
+    python scripts/selfcheck.py [-v]
+
+退出码：0 全过；1 有失败。
+"""
+
+import json
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+import render
+import webparse
+import xparse
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+SKILL = ROOT / "SKILL.md"
+FIXTURE = ROOT / "assets" / "sample-x.json"
+VERBOSE = "-v" in sys.argv
+
+FAILS = []
+
+
+def check(ok, label, detail=""):
+    """一条断言。失败只记录不抛，跑完统一报，一次看到所有问题。"""
+    if ok:
+        print(f"  PASS  {label}")
+        return True
+    FAILS.append(label if not detail else f"{label} —— {detail}")
+    print(f"  FAIL  {label}" + (f" —— {detail}" if detail else ""))
+    return False
+
+
+def frontmatter(text):
+    """只认文件开头那一段 `---` 之间的内容，不做完整 YAML 解析。"""
+    match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
+    if not match:
+        return {}
+    out = {}
+    for line in match.group(1).splitlines():
+        if ":" in line and not line.startswith(" "):
+            key, _, value = line.partition(":")
+            out[key.strip()] = value.strip()
+    return out
+
+
+def check_identity():
+    print("包内一致性")
+    check(SKILL.is_file(), "SKILL.md 存在")
+    text = SKILL.read_text(encoding="utf-8")
+    meta = frontmatter(text)
+    check(
+        meta.get("name") == ROOT.name,
+        "frontmatter 的 name 等于目录名",
+        meta.get("name", "<缺失>"),
+    )
+    check(meta.get("agent_created") == "true", "frontmatter 带 agent_created: true")
+    description = meta.get("description", "")
+    check(
+        len(description) > 120,
+        "description 够长（含触发词）",
+        f"{len(description)} 字符",
+    )
+
+    for name in sorted(meta):
+        if name in {"name", "description", "agent_created"}:
+            continue
+        check(False, "frontmatter 只有约定字段", f"多出 {name}")
+
+    referenced = set(re.findall(r"(?:references|scripts|assets)/[\w.-]+", text))
+    for rel in sorted(referenced):
+        check((ROOT / rel).is_file(), f"SKILL.md 指向的文件存在：{rel}")
+
+    for path in sorted((ROOT / "references").glob("*.md")):
+        check(path.name in text, f"references/{path.name} 被 SKILL.md 引用")
+    check(FIXTURE.is_file(), "夹具 assets/sample-x.json 存在")
+
+
+def check_fixture_parse():
+    print("夹具往返：解析")
+    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    doc = xparse.parse(payload)
+    check(doc.title == "Sample Article", "标题取自 article.title", doc.title)
+    check(len(doc.images) == 2, "两个 atomic 块各出一张图", str(len(doc.images)))
+    check(
+        doc.images[0].src.endswith("seven-hundred.jpg"),
+        "第一张图是 key=0 的媒体",
+        str(doc.images[0].src),
+    )
+    check(
+        doc.images[1].src.endswith("seven-oh-one.png"),
+        "第二张图是 key=1 的媒体",
+        str(doc.images[1].src),
+    )
+    check(
+        (doc.cover or "").endswith("cover-only.jpg"),
+        "封面退到 cover_media.media_info（media_id 不在 media_entities 里）",
+        str(doc.cover),
+    )
+
+    headings = [block for block in doc.blocks if block.kind == "h2"]
+    check(len(headings) == 1, "一个二级标题", str(len(headings)))
+    if headings:
+        check(headings[0].plain() == "Section one", "标题文字正确", headings[0].plain())
+        check(
+            not any(run.bold for run in headings[0].runs),
+            "标题上的 Bold 已剥掉（否则会渲染成 ## **标题**）",
+        )
+
+    items = [block for block in doc.blocks if block.kind == "li"]
+    check(len(items) == 2, "两个列表项", str(len(items)))
+
+    links = [run for block in doc.blocks for run in block.runs if run.href]
+    check(len(links) == 1, "一个链接片段", str(len(links)))
+    if links:
+        check(links[0].href == "https://example.com/a", "链接地址正确", links[0].href)
+        check(
+            links[0].text == "here",
+            "链接文字只覆盖 offset/length 命中的字符",
+            links[0].text,
+        )
+
+    check(any("2026-12-02" in line for line in doc.meta), "发布日期解析为 ISO 日期")
+    check(doc.words > 0, "词数非零", str(doc.words))
+
+
+def check_fixture_render():
+    print("夹具往返：渲染")
+    doc = xparse.parse(json.loads(FIXTURE.read_text(encoding="utf-8")))
+    md = render.to_markdown(doc)
+
+    check(md.startswith("# Sample Article\n"), "Markdown 以一级标题开头")
+    check("## Section one" in md, "二级标题不带多余加粗")
+    check("## **" not in md, "没有 `## **标题**` 这种形态")
+    check("**Bold lead**" in md, "加粗只包住命中的字符")
+    check("[here](https://example.com/a)" in md, "行内链接渲染成 Markdown 链接")
+    check(md.count("\n- ") == 2, "两个列表项连成一段列表", str(md.count("\n- ")))
+    check(
+        "![配图](https://pbs.twimg.com/media/seven-hundred.jpg)" in md,
+        "未下载时图片用远端 URL",
+    )
+
+    page = render.to_html(doc)
+    check("<!doctype html>" in page, "HTML 有 doctype")
+    check("<strong>Bold lead</strong>" in page, "HTML 加粗正确")
+    check('<a href="https://example.com/a">here</a>' in page, "HTML 链接正确")
+    check("<script" not in page, "HTML 不含脚本（可离线打开）")
+
+
+def check_bundle():
+    print("落盘")
+    doc = xparse.parse(json.loads(FIXTURE.read_text(encoding="utf-8")))
+    assets = render.Assets(
+        images={5: "images/01.jpg"},
+        cover="images/cover.jpg",
+        manifest=[
+            {
+                "role": "block-5",
+                "file": "images/01.jpg",
+                "source": "x",
+                "route": "proxy",
+            }
+        ],
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "bundle"
+        summary = render.write_bundle(doc, out, assets)
+        for name in ("article.md", "article.html", "metadata.json"):
+            check((out / name).is_file(), f"写出 {name}")
+        check((out / "images").is_dir(), "创建 images/ 目录")
+        md = (out / "article.md").read_text(encoding="utf-8")
+        page = (out / "article.html").read_text(encoding="utf-8")
+        check("![配图](images/01.jpg)" in md, "Markdown 用相对路径引用本地图片")
+        check('src="images/01.jpg"' in page, "HTML 用相对路径引用本地图片")
+        check('src="images/cover.jpg"' in page, "封面写进 HTML")
+        meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
+        check(meta["title"] == "Sample Article", "metadata 的标题正确")
+        check(meta["blocks"] == len(doc.blocks), "metadata 的块数正确")
+        check(
+            summary["images"] == 1,
+            "摘要里的图片数与 manifest 一致",
+            str(summary["images"]),
+        )
+
+
+def check_slug():
+    print("目录名")
+    check(
+        render.slug("Your Ambition is your Agent's Bottleneck.")
+        == "your-ambition-is-your-agent-s-bottleneck",
+        "英文标题折成连字符",
+    )
+    check(
+        render.slug("中文标题：测试") == "中文标题-测试",
+        "中文保留，标点折成连字符",
+        render.slug("中文标题：测试"),
+    )
+    check(render.slug("") == "article", "空标题退到 article")
+    check(render.slug("///") == "article", "全是标点的标题也退到 article")
+
+
+def check_webparse():
+    print("通用网页提取")
+    markup = (
+        "<html><head><title>Page Title</title></head><body>"
+        "<nav>Menu Link</nav>"
+        "<article><h1>Real Title</h1>"
+        "<p>First <b>bold</b> para with <a href='/x'>link</a>.</p>"
+        "<ul><li>One</li><li>Two</li></ul>"
+        "<img src='/img/pic.jpg' width='800'>"
+        "</article><footer>Footer junk</footer></body></html>"
+    )
+    doc = webparse.parse(markup, "https://site.test/post")
+    check(doc.title == "Real Title", "标题取 article 里的 h1", doc.title)
+    text = " ".join(block.plain() for block in doc.blocks)
+    check("Menu Link" not in text, "丢掉 nav")
+    check("Footer junk" not in text, "丢掉 footer")
+    check("One" in text and "Two" in text, "保留列表项")
+    check(len(doc.images) == 1, "保留正文图片", str(len(doc.images)))
+    if doc.images:
+        check(
+            doc.images[0].src == "https://site.test/img/pic.jpg",
+            "相对图片地址补全为绝对地址",
+            doc.images[0].src,
+        )
+    bold = [run for block in doc.blocks for run in block.runs if run.bold]
+    check(bool(bold), "行内加粗被保留")
+
+
+def check_hygiene():
+    print("卫生")
+    home = Path.home()
+    needles = {str(home), home.as_posix()}
+    offenders = []
+    for path in sorted(ROOT.rglob("*")):
+        if not path.is_file() or path.suffix not in {".md", ".py", ".json"}:
+            continue
+        body = path.read_text(encoding="utf-8", errors="replace")
+        if any(needle in body for needle in needles if needle):
+            offenders.append(str(path.relative_to(ROOT)))
+    check(not offenders, "包内没有本机绝对路径", ", ".join(offenders))
+
+    empty = [
+        str(path.relative_to(ROOT))
+        for path in sorted(ROOT.rglob("*"))
+        if path.is_dir() and not any(path.iterdir())
+    ]
+    check(not empty, "没有空目录", ", ".join(empty))
+
+    check(
+        all(
+            path.suffix == ".py"
+            for path in (ROOT / "scripts").iterdir()
+            if path.is_file()
+        ),
+        "scripts/ 下只有 .py",
+    )
+
+
+def main():
+    print(f"article-scraper 自检 @ {ROOT.name}\n")
+    check_identity()
+    check_fixture_parse()
+    check_fixture_render()
+    check_bundle()
+    check_slug()
+    check_webparse()
+    check_hygiene()
+    print()
+    if FAILS:
+        print(f"{len(FAILS)} 项失败：")
+        for item in FAILS:
+            print(f"  - {item}")
+        return 1
+    print("全部通过。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

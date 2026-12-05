@@ -113,6 +113,42 @@ flowchart TD
     J -->|无| K["5 接缝确认后交付"]
 ```
 
+### article-scraper
+
+把网页文章抓成本地存档。难点不在解析，在**先搞清哪条路通**。
+
+抓取失败几乎都不是站点挂了。真实原因分三类，处置完全不同：宿主没给抓取工具配远端后端（报 `local fallback disabled`）、域名被网络策略挡住（连接失败，curl 给 `000`）、正文压根不在 HTML 里。把 `000` 当 404 处理，就会开始重试、换 UA、装无头浏览器——三者全都无效。所以第一步是十秒探测，一条命令列出每个域名的真实状态，再按状态选通道。
+
+```bash
+python <this skill dir>/scripts/scrape.py probe https://x.com/<user>/status/<id>
+python <this skill dir>/scripts/scrape.py <url>                # 落到 articles/<标题 slug>
+python <this skill dir>/scripts/scrape.py <url> --no-images    # 只要文字，图片留远端 URL
+python <this skill dir>/scripts/selfcheck.py                   # 离线自检
+```
+
+X 通道的正文在 `article.content.blocks` 里，是 Draft.js 结构。这里有一处**不报错但会静默丢图**的坑：`entityMap` 被给成数组，而块里 `entityRanges[].key` 指向的是条目自带的 `key` 字段，不是数组下标。真实数据里 18 个图片块的 key 是 `0,2,3,4,…,20`，而 `key=0` 的条目排在第 15 位——按下标取，会拿一个 `LINK` 实体当图片，那张图就消失了。`assets/sample-x.json` 照这个陷阱造夹具，自检里有一条专门盯它。同类的小坑还有两个：标题自带 `Bold`（照抄会渲染成 `## **标题**`），封面常常不在 `media_entities` 里（只查表会让封面永久丢失）。
+
+图片是第二条独立的通道问题：`pbs.twimg.com` 被挡时，搜索引擎的缩略图服务往往还通，于是直连失败自动改走 `https://www.bing.com/th?u=<urlencode>`。代价是可能只拿到压到 1600px 的缩略图，所以 `metadata.json` 给每张图记 `route`（`direct` / `proxy` / `failed`），交付时照实说。落盘后缀取自字节而不是 URL——代理会把 png 转成 jpeg，照 URL 命名会得到一个扩展名撒谎的文件。
+
+产物固定四件：`article.md`、自包含的 `article.html`、`metadata.json` 与原始 `raw.json`，图片在 `images/` 下。Markdown 与 HTML 都引用相对路径，因此整个目录能直接搬走；`--no-images` 破坏的正是这条性质。排版约定与 `metadata.json` 的字段表在 `references/output.md`。
+
+流程如下，降级发生在它真正发生的位置：
+
+```mermaid
+flowchart TD
+    A["1 探测：每个域名的真实状态"] --> B{"正文在哪"}
+    B -->|X 长文| C["fxtwitter 接口，退路 syndication"]
+    B -->|普通网页| D["取 HTML：有 article 用它，否则整页去导航"]
+    C --> E["2 解析成 Doc：块 / run / 媒体"]
+    D --> E
+    E --> F{"图片直连通吗"}
+    F -->|通| G["direct"]
+    F -->|不通| H["图片代理，魔数校验后落盘"]
+    G --> I["3 落盘：md + html + metadata + raw.json"]
+    H --> I
+    I --> J["4 核对块数 / 词数 / 图片数，报告降级情况"]
+```
+
 ### svg2drawio
 
 把 SVG 转成 draw.io，分两条工序；先判该走哪条，再谈保真与可编辑。

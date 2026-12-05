@@ -111,6 +111,42 @@ flowchart TD
     J -->|No| K["5 Check the seam, then deliver"]
 ```
 
+### article-scraper
+
+Saves a web article as a local archive. The hard part is not parsing; it is **finding out which route is open**.
+
+A failed fetch is almost never a dead site. There are three distinct causes, and each needs a different response: the host gave the fetch tool no remote backend (`local fallback disabled`), the domain is blocked by network policy (connection refused — curl reports `000`), or the body is not in the HTML at all. Treating `000` as a 404 sends you into retries, user-agent swaps and headless browsers, none of which help. So the first step is a ten-second probe that prints the real status of every host, and the channel is chosen from that.
+
+```bash
+python <this skill dir>/scripts/scrape.py probe https://x.com/<user>/status/<id>
+python <this skill dir>/scripts/scrape.py <url>                # writes articles/<title slug>
+python <this skill dir>/scripts/scrape.py <url> --no-images    # text only, remote image URLs kept
+python <this skill dir>/scripts/selfcheck.py                   # offline self-check
+```
+
+The X channel reads the body from `article.content.blocks`, a Draft.js structure. It hides a trap that **loses images without raising anything**: `entityMap` arrives as an array, but `entityRanges[].key` points at each entry's own `key` field, not at its array index. In real data the 18 image blocks carry keys `0,2,3,4,…,20` while the entry with `key=0` sits at position 15 — index into the array and a `LINK` entity is taken for an image, and that image silently disappears. `assets/sample-x.json` is built around this trap, and one self-check guards it. Two smaller ones: headings carry a full-length `Bold` range (copied verbatim it renders as `## **Heading**`), and the cover is usually absent from `media_entities` (looking only there loses it for good).
+
+Images are a second, independent channel problem: when `pbs.twimg.com` is blocked, an image search thumbnail service often still answers, so a failed direct fetch falls back to `https://www.bing.com/th?u=<urlencode>`. The cost is that the result may be a thumbnail capped at 1600px, so `metadata.json` records a `route` per image (`direct` / `proxy` / `failed`) and the report has to say which. The file extension comes from the bytes rather than the URL — the proxy transcodes png to jpeg, so naming by URL produces a file whose extension lies.
+
+The output is fixed at four items: `article.md`, a self-contained `article.html`, `metadata.json` and the original `raw.json`, with images under `images/`. Both documents reference relative paths, so the folder moves as a unit; `--no-images` is exactly what breaks that property. Layout conventions and the `metadata.json` field table live in `references/output.md`.
+
+The flow, with degradation drawn where it actually happens:
+
+```mermaid
+flowchart TD
+    A["1 Probe: real status of each host"] --> B{"Where is the body"}
+    B -->|X long-form| C["fxtwitter endpoint, syndication as fallback"]
+    B -->|Ordinary page| D["Fetch HTML: use article, else whole page minus chrome"]
+    C --> E["2 Parse into Doc: blocks / runs / media"]
+    D --> E
+    E --> F{"Direct image fetch works"}
+    F -->|Yes| G["direct"]
+    F -->|No| H["Image proxy, magic-byte check, then write"]
+    G --> I["3 Write md + html + metadata + raw.json"]
+    H --> I
+    I --> J["4 Check block / word / image counts, report degradation"]
+```
+
 ### svg2drawio
 
 Converts SVG to draw.io along two pipelines, and decides which one applies before discussing fidelity or editability.

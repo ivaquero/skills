@@ -101,6 +101,24 @@ Append family.mp4 to the end of family-merged.mp4.
 
 The third one is the interactive path: table first, then the grouping question, and nothing runs until the user agrees. The fifth lands in the cheapest tier: same geometry, different codecs, so only the 4.5-minute newcomer is re-encoded and the 24.5-minute main part keeps its original bitstream. The fourth works the same way — four m4a files share a sample rate and only one is 48 kHz, so just that one gets re-encoded.
 
+### article-scraper
+
+Triggers: *scrape an article, save a web page, export an article, article to markdown, download a tweet, save a tweet, X long-form post, twitter post, x.com link, extract body text, web archive, offline reading, plus the Chinese terms for the same actions.*
+
+```text
+Grab this X long-form post into a local folder, text and images both.
+```
+
+```text
+Save this page as markdown; skip the images if they won't download.
+```
+
+```text
+Check which of these domains are reachable before deciding how to fetch.
+```
+
+The first one takes the X channel: the body lives in `article.content.blocks` inside the API JSON, so fetching the page itself yields an empty shell. The second adds `--no-images`, which leaves remote URLs in the document — that folder is then no longer self-contained. The third is probe mode: `000` means unreachable, not 404, and swapping the endpoint beats swapping the tool.
+
 ### project-py
 
 Triggers: *Python, py, ruff, ty, lint, micromamba, mamba, conda, uv, matplotlib, subplots, dead code, plus the Chinese terms for type checking, package management, running a script, virtual environments and dead code.*
@@ -265,6 +283,7 @@ The OPC package is generated in pure Python. Static verification and reverse-ren
 | :------------------ | :---------------------------------------- | :-------------------------------------------------------- | :-------------------------------------------- |
 | Tooling             | [`skill-inspect`](#skill-inspect)         | Audit an existing skill, report first, fix on approval    | [Design](docs/design.en.md#skill-inspect)     |
 | Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan | [Design](docs/design.en.md#media-merge)       |
+| Tooling             | [`article-scraper`](#article-scraper)     | Web articles to a local archive: probe, then route        | [Design](docs/design.en.md#article-scraper)   |
 | Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io, then repair the reverse-engineered output | [Design](docs/design.en.md#svg2drawio)        |
 | Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                       | [Design](docs/design.en.md#typ2drawio)        |
 | Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks              | [Design](docs/design.en.md#drawio2vsdx)       |

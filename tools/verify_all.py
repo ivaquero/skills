@@ -29,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LINT_TARGETS = (
     "tools",
+    "article-scraper",
     "drawio2vsdx",
     "media-merge",
     "project-py",

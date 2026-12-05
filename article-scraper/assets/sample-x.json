@@ -1,0 +1,138 @@
+{
+  "code": 200,
+  "message": "OK",
+  "tweet": {
+    "url": "https://x.com/example/status/1000000000000000000",
+    "id": "1000000000000000000",
+    "text": "https://x.com/i/article/9999999999999999999",
+    "author": {
+      "screen_name": "example",
+      "name": "Example Author",
+      "url": "https://x.com/example"
+    },
+    "replies": 12,
+    "retweets": 34,
+    "likes": 5600,
+    "bookmarks": 7800,
+    "quotes": 90,
+    "views": 123456,
+    "created_at": "Wed Dec 02 07:19:48 +0000 2026",
+    "created_timestamp": 1796195988,
+    "article": {
+      "id": "9999999999999999999",
+      "title": "Sample Article",
+      "cover_media": {
+        "media_id": "500",
+        "media_info": {
+          "original_img_url": "https://pbs.twimg.com/media/cover-only.jpg",
+          "original_img_width": 3000,
+          "original_img_height": 1200
+        }
+      },
+      "content": {
+        "blocks": [
+          {
+            "key": "b1",
+            "type": "unstyled",
+            "text": "Bold lead and a link here.",
+            "inlineStyleRanges": [{ "offset": 0, "length": 9, "style": "Bold" }],
+            "entityRanges": [{ "offset": 21, "length": 4, "key": 3 }]
+          },
+          {
+            "key": "b2",
+            "type": "header-two",
+            "text": "Section one",
+            "inlineStyleRanges": [{ "offset": 0, "length": 11, "style": "Bold" }],
+            "entityRanges": []
+          },
+          {
+            "key": "b3",
+            "type": "unstyled",
+            "text": "After header.",
+            "inlineStyleRanges": [],
+            "entityRanges": []
+          },
+          {
+            "key": "b4",
+            "type": "unordered-list-item",
+            "text": "First item",
+            "inlineStyleRanges": [],
+            "entityRanges": []
+          },
+          {
+            "key": "b5",
+            "type": "unordered-list-item",
+            "text": "Second item",
+            "inlineStyleRanges": [],
+            "entityRanges": []
+          },
+          {
+            "key": "b6",
+            "type": "atomic",
+            "text": " ",
+            "inlineStyleRanges": [],
+            "entityRanges": [{ "offset": 0, "length": 1, "key": 0 }]
+          },
+          {
+            "key": "b7",
+            "type": "unstyled",
+            "text": "Closing line.",
+            "inlineStyleRanges": [],
+            "entityRanges": []
+          },
+          {
+            "key": "b8",
+            "type": "atomic",
+            "text": " ",
+            "inlineStyleRanges": [],
+            "entityRanges": [{ "offset": 0, "length": 1, "key": 1 }]
+          }
+        ],
+        "entityMap": [
+          {
+            "key": "3",
+            "value": {
+              "type": "LINK",
+              "mutability": "Mutable",
+              "data": { "url": "https://example.com/a" }
+            }
+          },
+          {
+            "key": "0",
+            "value": {
+              "type": "MEDIA",
+              "mutability": "Immutable",
+              "data": { "mediaItems": [{ "mediaId": "700" }] }
+            }
+          },
+          {
+            "key": "1",
+            "value": {
+              "type": "MEDIA",
+              "mutability": "Immutable",
+              "data": { "mediaItems": [{ "mediaId": "701" }] }
+            }
+          }
+        ]
+      },
+      "media_entities": [
+        {
+          "media_id": "700",
+          "media_info": {
+            "original_img_url": "https://pbs.twimg.com/media/seven-hundred.jpg",
+            "original_img_width": 1318,
+            "original_img_height": 638
+          }
+        },
+        {
+          "media_id": "701",
+          "media_info": {
+            "original_img_url": "https://pbs.twimg.com/media/seven-oh-one.png",
+            "original_img_width": 1200,
+            "original_img_height": 800
+          }
+        }
+      ]
+    }
+  }
+}
