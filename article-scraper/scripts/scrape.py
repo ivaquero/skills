@@ -218,8 +218,9 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     if args.target == "probe":
-        urls = args.more or [args.target]
-        return do_probe(urls, args.ua)
+        if not args.more:
+            raise SystemExit("probe 后面要跟至少一个 URL")
+        return do_probe(args.more, args.ua)
     return do_scrape(args.target, args)
 
 

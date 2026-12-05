@@ -103,15 +103,37 @@ DECORATIVE = ("avatar", "icon", "logo", "sprite", "emoji", "badge")
 
 _WS = re.compile(r"[ \t\r\n\f\v]+")
 
+#: class / id 的切分符。`post-body` 切成 `post` + `body`，`ads` 才不会被 `ad` 误伤。
+_TOKENS = re.compile(r"[^a-z0-9]+")
+
+#: `<title>` 里常见的站点后缀分隔符。
+_TITLE_SEP = re.compile(r"\s+[|·•—–]\s+|\s+-\s+")
+
+
+def _is_junk(attrs):
+    """class / id 里有导航词就算垃圾容器。"""
+    tokens = set()
+    for key in ("class", "id"):
+        tokens.update(t for t in _TOKENS.split((attrs.get(key) or "").lower()) if t)
+    return bool(tokens & JUNK_WORDS)
+
+
+def _strip_site_suffix(title):
+    """`Post Title | Site Name` 这类标题取最长的一段。分不开就原样返回。"""
+    parts = [part.strip() for part in _TITLE_SEP.split(title) if part.strip()]
+    return max(parts, key=len) if len(parts) > 1 else title
+
 
 class _Extractor(HTMLParser):
     def __init__(self, base_url):
         super().__init__(convert_charrefs=True)
         self.base_url = base_url
         self.title_tag = ""
-        self.blocks = []  # [(in_article, Block)]
+        self.meta_title = ""
+        self.blocks = []  # [(in_content, Block)]
         self.skip = 0
-        self.article = 0
+        self.content = 0
+        self.junk = []  # 正在丢弃的容器栈，非空即整棵子树都不取
         self.stack = []
         self.open = None
         self.bold = 0
@@ -134,7 +156,7 @@ class _Extractor(HTMLParser):
         block = self._finish(self.open)
         self.open = None
         if block is not None:
-            self.blocks.append((self.article > 0, block))
+            self.blocks.append((self.content > 0, block))
 
     def _finish(self, block):
         runs = []
@@ -158,23 +180,33 @@ class _Extractor(HTMLParser):
     # --- HTMLParser 回调 ------------------------------------------------
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "meta":
+            self._meta(attrs)
+            return
+        if tag in VOID_TAGS:
+            if self.skip or self.junk:
+                return
+            if tag == "img":
+                self._image(attrs)
+            elif tag == "br" and self.open is not None:
+                self.open.runs.append(xparse.Run(" "))
+            return
         if tag in SKIP_TAGS:
             self.skip += 1
             return
         if self.skip:
             return
-        if tag == "article":
-            self.article += 1
+        if self.junk:
+            self.junk.append(tag)
+            return
+        if _is_junk(attrs):
+            self.junk.append(tag)
+            return
+        if tag in CONTENT_TAGS:
+            self.content += 1
             return
         if tag == "title":
             self.in_title = True
-            return
-        if tag == "img":
-            self._image(attrs)
-            return
-        if tag == "br":
-            if self.open is not None:
-                self.open.runs.append(xparse.Run(" "))
             return
         if tag in BOLD_TAGS:
             self.bold += 1
@@ -189,13 +221,19 @@ class _Extractor(HTMLParser):
             self._start_block(BLOCK_TAGS[tag])
 
     def handle_endtag(self, tag):
+        if tag in VOID_TAGS:
+            return
         if tag in SKIP_TAGS:
             self.skip = max(self.skip - 1, 0)
             return
         if self.skip:
             return
-        if tag == "article":
-            self.article = max(self.article - 1, 0)
+        if self.junk:
+            if self.junk[-1] == tag:
+                self.junk.pop()
+            return
+        if tag in CONTENT_TAGS:
+            self.content = max(self.content - 1, 0)
             return
         if tag == "title":
             self.in_title = False
@@ -212,6 +250,11 @@ class _Extractor(HTMLParser):
             return
         if tag in BLOCK_TAGS:
             self._end_block()
+
+    def _meta(self, attrs):
+        key = (attrs.get("property") or attrs.get("name") or "").lower()
+        if key in {"og:title", "twitter:title"} and not self.meta_title:
+            self.meta_title = _WS.sub(" ", attrs.get("content") or "").strip()
 
     def handle_data(self, data):
         if self.skip:
@@ -244,27 +287,51 @@ class _Extractor(HTMLParser):
                 return
         url = urljoin(self.base_url, src)
         block = xparse.Block("img", src=url)
-        self.blocks.append((self.article > 0, block))
+        self.blocks.append((self.content > 0, block))
 
 
 def parse(markup, url):
-    """HTML -> Doc。有 `<article>` 时只留它里面的块，否则留整页。"""
+    """HTML -> Doc。有 `<article>` / `<main>` 时只留它里面的块，否则留整页。"""
     parser = _Extractor(url)
     parser.feed(markup)
     parser.close()
 
-    inside = [block for in_article, block in parser.blocks if in_article]
+    inside = [block for in_content, block in parser.blocks if in_content]
     blocks = inside or [block for _, block in parser.blocks]
 
-    title = ""
-    for block in blocks:
-        if block.kind == "h1" and block.plain():
-            title = block.plain()
-            blocks = [item for item in blocks if item is not block]
-            break
-    if not title:
-        title = _WS.sub(" ", parser.title_tag).strip() or "untitled"
+    title = _pick_title(parser, blocks, inside=bool(inside))
+    blocks = _drop_banner(blocks, title, inside=bool(inside))
 
     doc = xparse.Doc(title=title, blocks=blocks, source_url=url)
     doc.meta = [f"原文：{url}", "抓取方式：通用网页正文提取（尽力而为）"]
     return doc
+
+
+def _pick_title(parser, blocks, *, inside):
+    """标题优先级：内容容器里的 h1 > og/twitter 标题 > `<title>` > 任意 h1。
+
+    顺序是踩出来的：很多博客的 `<h1>` 是站名（在 `<article>` 外面），照「第一个 h1」
+    取会得到站点名而不是文章名。`<title>` 兜底时去掉 `| 站点名` 这类后缀。
+    """
+    heading = next(
+        (block for block in blocks if block.kind == "h1" and block.plain()), None
+    )
+    if inside and heading is not None:
+        return heading.plain()
+    if parser.meta_title:
+        return parser.meta_title
+    if parser.title_tag.strip():
+        return _strip_site_suffix(_WS.sub(" ", parser.title_tag).strip())
+    if heading is not None:
+        return heading.plain()
+    return "untitled"
+
+
+def _drop_banner(blocks, title, *, inside):
+    """去掉与标题重复的 h1；整页模式下开头的站名 h1 也一并去掉。"""
+    kept = [
+        block for block in blocks if not (block.kind == "h1" and block.plain() == title)
+    ]
+    if not inside and kept and kept[0].kind == "h1" and blocks[0] is kept[0]:
+        kept = kept[1:]
+    return kept

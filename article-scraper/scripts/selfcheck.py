@@ -238,6 +238,36 @@ def check_webparse():
     bold = [run for block in doc.blocks for run in block.runs if run.bold]
     check(bool(bold), "行内加粗被保留")
 
+    # 没有 <article> 的博客：h1 是站名，文章名在 og:title 里
+    page = (
+        "<html><head><title>Post Name | Site Name</title>"
+        "<meta property='og:title' content='Post Name'></head><body>"
+        "<div id='banner'><h1>Site Name</h1></div>"
+        "<div class='entry'><p>Body text here.</p></div>"
+        "<div class='share-bar'>Share on X</div>"
+        "<div class='sidebar'>Archive</div>"
+        "</body></html>"
+    )
+    doc = webparse.parse(page, "https://site.test/post")
+    check(doc.title == "Post Name", "标题优先取 og:title 而不是站名 h1", doc.title)
+    text = " ".join(block.plain() for block in doc.blocks)
+    check("Site Name" not in text, "整页模式下开头的站名 h1 被丢掉")
+    check("Body text here." in text, "正文段落保留")
+    check("Share on X" not in text, "class 带 share 的容器整棵丢掉")
+    check("Archive" not in text, "class 带 sidebar 的容器整棵丢掉")
+
+    # 只有 <title> 时按最长段去站点后缀；main 也当正文容器
+    page = (
+        "<html><head><title>Real Headline - Site Name</title></head><body>"
+        "<main><h1>Real Headline</h1><p>Main body.</p></main>"
+        "<div class='promo'>Buy now</div></body></html>"
+    )
+    doc = webparse.parse(page, "https://site.test/post")
+    check(doc.title == "Real Headline", "只有 title 时去掉站点后缀", doc.title)
+    text = " ".join(block.plain() for block in doc.blocks)
+    check("Buy now" not in text, "有 main 时只留 main 里的块")
+    check("Main body." in text, "main 里的正文保留")
+
 
 def check_hygiene():
     print("卫生")
