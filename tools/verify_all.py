@@ -27,9 +27,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# ruff / ty 覆盖本仓库全部自有包：meal-planner 迁出后，剩下的包都由本仓库维护，
-# 并且都已稳定，不再有「别的组并行改、红灯失去指向性」的借口；少 lint 一个包就是
-# 把那包的回归放出门禁。新包稳定后同样要加进这个清单。
 LINT_TARGETS = (
     "tools",
     "drawio2vsdx",
@@ -55,8 +52,6 @@ class Step:
     cwd: str = "."
 
 
-# 不走统一闸门的包：自检入口就一个脚本，逐个列。仓库内目前没有这样的包
-# （meal-planner 已迁出），新加时在这里补一行。
 SELFCHECK_STEPS: tuple[Step, ...] = ()
 
 
