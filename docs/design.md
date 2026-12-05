@@ -134,6 +134,8 @@ X 通道的正文在 `article.content.blocks` 里，是 Draft.js 结构。这里
 
 `--pdf` 是可选的一步，做法值得说清：**不从 md 转**。本包的 Doc 已经能直接渲染 HTML，从 md 再转一遍等于把信息重新解析一次——pandoc 会把独占一段的图片包成 `figure` + `figcaption`（alt 是「配图」，印出来每张图下面挂一个「配图」），硬换行要再补，相对路径要再解析。所以打印版走同一个 `render.to_html()`，只追加一段 `PRINT_CSS`（A4、按 pt 的字号、图表与引用块禁止跨页、图片限高、强制浅色），再交给本机 Chrome / Edge 以 `--headless=new` 打印。版式天然与阅读版同源，代价是依赖本机有浏览器——没有就明确报错，不偷偷退回一套丑样式。PDF 里没有页码：Chrome 的 CSS 打印不支持 `@page` 计数器，它自带的页眉页脚是「标题 + 日期 + URL」，比没有更难看，于是关掉。排版约定与 `metadata.json` 的字段表在 `references/output.md`。
 
+给**已有存档**补 PDF 是另一条路：`scrape.py pdf <目录或 .md>`。这时 Doc 已经不在了，只能读 md，于是 pandoc 重新进场，但样式仍是同一套 `render.CSS` + `PRINT_CSS`，两份 PDF 的长相一致。送进 pandoc 之前有两步预处理，都是历史存档的真实毛病：`_harden_quotes` 给引用块逐行补硬换行（否则多行提示词模板挤成一段），`_tidy_emphasis` 把 `**加粗 **` 的首尾空白挪到标记外（CommonMark 要求收尾星号紧跟文字，带空格的写法不成立，星号会原样印出来）。两步只改标记位置、不动文字，代码块整段跳过；文件名取 md 的一级标题，传目录时要求里面恰好一个 `.md`，多个就报错而不是猜。
+
 流程如下，降级发生在它真正发生的位置：
 
 ```mermaid

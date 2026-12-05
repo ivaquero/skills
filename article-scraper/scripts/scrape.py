@@ -231,8 +231,8 @@ def build_parser():
         prog="scrape.py",
         description="把一篇文章抓到本地：Markdown + 自包含 HTML + 图片 + 元数据。",
     )
-    parser.add_argument("target", help="文章 URL；写 probe 则进入可达性探测")
-    parser.add_argument("more", nargs="*", help="probe 模式下额外的 URL")
+    parser.add_argument("target", help="文章 URL；写 probe / pdf 则进入对应子模式")
+    parser.add_argument("more", nargs="*", help="probe 的额外 URL；pdf 的存档路径")
     parser.add_argument("--out", help=f"输出目录，默认 {DEFAULT_ROOT}/<标题 slug>")
     parser.add_argument(
         "--no-images", action="store_true", help="不下载图片，保留远端 URL"
@@ -252,6 +252,10 @@ def main(argv=None):
         if not args.more:
             raise SystemExit("probe 后面要跟至少一个 URL")
         return do_probe(args.more, args.ua)
+    if args.target == "pdf":
+        if not args.more:
+            raise SystemExit("pdf 后面要跟一个存档目录或 .md 文件")
+        return do_pdf(args.more[0])
     return do_scrape(args.target, args)
 
 

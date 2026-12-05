@@ -19,6 +19,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any, cast
 
 import pdf
 import render
@@ -298,6 +299,60 @@ def check_pdf():
         )
 
 
+def check_md_pdf():
+    print("已有 md 出 PDF")
+    check(pdf._tighten_line("**加粗 **") == "**加粗** ", "收尾星号前的空白挪到标记外")
+    check(pdf._tighten_line("*斜体 *") == "*斜体* ", "斜体同理")
+    check(
+        pdf._tighten_line("* 列表项 **重点** 后面") == "* 列表项 **重点** 后面",
+        "列表符号与正常强调不被误伤",
+    )
+    check(
+        pdf._harden_quotes("> 一\n> 二\n\n正文") == "> 一\\\n> 二\n\n正文",
+        "引用块内的换行补成硬换行",
+    )
+    check(pdf._title_of("# 标题\n\n正文", "fallback") == "标题", "取一级标题当文件名")
+    check(pdf._title_of("没有标题", "fallback") == "fallback", "没有标题时退到文件名")
+
+    if pdf._pandoc():
+        fragment = pdf._md_to_fragment("**粗** 与 *斜*\n\n![配图](images/01.jpg)\n")
+        check("<strong>粗</strong>" in fragment, "pandoc 把加粗解析成 strong")
+        check("figcaption" not in fragment, "图注被去掉，不会印出「配图」")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        md = Path(tmp) / "存档.md"
+        md.write_text("# 标题\n\n正文\n", encoding="utf-8")
+
+        saved = pdf._pandoc
+        pdf._pandoc = cast("Any", lambda: None)
+        try:
+            pdf.build_from_markdown(md)
+        except pdf.PdfError as exc:
+            check(
+                "pandoc" in str(exc), "没有 pandoc 时报 PdfError 并说明原因", str(exc)
+            )
+        else:
+            check(False, "没有 pandoc 时报 PdfError 并说明原因", "没有抛异常")
+        finally:
+            pdf._pandoc = saved
+
+        try:
+            pdf.build_from_markdown(md, exe=str(Path(tmp) / "nope" / "chrome.exe"))
+        except pdf.PdfError as exc:
+            check("Chrome" in str(exc), "md 出 PDF 也检查浏览器", str(exc))
+        else:
+            check(False, "md 出 PDF 也检查浏览器", "没有抛异常")
+        check(not (Path(tmp) / "_print.html").exists(), "失败时不留下 _print.html")
+
+        (Path(tmp) / "第二篇.md").write_text("# 另一篇\n", encoding="utf-8")
+        try:
+            pdf.build_from_markdown(Path(tmp))
+        except pdf.PdfError as exc:
+            check("恰好有一个" in str(exc), "目录里多个 md 时报错而不是猜", str(exc))
+        else:
+            check(False, "目录里多个 md 时报错而不是猜", "没有抛异常")
+
+
 def check_webparse():
     print("通用网页提取")
     markup = (
@@ -395,6 +450,7 @@ def main():
     check_slug()
     check_stem()
     check_pdf()
+    check_md_pdf()
     check_webparse()
     check_hygiene()
     print()

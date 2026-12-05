@@ -121,7 +121,7 @@ Check which of these domains are reachable before deciding how to fetch.
 Fetch it and give me a PDF too — I want to send it to a colleague.
 ```
 
-The first one takes the X channel: the body lives in `article.content.blocks` inside the API JSON, so fetching the page itself yields an empty shell. The second adds `--no-images`, which leaves remote URLs in the document — that folder is then no longer self-contained. The third is probe mode: `000` means unreachable, not 404, and swapping the endpoint beats swapping the tool. The fourth adds `--pdf`: outputs are named after the article title (`<title>.md` / `.html` / `.pdf`), and the PDF is printed by the local Chrome against the same stylesheet, so it matches the reading view.
+The first one takes the X channel: the body lives in `article.content.blocks` inside the API JSON, so fetching the page itself yields an empty shell. The second adds `--no-images`, which leaves remote URLs in the document — that folder is then no longer self-contained. The third is probe mode: `000` means unreachable, not 404, and swapping the endpoint beats swapping the tool. The fourth adds `--pdf`: outputs are named after the article title (`<title>.md` / `.html` / `.pdf`), and the PDF is printed by the local Chrome against the same stylesheet, so it matches the reading view. An existing archive gets a PDF through the `pdf` subcommand: it reads the md only, re-fetches nothing, and names the file after the H1.
 
 ### project-py
 

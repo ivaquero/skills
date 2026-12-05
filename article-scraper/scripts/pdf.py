@@ -112,7 +112,44 @@ def build(doc, out_dir, images=None, *, exe=None, timeout=TIMEOUT):
 PANDOC_ENV = "ARTICLE_SCRAPER_PANDOC"
 
 #: 一级标题行。
-_H1 = re.compile(r"^#\s+(.+?)\s*$", re.M)
+_H1 = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
+
+#: 收尾标记前多了空白的强调：`**加粗 **`、`*斜体 *`。
+_BOLD_SLOP = re.compile(r"(\*\*)([^*]+?)(\*\*)")
+_ITALIC_SLOP = re.compile(r"(?<!\*)(\*)([^*\n]+?)(\*)(?!\*)")
+
+
+def _tighten_line(line):
+    """把强调标记里的首尾空白挪到标记外面。
+
+    CommonMark 要求收尾的 `*` 紧跟文字，`**加粗 **` 不成立，星号会原样印出来。
+    旧存档里这类写法不少（渲染器早期版本留下的），改的是标记位置，不动文字。
+    """
+
+    def fix(match):
+        mark, body = match.group(1), match.group(2)
+        core = body.strip()
+        if not core:
+            return match.group(0)
+        lead = body[: len(body) - len(body.lstrip())]
+        trail = body[len(body.rstrip()) :]
+        return f"{lead}{mark}{core}{mark}{trail}"
+
+    line = _BOLD_SLOP.sub(fix, line)
+    return _ITALIC_SLOP.sub(fix, line)
+
+
+def _tidy_emphasis(text):
+    """逐行收紧强调标记，代码块原样跳过。"""
+    out = []
+    fence = False
+    for line in text.split("\n"):
+        if line.lstrip().startswith("```"):
+            fence = not fence
+            out.append(line)
+            continue
+        out.append(line if fence else _tighten_line(line))
+    return "\n".join(out)
 
 
 def _pandoc():
@@ -166,7 +203,7 @@ def _md_to_fragment(text):
         raise PdfError(f"pandoc 解析失败（{lines[-1] if lines else proc.returncode}）")
     fragment = proc.stdout.decode("utf-8", "replace")
     # 独占一段的图片会被包成 figure + figcaption，alt 当图注印出来就是一行「配图」
-    return re.sub(r"<figcaption.*?</figcaption>", "", fragment, flags=re.S)
+    return re.sub(r"<figcaption.*?</figcaption>", "", fragment, flags=re.DOTALL)
 
 
 def _title_of(text, fallback):
@@ -197,10 +234,10 @@ def build_from_markdown(md_path, out_pdf=None, *, exe=None, timeout=TIMEOUT):
     title = _title_of(text, md.stem)
     html_path = md.parent / "_print.html"
     html_path.write_text(
-        "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n"
+        '<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n'
         f"<title>{html.escape(title)}</title>\n"
         f"<style>{render.CSS}{PRINT_CSS}</style>\n</head>\n<body>\n"
-        f'<div class="wrap">\n{_md_to_fragment(_harden_quotes(text))}\n</div>\n'
+        f'<div class="wrap">\n{_md_to_fragment(_tidy_emphasis(_harden_quotes(text)))}\n</div>\n'
         "</body>\n</html>\n",
         encoding="utf-8",
         newline="\n",
