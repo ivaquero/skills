@@ -103,7 +103,7 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 ### article-scraper
 
-触发词：*爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。*
+触发词：*爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、文章转 pdf、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。*
 
 ```text
 把这篇 X 长文抓到本地，正文和配图都要。
@@ -117,7 +117,11 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 先看看这几个域名哪些能连，再决定怎么抓。
 ```
 
-第一条走 X 通道：长文正文在接口 JSON 的 `article.content.blocks` 里，直接抓页面只会拿到一层空壳。第二条加 `--no-images`，文档里的图片保留远端 URL，因此这个目录不能整目录搬走。第三条是探测模式——`000` 是连不上，不是 404；换接口比换工具管用。
+```text
+抓下来顺手打一份 PDF，我要发给同事看。
+```
+
+第一条走 X 通道：长文正文在接口 JSON 的 `article.content.blocks` 里，直接抓页面只会拿到一层空壳。第二条加 `--no-images`，文档里的图片保留远端 URL，因此这个目录不能整目录搬走。第三条是探测模式——`000` 是连不上，不是 404；换接口比换工具管用。第四条加 `--pdf`，产物以文章标题命名（`<标题>.md` / `.html` / `.pdf`），PDF 让本机 Chrome 按同一套 CSS 再排一次，版式与阅读版一致。
 
 ### project-py
 

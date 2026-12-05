@@ -103,7 +103,7 @@ The third one is the interactive path: table first, then the grouping question, 
 
 ### article-scraper
 
-Triggers: *scrape an article, save a web page, export an article, article to markdown, download a tweet, save a tweet, X long-form post, twitter post, x.com link, extract body text, web archive, offline reading, plus the Chinese terms for the same actions.*
+Triggers: *scrape an article, save a web page, export an article, article to markdown, article to pdf, download a tweet, save a tweet, X long-form post, twitter post, x.com link, extract body text, web archive, offline reading, plus the Chinese terms for the same actions.*
 
 ```text
 Grab this X long-form post into a local folder, text and images both.
@@ -117,7 +117,11 @@ Save this page as markdown; skip the images if they won't download.
 Check which of these domains are reachable before deciding how to fetch.
 ```
 
-The first one takes the X channel: the body lives in `article.content.blocks` inside the API JSON, so fetching the page itself yields an empty shell. The second adds `--no-images`, which leaves remote URLs in the document — that folder is then no longer self-contained. The third is probe mode: `000` means unreachable, not 404, and swapping the endpoint beats swapping the tool.
+```text
+Fetch it and give me a PDF too — I want to send it to a colleague.
+```
+
+The first one takes the X channel: the body lives in `article.content.blocks` inside the API JSON, so fetching the page itself yields an empty shell. The second adds `--no-images`, which leaves remote URLs in the document — that folder is then no longer self-contained. The third is probe mode: `000` means unreachable, not 404, and swapping the endpoint beats swapping the tool. The fourth adds `--pdf`: outputs are named after the article title (`<title>.md` / `.html` / `.pdf`), and the PDF is printed by the local Chrome against the same stylesheet, so it matches the reading view.
 
 ### project-py
 

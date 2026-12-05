@@ -130,7 +130,9 @@ X 通道的正文在 `article.content.blocks` 里，是 Draft.js 结构。这里
 
 图片是第二条独立的通道问题：`pbs.twimg.com` 被挡时，搜索引擎的缩略图服务往往还通，于是直连失败自动改走 `https://www.bing.com/th?u=<urlencode>`。代价是可能只拿到压到 1600px 的缩略图，所以 `metadata.json` 给每张图记 `route`（`direct` / `proxy` / `failed`），交付时照实说。落盘后缀取自字节而不是 URL——代理会把 png 转成 jpeg，照 URL 命名会得到一个扩展名撒谎的文件。
 
-产物固定四件：`article.md`、自包含的 `article.html`、`metadata.json` 与原始 `raw.json`，图片在 `images/` 下。Markdown 与 HTML 都引用相对路径，因此整个目录能直接搬走；`--no-images` 破坏的正是这条性质。排版约定与 `metadata.json` 的字段表在 `references/output.md`。
+产物以文章标题命名：正文三件是 `<标题>.md`、`<标题>.html`、可选的 `<标题>.pdf`，`metadata.json` 与 `raw.json` 保持固定名（它们描述这次抓取，不是文章）。标题转文件名走 `render.stem()`，保留大小写与标点，只换掉文件系统不认的字符，再修 Windows 的两处硬规矩（结尾不能是句点或空格，不能是保留设备名）；目录名另走 `render.slug()`，折成连字符并截到 60 字符——目录要能当 URL 段，文件名要给人看。Markdown 与 HTML 都引用相对路径，因此整个目录能直接搬走；`--no-images` 破坏的正是这条性质。
+
+`--pdf` 是可选的一步，做法值得说清：**不从 md 转**。本包的 Doc 已经能直接渲染 HTML，从 md 再转一遍等于把信息重新解析一次——pandoc 会把独占一段的图片包成 `figure` + `figcaption`（alt 是「配图」，印出来每张图下面挂一个「配图」），硬换行要再补，相对路径要再解析。所以打印版走同一个 `render.to_html()`，只追加一段 `PRINT_CSS`（A4、按 pt 的字号、图表与引用块禁止跨页、图片限高、强制浅色），再交给本机 Chrome / Edge 以 `--headless=new` 打印。版式天然与阅读版同源，代价是依赖本机有浏览器——没有就明确报错，不偷偷退回一套丑样式。PDF 里没有页码：Chrome 的 CSS 打印不支持 `@page` 计数器，它自带的页眉页脚是「标题 + 日期 + URL」，比没有更难看，于是关掉。排版约定与 `metadata.json` 的字段表在 `references/output.md`。
 
 流程如下，降级发生在它真正发生的位置：
 

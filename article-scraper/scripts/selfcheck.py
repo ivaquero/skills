@@ -20,6 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import pdf
 import render
 import webparse
 import xparse
@@ -148,15 +149,45 @@ def check_fixture_render():
     check("[here](https://example.com/a)" in md, "行内链接渲染成 Markdown 链接")
     check(md.count("\n- ") == 2, "两个列表项连成一段列表", str(md.count("\n- ")))
     check(
+        "- Second item\n\n![配图]" in md,
+        "列表结束后空行再起图片（否则图被当成 li 续行）",
+        md[-160:],
+    )
+    check(
         "![配图](https://pbs.twimg.com/media/seven-hundred.jpg)" in md,
         "未下载时图片用远端 URL",
     )
+    # 页面元信息（作者 / 发布 / 互动 / 原文地址）一律不进 Markdown，只留标题与正文
+    check("> 作者" not in md, "作者不进 Markdown")
+    check("互动：" not in md, "互动数不进 Markdown")
+    check("原文链接" not in md, "文末不附原文链接")
 
     page = render.to_html(doc)
     check("<!doctype html>" in page, "HTML 有 doctype")
     check("<strong>Bold lead</strong>" in page, "HTML 加粗正确")
     check('<a href="https://example.com/a">here</a>' in page, "HTML 链接正确")
     check("<script" not in page, "HTML 不含脚本（可离线打开）")
+    check('class="meta"' not in page, "HTML 不带元信息块")
+    check("Example Author" not in page, "HTML 里不出现作者名")
+
+    # 多行引用块：提示词模板整块靠换行分行，Markdown 要逐行带 `>`，HTML 要落成 <br>
+    prompt = xparse.Doc(
+        title="Prompt",
+        blocks=[
+            xparse.Block("quote", runs=[xparse.Run("Goal: x\nContext: y\nAvoid: z")])
+        ],
+    )
+    md = render.to_markdown(prompt)
+    check(
+        "> Goal: x\n> Context: y\n> Avoid: z" in md,
+        "多行引用块逐行带 >（否则引用在第一行就结束）",
+        md[:60],
+    )
+    page = render.to_html(prompt)
+    check(
+        "<blockquote>Goal: x<br>Context: y<br>Avoid: z</blockquote>" in page,
+        "多行引用块在 HTML 里落成 <br>（否则被折叠成空格）",
+    )
 
 
 def check_bundle():
@@ -177,17 +208,28 @@ def check_bundle():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "bundle"
         summary = render.write_bundle(doc, out, assets)
-        for name in ("article.md", "article.html", "metadata.json"):
+        for name in ("Sample Article.md", "Sample Article.html", "metadata.json"):
             check((out / name).is_file(), f"写出 {name}")
         check((out / "images").is_dir(), "创建 images/ 目录")
-        md = (out / "article.md").read_text(encoding="utf-8")
-        page = (out / "article.html").read_text(encoding="utf-8")
+        md = (out / "Sample Article.md").read_text(encoding="utf-8")
+        page = (out / "Sample Article.html").read_text(encoding="utf-8")
         check("![配图](images/01.jpg)" in md, "Markdown 用相对路径引用本地图片")
         check('src="images/01.jpg"' in page, "HTML 用相对路径引用本地图片")
         check('src="images/cover.jpg"' in page, "封面写进 HTML")
         meta = json.loads((out / "metadata.json").read_text(encoding="utf-8"))
         check(meta["title"] == "Sample Article", "metadata 的标题正确")
         check(meta["blocks"] == len(doc.blocks), "metadata 的块数正确")
+        check(
+            any("作者" in line for line in meta.get("meta") or []),
+            "metadata.json 保留从 Markdown 摘出的元信息",
+            str(meta.get("meta")),
+        )
+        check("> 作者" not in md, "落盘的正文 md 只有正文")
+        check(
+            summary["files"][0] == "Sample Article.md",
+            "摘要里的文件名与文章名一致",
+            str(summary["files"]),
+        )
         check(
             summary["images"] == 1,
             "摘要里的图片数与 manifest 一致",
@@ -209,6 +251,51 @@ def check_slug():
     )
     check(render.slug("") == "article", "空标题退到 article")
     check(render.slug("///") == "article", "全是标点的标题也退到 article")
+
+
+def check_stem():
+    print("文件名")
+    title = "How to get dangerously good with AI agents (Claude, Grok Bot, Gemini etc)"
+    check(
+        render.stem(title) == title,
+        "标题逐字成为文件名（大小写、空格、括号都保留）",
+        render.stem(title),
+    )
+    check(
+        render.stem('A/B: "C"?') == "A B C",
+        "文件系统不认的字符换成空格",
+        render.stem('A/B: "C"?'),
+    )
+    check(render.stem("Ends with dot.") == "Ends with dot", "去掉结尾的句点")
+    check(render.stem("   ") == "article", "空白标题退到 article")
+    check(render.stem("CON") == "article", "Windows 保留设备名退到 article")
+    check(len(render.stem("x" * 200)) == 90, "过长标题截到 90 字")
+    check(render.stem("中文标题") == "中文标题", "中文原样保留")
+
+
+def check_pdf():
+    print("PDF")
+    check("@page" in pdf.PRINT_CSS and "A4" in pdf.PRINT_CSS, "打印样式里写了 A4 页面")
+    check("break-inside:avoid" in pdf.PRINT_CSS, "图表与引用块禁止跨页拆分")
+
+    doc = xparse.parse(json.loads(FIXTURE.read_text(encoding="utf-8")))
+    page = render.to_html(doc, {}, extra_css="/*MARK*/")
+    check("/*MARK*/" in page, "extra_css 追加在正文样式之后")
+    check(page.index("/*MARK*/") > page.index("@media"), "追加位置在原有 CSS 之后")
+    check("Sample Article" in page, "打印版与阅读版同源，标题一致")
+
+    # 没有可用浏览器时必须给一句人话，而不是抛 traceback
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            pdf.build(doc, Path(tmp), exe=str(Path(tmp) / "nope" / "chrome.exe"))
+        except pdf.PdfError as exc:
+            check("Chrome" in str(exc), "浏览器缺失时报 PdfError 并说明原因", str(exc))
+        else:
+            check(False, "浏览器缺失时报 PdfError 并说明原因", "没有抛异常")
+        check(
+            not (Path(tmp) / "_print.html").exists(),
+            "失败时不留下 _print.html",
+        )
 
 
 def check_webparse():
@@ -306,6 +393,8 @@ def main():
     check_fixture_render()
     check_bundle()
     check_slug()
+    check_stem()
+    check_pdf()
     check_webparse()
     check_hygiene()
     print()

@@ -1,10 +1,10 @@
 ---
 name: article-scraper
-description: 把网页文章抓到本地时使用，尤其适用于 X/Twitter 长文与推文这类直连被挡、正文藏在接口 JSON 里的站点。先探测哪些域名通、哪些不通，再选通道：X 走 fxtwitter 解析接口拿完整 Draft.js 正文，普通网页取 HTML 做正文提取；图片直连失败时自动改走图片代理，并用魔数确认拿到的真是图片。产物是一个可整目录搬走的存档：article.md、自包含 article.html、images/、metadata.json 与原始 raw.json。触发词：爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。
+description: 把网页文章抓到本地时使用，尤其适用于 X/Twitter 长文与推文这类直连被挡、正文藏在接口 JSON 里的站点。先探测哪些域名通、哪些不通，再选通道：X 走 fxtwitter 解析接口拿完整 Draft.js 正文，普通网页取 HTML 做正文提取；图片直连失败时自动改走图片代理，并用魔数确认拿到的真是图片。产物是一个可整目录搬走的存档：以文章标题命名的 md 与自包含 html、images/、metadata.json 与原始 raw.json，需要时再打一份同名的 A4 PDF。触发词：爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、文章转 pdf、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。
 agent_created: true
 ---
 
-# 抓文章：先探测，再选通道，最后落成四件东西
+# 抓文章：先探测，再选通道，最后落成一份能搬走的存档
 
 **技能类型**：混合型 —— 硬约束管「通道怎么选、图怎么验、原文怎么算忠实」，
 工序管「先探测、再抓、最后把降级情况说清楚」。
@@ -19,6 +19,8 @@ agent_created: true
 - **正文在接口里就别抓 HTML。** X 长文的正文在 `article.content.blocks`，抓 `x.com` 页面只会拿到一层空壳。
 - **图片后缀取自字节，不取自 URL。** 代理会把 png 统一转成 jpeg，照 URL 命名会得到扩展名撒谎的文件。
 - **逐字保留原文。** 原文笔误照抄，在报告里单独指出来；擅自校对会让引用的人拿到一份对不上的文本。
+- **Markdown 与 HTML 都只放正文。** 作者、发布时间、互动数、原文地址都是页面的属性而不是文章的内容，一律不进正文 md 与 html，文末也不附「原文链接」；md 多半被拿去喂工具或模型，这些行会被当成正文读进去。元信息不丢——它们留在 `metadata.json` 的 `meta` 字段里。
+- **文件按文章名命名。** 正文三件用标题原文（只换掉文件系统不认的字符），`metadata.json` 与 `raw.json` 用固定名——它们描述的是这次抓取，不是文章。
 - **不伪造登录态。** 需要登录才可见的内容，说清抓不到，不要拼 Cookie。
 
 ## 步骤
@@ -41,14 +43,20 @@ python <this skill dir>/scripts/scrape.py probe https://x.com/<user>/status/<id>
 python <this skill dir>/scripts/scrape.py <url>                     # 默认落到 articles/<标题 slug>
 python <this skill dir>/scripts/scrape.py <url> --out 某个目录        # 指定输出目录
 python <this skill dir>/scripts/scrape.py <url> --no-images          # 只要文字，图片保留远端 URL
+python <this skill dir>/scripts/scrape.py <url> --pdf                # 顺带打一份 A4 PDF
 ```
 
 自动判通道：`x.com` / `twitter.com` 走 fxtwitter，其余走通用 HTML 正文提取。
 X 通道会依次试 `api.fxtwitter.com/<handle>/status/<id>`、`api.fxtwitter.com/i/status/<id>`、
 `cdn.syndication.twimg.com/tweet-result`，命中即停；长文只在前两条里齐全。
 
-产出结构与排版约定见 `references/output.md`。要点是四件东西 + `images/`，
-Markdown 与 HTML 都用相对路径引用图片，所以整个目录能直接搬走。
+产出结构与排版约定见 `references/output.md`。要点是正文三件（md、html、可选 pdf）
+都以文章标题命名，`metadata.json` 与 `raw.json` 用固定名；Markdown 与 HTML 都用
+相对路径引用图片，所以整个目录能直接搬走。
+
+`--pdf` 依赖本机有 Chrome 或 Edge：它让浏览器按 `<标题>.html` 那套 CSS 再排一次，
+版式与阅读版同源。没有浏览器时命令会明说「找不到 Chrome / Edge」并返回非零，
+不会退化成一套丑样式。
 
 ### 3 核对
 
@@ -63,7 +71,8 @@ Markdown 与 HTML 都用相对路径引用图片，所以整个目录能直接�
 
 ### 4 交付
 
-用 `present_files` 打开 `article.html`（双击可读），并说明三件事：
+用 `present_files` 打开 `<标题>.html`（双击可读；打了 PDF 就连 `<标题>.pdf` 一起给），
+并说明三件事：
 
 1. 图片里有几张是走代理拿的——那是缩略图，不一定是原图；
 2. 有没有 `unresolved_media`；
@@ -95,9 +104,14 @@ Markdown 与 HTML 都用相对路径引用图片，所以整个目录能直接�
 - **抓取工具可能整个不可用。** 宿主返回 `local fallback disabled` 时换本包的 HTTP 通道，不要反复重试同一个工具。
 - **图片代理返回的是缩略图。** `w=1600` 是上限不是承诺；小于 1 KB 的响应当错误页处理。
 - **`atomic` 块可能挂多个媒体。** 只取第一个会漏图，逐个解析并保留顺序。
-- **列表项之间不能插空行。** 否则 Markdown 渲染成 N 个独立列表。
+- **列表项之间不插空行，列表之后必须空行。** 前者会让 Markdown 渲染成 N 个独立列表；后者漏了，紧跟列表的那张图会被当成最后一个 `li` 的续行，整张图缩进进列表里。
+- **多行引用块要逐行加 `>`。** 提示词模板整块靠 shift+enter 分行，只给首行加 `>`，引用在第一行就断了；HTML 里裸换行会被折叠成空格，得落成 `<br>`。
 - **博客的 `<h1>` 常常是站名。** 照「第一个 h1」取标题，会得到站点名；优先用 `og:title` / `twitter:title`，退到 `<title>` 时去掉 `| 站点名` 后缀。
 - **页脚是普通 `<div>` 时删不掉。** class/id 里没有导航词就没法识别，文末会留一串归档链接。不做「砍尾巴」的猜测——砍错的代价是丢掉参考文献。
+- **PDF 别从 md 转。** pandoc 会把独占一段的图片包成 `figure` + `figcaption`，alt 是「配图」，印出来每张图下面挂一个「配图」；硬换行、相对路径也得再补一遍。直接从 Doc 渲染 HTML 再打印，html 与 pdf 出自同一个函数。
+- **Chrome 的页眉页脚比没有更难看。** 默认印「标题 + 日期 + URL」，必须带 `--no-pdf-header-footer`。顺带：无头实例要给独立 `--user-data-dir`，否则会和本机正在跑的 Chrome 抢 profile。
+- **PDF 里没有页码，是有意的。** Chrome 的 CSS 打印不支持 `@page` 计数器，要页码就得换 WeasyPrint/Typst，版式会跟着变——不值得。
+- **标题当文件名要过文件系统这一关。** 只换掉 `<>:"/\|?*`，保留大小写与标点；另修两处 Windows 硬规矩：结尾不能是句点或空格，不能叫 `CON`/`NUL`/`COM1` 这类保留名。
 
 ## 自检
 
@@ -105,7 +119,8 @@ Markdown 与 HTML 都用相对路径引用图片，所以整个目录能直接�
 python <this skill dir>/scripts/selfcheck.py
 ```
 
-全程离线，四类检查：包内一致性（frontmatter 与目录名、references 指针）、
+全程离线，六类检查：包内一致性（frontmatter 与目录名、references 指针）、
 夹具往返（`assets/sample-x.json` 解析 + 渲染 + 落盘，断言结构而不是文本长相）、
-结构陷阱（`entityMap` 的 key 与下标不一致时图片仍要对得上）、卫生（无本机绝对路径、
-无空目录）。退出码 0 为通过。
+结构陷阱（`entityMap` 的 key 与下标不一致时图片仍要对得上）、命名（标题里的非法
+字符、结尾句点、保留设备名）、PDF（打印样式与缺浏览器时的报错路径，不真打文件）、
+卫生（无本机绝对路径、无空目录）。退出码 0 为通过。

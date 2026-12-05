@@ -44,9 +44,6 @@ CSS = """
     font:14px/1.6 "Cascadia Code",Consolas,monospace; }
   blockquote { margin:1.4em 0; padding-left:1em; border-left:3px solid var(--line);
     color:var(--muted); }
-  .meta { color:var(--muted); font-size:14px; line-height:1.9; margin-bottom:26px;
-    font-family:"Segoe UI","PingFang SC",system-ui,sans-serif; }
-  .meta b { color:var(--fg); font-weight:600; }
   hr { border:0; border-top:1px solid var(--line); margin:2.4em 0; }
   footer { color:var(--muted); font-size:13px; }
 """
@@ -71,6 +68,33 @@ def slug(title, fallback="article", limit=60):
     text = re.sub(r"[^\w]+", "-", text).strip("-_")
     text = re.sub(r"-{2,}", "-", text)[:limit].strip("-_")
     return text or fallback
+
+
+#: 文件系统不认的字符。Windows 最严，按它来，其余平台照样能存。
+_ILLEGAL = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+#: Windows 保留设备名，撞上了要改名。
+_RESERVED = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{i}" for i in range(1, 10)}
+    | {f"LPT{i}" for i in range(1, 10)}
+)
+
+
+def stem(title, fallback="article", limit=90):
+    """标题 -> 文件名（不含扩展名），与文章名逐字一致。
+
+    与 `slug()` 分工不同：目录名要短、要能当 URL 段，所以折成连字符；文件名是
+    给人看的，保留原样的大小写、空格与标点，只把文件系统不认的字符换成空格，
+    再修掉 Windows 的两个硬规矩——结尾不能是句点或空格，不能是保留设备名。
+    """
+    text = unicodedata.normalize("NFKC", title or "")
+    text = _ILLEGAL.sub(" ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    text = text[:limit].strip(" .")
+    if not text or text.upper().split(".")[0] in _RESERVED:
+        return fallback
+    return text
 
 
 def _wrap(text, run):
@@ -111,15 +135,35 @@ def _inline_html(runs):
     return "".join(out).strip()
 
 
+def _hard_breaks(markup):
+    """块内换行落成 `<br>`。
+
+    Draft.js 里 shift+enter 产生的 `\\n` 是硬换行，提示词模板整块靠它分行；
+    浏览器会把裸换行折叠成空格，不转 `<br>` 的话多行模板会挤成一整段。
+    """
+    return markup.replace("\n", "<br>")
+
+
+def _quote_lines(block):
+    """引用块的每一行都要带 `>`，否则 Markdown 在第一行就结束了引用。"""
+    return [f"> {line}".rstrip() for line in _inline_md(block.runs).split("\n")]
+
+
 def to_markdown(doc, images=None):
+    """正文 Markdown：只有标题与正文块，不掺任何页面元信息。
+
+    作者、发布时间、互动数、原文地址这些是「页面」的属性，不是文章的内容。
+    `article.md` 通常被拿去喂工具或模型，多一行 `> 作者：…` 就是多一行噪声，
+    还可能被当成正文引用。元信息全部留在 `metadata.json` 与 `article.html` 里。
+    """
     images = images or {}
     lines = [f"# {doc.title}", ""]
-    if doc.meta:
-        lines.extend(f"> {line}" for line in doc.meta)
-        lines.append("")
-    lines.extend(["---", ""])
     previous = ""
     for index, block in enumerate(doc.blocks):
+        # 列表结束后必须空一行再起别的块。紧跟列表项的图片不空行，会被当成
+        # 最后一个 `li` 的续行，渲染时整张图缩进进列表里。
+        if previous == "li" and block.kind != "li":
+            lines.append("")
         if block.kind == "img":
             src = images.get(index) or block.src
             if src:
@@ -132,20 +176,15 @@ def to_markdown(doc, images=None):
             lines.append(f"- {_inline_md(block.runs)}")
             previous = "li"
             continue
-        if previous == "li":
-            lines.append("")
         if block.kind in HEADING_MD:
             lines.extend([f"{HEADING_MD[block.kind]} {block.plain()}", ""])
         elif block.kind == "quote":
-            lines.extend([f"> {_inline_md(block.runs)}", ""])
+            lines.extend([*_quote_lines(block), ""])
         elif block.kind == "code":
             lines.extend(["```", block.plain(), "```", ""])
         else:
             lines.extend([_inline_md(block.runs), ""])
         previous = block.kind
-    lines.extend(["---", ""])
-    if doc.source_url:
-        lines.append(f"*原文链接：{doc.source_url}*")
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -157,7 +196,7 @@ def _html_body(doc, images):
             if not in_list:
                 out.append("<ul>")
                 in_list = True
-            out.append(f"<li>{_inline_html(block.runs)}</li>")
+            out.append(f"<li>{_hard_breaks(_inline_html(block.runs))}</li>")
             continue
         if in_list:
             out.append("</ul>")
@@ -173,36 +212,34 @@ def _html_body(doc, images):
             tag = HEADING_HTML[block.kind]
             out.append(f"<{tag}>{_inline_html(block.runs)}</{tag}>")
         elif block.kind == "quote":
-            out.append(f"<blockquote>{_inline_html(block.runs)}</blockquote>")
+            out.append(
+                f"<blockquote>{_hard_breaks(_inline_html(block.runs))}</blockquote>"
+            )
         elif block.kind == "code":
             out.append(f"<pre><code>{html.escape(block.plain())}</code></pre>")
         else:
-            out.append(f"<p>{_inline_html(block.runs)}</p>")
+            out.append(f"<p>{_hard_breaks(_inline_html(block.runs))}</p>")
     if in_list:
         out.append("</ul>")
     return "\n  ".join(out)
 
 
-def to_html(doc, images=None):
+def to_html(doc, images=None, extra_css=""):
+    """自包含单页。`extra_css` 追加在正文样式之后，供打印版覆盖（见 pdf.py）。"""
     images = images or {}
     cover = (
         f'<figure><img src="{html.escape(images["cover"])}" alt="cover"></figure>'
         if "cover" in images
         else ""
     )
-    meta = "<br>\n    ".join(html.escape(line) for line in doc.meta)
-    footer = (
-        f"本文版权归原作者 {html.escape(doc.author)} 所有，仅作本地存档阅读。"
-        if doc.author
-        else "仅作本地存档阅读。"
-    )
+    footer = "仅作本地存档阅读。"
     return (
         '<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
-        f"<title>{html.escape(doc.title)}</title>\n<style>{CSS}</style>\n</head>\n<body>\n"
+        f"<title>{html.escape(doc.title)}</title>\n"
+        f"<style>{CSS}{extra_css}</style>\n</head>\n<body>\n"
         '<div class="wrap">\n'
         f"  <h1>{html.escape(doc.title)}</h1>\n"
-        f'  <div class="meta">\n    {meta}\n  </div>\n'
         f"  {cover}\n"
         f"  {_html_body(doc, images)}\n"
         "  <hr>\n"
@@ -211,20 +248,31 @@ def to_html(doc, images=None):
     )
 
 
+def asset_paths(assets):
+    """块下标 -> 写进文档的图片路径，外加 `cover`。
+
+    Markdown、HTML、PDF 三处引用的是同一张表，谁都不许自己拼路径——拼错的表现
+    是文档能生成、图却是空的。
+    """
+    paths = dict(assets.images)
+    if assets.cover:
+        paths["cover"] = assets.cover
+    return paths
+
+
 def write_bundle(doc, out_dir, assets=None):
-    """落盘 article.md / article.html / metadata.json，返回一份摘要。"""
+    """落盘正文三件：`<标题>.md`、`<标题>.html`、`metadata.json`。"""
     assets = assets or Assets()
     out = Path(out_dir)
     (out / "images").mkdir(parents=True, exist_ok=True)
 
-    paths = dict(assets.images)
-    if assets.cover:
-        paths["cover"] = assets.cover
+    paths = asset_paths(assets)
+    name = stem(doc.title)
 
-    (out / "article.md").write_text(
+    (out / f"{name}.md").write_text(
         to_markdown(doc, paths), encoding="utf-8", newline="\n"
     )
-    (out / "article.html").write_text(
+    (out / f"{name}.html").write_text(
         to_html(doc, paths), encoding="utf-8", newline="\n"
     )
 
@@ -232,6 +280,9 @@ def write_bundle(doc, out_dir, assets=None):
         "title": doc.title,
         "author": doc.author,
         "source_url": doc.source_url,
+        # 从 article.md 里摘出来的页面元信息（作者/发布时间/互动数/原文地址）。
+        # Markdown 只放正文，这些字段在这里留个底，别的地方再也找不到。
+        "meta": doc.meta,
         "words": doc.words,
         "blocks": len(doc.blocks),
         "cover": assets.cover,
@@ -245,7 +296,8 @@ def write_bundle(doc, out_dir, assets=None):
     )
     return {
         "out_dir": out,
-        "files": ["article.md", "article.html", "metadata.json"],
+        "name": name,
+        "files": [f"{name}.md", f"{name}.html", "metadata.json"],
         "images": len(assets.manifest),
         "words": doc.words,
         "blocks": len(doc.blocks),

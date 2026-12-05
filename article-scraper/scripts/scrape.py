@@ -7,11 +7,13 @@
                     退路是 syndication 接口
     其他站点      -> 取 HTML 做正文提取（尽力而为）
 
-产物固定四件：article.md、article.html、metadata.json、raw.json（X 通道），
+正文三件以文章标题命名（`<标题>.md` / `<标题>.html` / `<标题>.pdf`），
+`metadata.json` 与 `raw.json` 用固定名——它们描述的是这次抓取，不是文章。
 图片落在 images/ 下，Markdown 与 HTML 都引用相对路径，所以整个目录可以直接搬走。
 
 用法：
-    python scrape.py <url> [--out DIR] [--no-images]
+    python scrape.py <url> [--out DIR] [--no-images] [--pdf]
+    python scrape.py pdf <存档目录或 .md>     # 把已有存档的 md 补打一份 PDF
     python scrape.py probe <url>...
 """
 
@@ -24,6 +26,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import net
+import pdf
 import render
 import webparse
 import xparse
@@ -197,6 +200,29 @@ def do_scrape(url, args):
     print(f"输出    {out_dir.resolve()}")
     for name in summary["files"]:
         print(f"        {name}")
+
+    if args.pdf:
+        if args.no_images:
+            print(
+                "PDF     注意：--no-images 时文档里的图是远端地址，打印时可能加载不出来"
+            )
+        try:
+            built = pdf.build(doc, out_dir, render.asset_paths(assets))
+        except pdf.PdfError as exc:
+            print(f"PDF     失败：{exc}")
+            return 1
+        print(f"PDF     {built.name}")
+    return 0
+
+
+def do_pdf(target):
+    """把已有存档的 md 补打一份 PDF。只读 md，不重新抓。"""
+    try:
+        built = pdf.build_from_markdown(target)
+    except pdf.PdfError as exc:
+        print(f"PDF     失败：{exc}")
+        return 1
+    print(f"PDF     {built.name}（{built.stat().st_size // 1024} KB）")
     return 0
 
 
@@ -210,6 +236,11 @@ def build_parser():
     parser.add_argument("--out", help=f"输出目录，默认 {DEFAULT_ROOT}/<标题 slug>")
     parser.add_argument(
         "--no-images", action="store_true", help="不下载图片，保留远端 URL"
+    )
+    parser.add_argument(
+        "--pdf",
+        action="store_true",
+        help="顺带打一份 A4 PDF（需要本机有 Chrome / Edge）",
     )
     parser.add_argument("--ua", default=net.DEFAULT_UA, help="覆盖 User-Agent")
     return parser
