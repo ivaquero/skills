@@ -85,11 +85,11 @@ Every example below is relative to the package root.
 
 ## The three trigger commands
 
-| Command | Alias | Job |
-| :--- | :--- | :--- |
-| **generate** | `gen` | Build a manifest from a recipe and fill it in, optionally sync README |
-| **update** | `upd` | Edit fields / bump version + rewrite URLs / recompute hashes / probe upstream |
-| **lint** | `check` | Run the 23 rules, repair formatting |
+| Command      | Alias   | Job                                                                           |
+| :----------- | :------ | :---------------------------------------------------------------------------- |
+| **generate** | `gen`   | Build a manifest from a recipe and fill it in, optionally sync README         |
+| **update**   | `upd`   | Edit fields / bump version + rewrite URLs / recompute hashes / probe upstream |
+| **lint**     | `check` | Run the 23 rules, repair formatting                                           |
 
 All three share the recipe catalog and the rule engine. Shared option
 `--repo <bucket repo root>` overrides the target. Every flag of every

@@ -58,7 +58,7 @@ VIDEO_ENCODER = {"h264": "libx264", "hevc": "libx265"}
 #: hevc 的 level（H.265 表里 93 = 3.1、120 = 4.0），按像素数取够用的一档。
 #: H.265 与 H.264 的 level 数值体系不同，不能共用 guess_level 的 3.1 / 4.0。
 HEVC_LEVELS = [
-    (983_040, 93),   # 3.1，覆盖 1280x720
+    (983_040, 93),  # 3.1，覆盖 1280x720
     (2_228_224, 120),  # 4.0，覆盖 1920x1080
     (8_912_896, 150),  # 5.0，覆盖 4K
 ]
@@ -520,10 +520,7 @@ def _color_filter(color: str, codec: str) -> list[str]:
         return []
     return [
         "-bsf:v",
-        (
-            f"{name}=colour_primaries=1:transfer_characteristics=1:"
-            "matrix_coefficients=1"
-        ),
+        (f"{name}=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1"),
     ]
 
 
@@ -1073,11 +1070,7 @@ def _diff_rows(infos: list[Info], kind: str) -> list[tuple[str, list, bool]]:
             # hevc 的 VPS/SPS/PPS 只在容器头，参数集不同时 copy 拼接必坏
             (
                 "hevc参数集",
-                [
-                    i.extradata_hash[:12] or "-"
-                    for i in infos
-                    if i.vcodec == "hevc"
-                ],
+                [i.extradata_hash[:12] or "-" for i in infos if i.vcodec == "hevc"],
                 any(i.vcodec == "hevc" for i in infos),
             ),
             ("音频编码", [i.acodec for i in infos], True),

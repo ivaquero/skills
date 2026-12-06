@@ -25,17 +25,17 @@ agent_created: true
 
 id 与脚本里的规则同名同义，两边改动要一起改。`--selfcheck`（旧名 `--list-rules`，**删除条件**：过了 2026-12-31 之后仍无调用方——`grep -rn -- '--list-rules' .` 只命中本节两处——就删掉别名，并把这两处说明一起删）双向核对：既报「只进了脚本、没进本表」的 id，也报「只在本表、脚本里没有」的 id；两个方向都干净才退出 0。
 
-| id | 不写 | 改写成 |
-| --- | --- | --- |
-| `array` | `\begin{array}` | 按语义换成 `gathered` / `gather` / `aligned` / `cases` / `vmatrix` / `bmatrix` |
-| `bigg` | `\left...\right` | `\bigg...\bigg`，依内容在 `\big` / `\Big` / `\bigg` / `\Bigg` 里挑一档 |
-| `underset-slots` | `\underset{w}` 这类只写一个参数位 | 两个参数位都写全：`\underset{w}{\mathrm{argmin}}`；空位留空花括号 `\underset{}{x}` |
-| `transpose` | `^T` | `^{\top}` |
-| `limit-arrow` | `\rightarrow` | `\to` |
-| `underset-limits` | `\limits_` / `\limits^` | `\underset{}{}` / `\overset{}{}` |
-| `mathrm` | `{\rm }`、`\mathop{}`、`\operatorname{}` | `\mathrm{}` |
-| `mathbf` | `{\bf }` | `\mathbf{}` |
-| `mathit` | `{\it }` | `\mathit{}` |
+| id                | 不写                                     | 改写成                                                                             |
+| ----------------- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
+| `array`           | `\begin{array}`                          | 按语义换成 `gathered` / `gather` / `aligned` / `cases` / `vmatrix` / `bmatrix`     |
+| `bigg`            | `\left...\right`                         | `\bigg...\bigg`，依内容在 `\big` / `\Big` / `\bigg` / `\Bigg` 里挑一档             |
+| `underset-slots`  | `\underset{w}` 这类只写一个参数位        | 两个参数位都写全：`\underset{w}{\mathrm{argmin}}`；空位留空花括号 `\underset{}{x}` |
+| `transpose`       | `^T`                                     | `^{\top}`                                                                          |
+| `limit-arrow`     | `\rightarrow`                            | `\to`                                                                              |
+| `underset-limits` | `\limits_` / `\limits^`                  | `\underset{}{}` / `\overset{}{}`                                                   |
+| `mathrm`          | `{\rm }`、`\mathop{}`、`\operatorname{}` | `\mathrm{}`                                                                        |
+| `mathbf`          | `{\bf }`                                 | `\mathbf{}`                                                                        |
+| `mathit`          | `{\it }`                                 | `\mathit{}`                                                                        |
 
 ## 踩坑点
 

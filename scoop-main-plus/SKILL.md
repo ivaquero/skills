@@ -81,11 +81,11 @@ scripts is version-gated, so an older 3.x still runs them.
 
 ## The three trigger commands
 
-| Command | Alias | Job | Main options |
-| :--- | :--- | :--- | :--- |
-| **generate** | `gen` | Build a manifest from a recipe and fill it in, optionally sync README | `--list-recipes`, `--from`, `--recipe`, `--fetch-hash`, `--hash-from-file`, `--language`, `--flat-url`, `--dry-run` |
-| **update** | `upd` | Edit fields / bump version + rewrite URLs / recompute hashes / probe upstream | `--name`, `--all`, `--set`, `--unset`, `--version`, `--rehash`, `--readme`, `--checkver [--apply]` |
-| **lint** | `check` | Run the 25 rules, repair formatting | `--name`, `--json`, `--strict`, `--fix-format`, `--rules` |
+| Command      | Alias   | Job                                                                           | Main options                                                                                                        |
+| :----------- | :------ | :---------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| **generate** | `gen`   | Build a manifest from a recipe and fill it in, optionally sync README         | `--list-recipes`, `--from`, `--recipe`, `--fetch-hash`, `--hash-from-file`, `--language`, `--flat-url`, `--dry-run` |
+| **update**   | `upd`   | Edit fields / bump version + rewrite URLs / recompute hashes / probe upstream | `--name`, `--all`, `--set`, `--unset`, `--version`, `--rehash`, `--readme`, `--checkver [--apply]`                  |
+| **lint**     | `check` | Run the 25 rules, repair formatting                                           | `--name`, `--json`, `--strict`, `--fix-format`, `--rules`                                                           |
 
 Shared option `--repo <bucket repo root>`. Without it the script walks up from
 the cwd looking for a directory holding both `bucket/` and `README.md`, and
@@ -205,12 +205,12 @@ Exit code: error-level findings give 1; warnings alone give 0, or 1 with
 **Baseline (41 manifests)**: 0 errors, 11 warnings, 30 fully clean. Real issues
 found so far:
 
-| manifest | Issue | Rule |
-| :--- | :--- | :--- |
-| `calepin`, `docker-completion`, `muscle`, `seqkit`, `vsearch` | missing from the README summary table | W105 |
-| `commix` | `license` is a URL, not an SPDX identifier | W106 |
-| `qlty`, `rheo`, `shiroa` | `license` is prose (`Business Source License 1.1`, `Apache-2.0 license`) | W106 |
-| `micromamba`, `n-m3u8dl-re`, `typst-ts` | `version` carries non-numeric parts (`2.9.0-0`, `0.6.0-beta`, `0.8.0-rc3`), which autoupdate can mishandle | W107 |
+| manifest                                                      | Issue                                                                                                      | Rule |
+| :------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------- | :--- |
+| `calepin`, `docker-completion`, `muscle`, `seqkit`, `vsearch` | missing from the README summary table                                                                      | W105 |
+| `commix`                                                      | `license` is a URL, not an SPDX identifier                                                                 | W106 |
+| `qlty`, `rheo`, `shiroa`                                      | `license` is prose (`Business Source License 1.1`, `Apache-2.0 license`)                                   | W106 |
+| `micromamba`, `n-m3u8dl-re`, `typst-ts`                       | `version` carries non-numeric parts (`2.9.0-0`, `0.6.0-beta`, `0.8.0-rc3`), which autoupdate can mishandle | W107 |
 
 Line endings are no longer among them: `typst-ts` was the only file written with
 LF, and it has since been normalised. `W112` watches that class of problem

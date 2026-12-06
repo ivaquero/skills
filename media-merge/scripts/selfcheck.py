@@ -275,9 +275,9 @@ def check_video_roundtrip(work: Path) -> None:
 def check_hevc_sps_mismatch(work: Path) -> None:
     """hevc 参数集不同 + 夹一段 h264：必须全段重编，成品统一 hevc 且能解码。
 
-     regress：曾只按编码名判 encode-minor，把 h264 段编成 h264 后与两段 hevc
-     直接 copy 拼接，产出 hevc+h264 混编码坏片;hevc 段之间 SPS 也不同，
-     即便都标 hevc，copy 拼接也会报 cu_qp_delta 越界。
+    regress：曾只按编码名判 encode-minor，把 h264 段编成 h264 后与两段 hevc
+    直接 copy 拼接，产出 hevc+h264 混编码坏片;hevc 段之间 SPS 也不同，
+    即便都标 hevc，copy 拼接也会报 cu_qp_delta 越界。
     """
     home = work / "hevc-mix"
     home.mkdir(parents=True, exist_ok=True)
@@ -296,7 +296,9 @@ def check_hevc_sps_mismatch(work: Path) -> None:
         return
     check(True, "hevc 混编样本生成（hevc×2 + h264×1）")
 
-    proc = run_entry("-o", str(home / "out.mp4"), "--run", str(a), str(b), str(c), cwd=home)
+    proc = run_entry(
+        "-o", str(home / "out.mp4"), "--run", str(a), str(b), str(c), cwd=home
+    )
     out = home / "out.mp4"
     if proc.returncode != 0 or not out.is_file():
         check(False, "hevc 参数集不一致走全段重编", proc.stderr.strip()[-300:])
@@ -304,7 +306,9 @@ def check_hevc_sps_mismatch(work: Path) -> None:
 
     segs = list((home / ".mmerge-tmp" / "segs").glob("*.mp4"))
     listing = (home / ".mmerge-tmp" / "list.txt").read_text(encoding="utf-8")
-    passthrough = any(str(p).replace("\\", "/") in listing.replace("\\", "/") for p in (a, b, c))
+    passthrough = any(
+        str(p).replace("\\", "/") in listing.replace("\\", "/") for p in (a, b, c)
+    )
     check(
         len(segs) == 3 and not passthrough,
         "hevc 参数集不一致时三段全重编（无原样拷贝）",

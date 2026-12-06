@@ -37,16 +37,16 @@ python -c "b=open('after.drawio','rb').read(); print(b.count(b'\r\n'), b.count(b
 
 每次运行都会打印自己的计数，验收就是逐个解释这些数：
 
-| 脚本 | 需要解释的输出 | 合格线 |
-| :--- | :--- | :--- |
-| `diag.py` | 各组指标 | 修完后再跑，对应项归零或降到可解释的残余 |
-| `fix_bare_edges.py` | `端点归属`、`端点漂移上界` | `free` 为 0（或确属装饰线）；漂移 0.000 |
-| `fix_anchors.py` | `styles rewritten`、`clipped`、`largest snap` | 再跑 `styles rewritten 0`；最大裁剪要能对上是哪个框 |
-| `fix_ortho.py` | `to rewrite`、`residual slanted` | `to rewrite 0`；残余只剩 ≤6px 的无折点边 |
-| `fix_zorder.py` | `moved`、`skipped` | 再跑 `moved 0`；`skipped` 每条都要说得出原因（重叠框超过 `--max-boxes`） |
-| `fix_width.py` | `candidates`、`skipped as too narrow`、`Δ width` | `candidates 0`；Δ 中位数与实际不符就是度量挂了 |
-| `fix_height.py` | `growable`、`blocked`、`wrap cells` | 再跑 `growable 0`；`blocked` 每条都要说得出被什么卡住（框的间隙 / 过路线） |
-| `fix_labels.py` | `centred`、`genuinely-left`、`paragraph` | 留下的 `genuinely-left` 要能在 SVG 里核对 |
+| 脚本                | 需要解释的输出                                   | 合格线                                                                     |
+| :------------------ | :----------------------------------------------- | :------------------------------------------------------------------------- |
+| `diag.py`           | 各组指标                                         | 修完后再跑，对应项归零或降到可解释的残余                                   |
+| `fix_bare_edges.py` | `端点归属`、`端点漂移上界`                       | `free` 为 0（或确属装饰线）；漂移 0.000                                    |
+| `fix_anchors.py`    | `styles rewritten`、`clipped`、`largest snap`    | 再跑 `styles rewritten 0`；最大裁剪要能对上是哪个框                        |
+| `fix_ortho.py`      | `to rewrite`、`residual slanted`                 | `to rewrite 0`；残余只剩 ≤6px 的无折点边                                   |
+| `fix_zorder.py`     | `moved`、`skipped`                               | 再跑 `moved 0`；`skipped` 每条都要说得出原因（重叠框超过 `--max-boxes`）   |
+| `fix_width.py`      | `candidates`、`skipped as too narrow`、`Δ width` | `candidates 0`；Δ 中位数与实际不符就是度量挂了                             |
+| `fix_height.py`     | `growable`、`blocked`、`wrap cells`              | 再跑 `growable 0`；`blocked` 每条都要说得出被什么卡住（框的间隙 / 过路线） |
+| `fix_labels.py`     | `centred`、`genuinely-left`、`paragraph`         | 留下的 `genuinely-left` 要能在 SVG 里核对                                  |
 
 幂等是最省事的一条：**同一脚本对输出再跑一次，必须是 0 改动**。做不到就说明判据里有状态依赖。
 

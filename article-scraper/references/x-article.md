@@ -2,11 +2,11 @@
 
 一条 X 帖子的正文有三种形态，解析前先认清是哪一种，否则会对着空字符串调试半天：
 
-| 形态 | 判据 | 正文在哪 |
-| :--- | :--- | :--- |
-| 长文（Article） | `tweet.article` 存在 | `article.content.blocks` |
-| 带链接的短推文 | `text` 里是一条 `x.com/i/article/<id>` | 短推文本身没有正文，必须跟到 `article` |
-| 纯文字推文 | 只有 `text` | 整条 `text` 就是正文 |
+| 形态            | 判据                                   | 正文在哪                               |
+| :-------------- | :------------------------------------- | :------------------------------------- |
+| 长文（Article） | `tweet.article` 存在                   | `article.content.blocks`               |
+| 带链接的短推文  | `text` 里是一条 `x.com/i/article/<id>` | 短推文本身没有正文，必须跟到 `article` |
+| 纯文字推文      | 只有 `text`                            | 整条 `text` 就是正文                   |
 
 第三种不要漏：`article` 缺席时，把 `text` 当作唯一段落，产物仍然可用。
 
@@ -37,16 +37,16 @@ article.media_entities  媒体表（media_id -> original_img_url）
 
 ## blocks 的块类型
 
-| `type` | 含义 | 映射 |
-| :--- | :--- | :--- |
-| `unstyled` | 普通段落 | `p` |
-| `header-two` | 二级标题（长文的主力标题） | `h2` |
-| `header-one` / `header-three` | 少见 | `h1` / `h3` |
-| `unordered-list-item` | 无序列表项 | `li` |
-| `ordered-list-item` | 有序列表项 | `li` |
-| `blockquote` | 引用 | `quote` |
-| `code-block` | 代码块 | `code` |
-| `atomic` | 占位块，实体指向一张图 | `img` |
+| `type`                        | 含义                       | 映射        |
+| :---------------------------- | :------------------------- | :---------- |
+| `unstyled`                    | 普通段落                   | `p`         |
+| `header-two`                  | 二级标题（长文的主力标题） | `h2`        |
+| `header-one` / `header-three` | 少见                       | `h1` / `h3` |
+| `unordered-list-item`         | 无序列表项                 | `li`        |
+| `ordered-list-item`           | 有序列表项                 | `li`        |
+| `blockquote`                  | 引用                       | `quote`     |
+| `code-block`                  | 代码块                     | `code`      |
+| `atomic`                      | 占位块，实体指向一张图     | `img`       |
 
 每个块都带 `text`、`inlineStyleRanges`、`entityRanges`。`text` 为空白串的块
 （除 `atomic` 外）直接跳过。
@@ -81,8 +81,9 @@ Markdown 会得到 `## **标题**`——渲染出来是粗体加粗标题，而�
 ## 行内样式与链接
 
 - `inlineStyleRanges` 只有 `Bold` 与 `Italic` 两种（长文里没有 `Code`）。
-- `entityRanges` 里 `LINK` 类型带 `data.url`，`offset` / `length` 是**字符区间**
-  （Unicode 码点），Python 切片可直接用，不需要按字节换算。
+- `entityRanges` 里 `LINK` 类型带 `data.url`，`offset` / `length` 是 **UTF-16 code unit**
+  （不是 Python 码点）。emoji 占 2 个 unit、只有 1 个码点，直接切片会错位；
+  解析时先经 `xparse._utf16_units()` 换成码点下标再套区间。
 - 两个区间都可能越界，取交集再写。
 - 合并策略：逐字符记下 `(bold, italic, href)`，相邻同签名的合并成一个 run。
   先合并再套标记，否则会产出 `**a****b**` 这种碎片。

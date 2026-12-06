@@ -231,23 +231,23 @@ it is the default shape of every Electron release.
 "Population" is the number of upstream files whose shape that recipe is built
 for. Where a recipe sits across two shapes the larger one is quoted.
 
-| Recipe                  | Upstream shape                                             |    Population |
-| :---------------------- | :--------------------------------------------------------- | ------------: |
-| `github-portable-zip`   | GitHub release, plain archive, top-level `url`+`hash`      |           831 |
-| `github-nsis-7z`        | NSIS shell with `#/dl.7z`, payload under `$PLUGINSDIR`     |           365 |
-| `github-innosetup`      | `innosetup: true`                                          |           124 |
-| `github-exe-installer`  | an `installer` block the release actually runs             |           154 |
-| `github-single-exe`     | bare `.exe`, no fragment, nothing to extract               |             4 |
-| `github-source-archive` | source tag archive, or a version-stamped `extract_dir`     |       1 + 566 |
-| `github-msi`            | `.msi` among the download URLs                             |           117 |
-| `github-asset-jsonpath` | GitHub checkver carrying `jsonpath`                        |           159 |
-| `webpage-regex`         | non-GitHub `url` + `regex`, plus the bare-string shorthand |     577 + 147 |
-| `api-jsonpath`          | non-GitHub `jsonpath` checkver                             |            47 |
-| `checkver-script`       | `checkver.script`                                          |            55 |
-| `sourceforge`           | `checkver.sourceforge`                                     |            15 |
-| `powershell-gallery`    | a `psmodule` block and a `.nupkg` download                 |            18 |
-| `redirect-arch`         | version-less permanent link (`/latest/`)                   |            32 |
-| `portable-multifile`    | `url` and `hash` as arrays                                 |            34 |
+| Recipe                  | Upstream shape                                             |      Population |
+| :---------------------- | :--------------------------------------------------------- | --------------: |
+| `github-portable-zip`   | GitHub release, plain archive, top-level `url`+`hash`      |             831 |
+| `github-nsis-7z`        | NSIS shell with `#/dl.7z`, payload under `$PLUGINSDIR`     |             365 |
+| `github-innosetup`      | `innosetup: true`                                          |             124 |
+| `github-exe-installer`  | an `installer` block the release actually runs             |             154 |
+| `github-single-exe`     | bare `.exe`, no fragment, nothing to extract               |               4 |
+| `github-source-archive` | source tag archive, or a version-stamped `extract_dir`     |         1 + 566 |
+| `github-msi`            | `.msi` among the download URLs                             |             117 |
+| `github-asset-jsonpath` | GitHub checkver carrying `jsonpath`                        |             159 |
+| `webpage-regex`         | non-GitHub `url` + `regex`, plus the bare-string shorthand |       577 + 147 |
+| `api-jsonpath`          | non-GitHub `jsonpath` checkver                             |              47 |
+| `checkver-script`       | `checkver.script`                                          |              55 |
+| `sourceforge`           | `checkver.sourceforge`                                     |              15 |
+| `powershell-gallery`    | a `psmodule` block and a `.nupkg` download                 |              18 |
+| `redirect-arch`         | version-less permanent link (`/latest/`)                   |              32 |
+| `portable-multifile`    | `url` and `hash` as arrays                                 |              34 |
 | `github-git-clone`      | plugin cloned into a host app                              | 0 (Extras-Plus) |
 
 Two of those deserve a caveat rather than a number:

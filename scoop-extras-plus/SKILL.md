@@ -75,11 +75,11 @@ Every example below is relative to the package root.
 
 ## The three trigger commands
 
-| Command | Alias | Job | Main options |
-| :--- | :--- | :--- | :--- |
-| **generate** | `gen` | Build a manifest from a recipe and fill it in, optionally sync README | `--list-recipes`, `--from`, `--recipe`, `--fetch-hash`, `--hash-from-file`, `--section`, `--dry-run` |
-| **update** | `upd` | Edit fields / bump version + rewrite URLs / recompute hashes / probe upstream | `--name`, `--all`, `--set`, `--unset`, `--version`, `--rehash`, `--checkver [--apply]` |
-| **lint** | `check` | Run the 23 rules, repair formatting | `--name`, `--json`, `--strict`, `--fix-format`, `--rules` |
+| Command      | Alias   | Job                                                                           | Main options                                                                                         |
+| :----------- | :------ | :---------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| **generate** | `gen`   | Build a manifest from a recipe and fill it in, optionally sync README         | `--list-recipes`, `--from`, `--recipe`, `--fetch-hash`, `--hash-from-file`, `--section`, `--dry-run` |
+| **update**   | `upd`   | Edit fields / bump version + rewrite URLs / recompute hashes / probe upstream | `--name`, `--all`, `--set`, `--unset`, `--version`, `--rehash`, `--checkver [--apply]`               |
+| **lint**     | `check` | Run the 23 rules, repair formatting                                           | `--name`, `--json`, `--strict`, `--fix-format`, `--rules`                                            |
 
 Shared option `--repo <bucket repo root>` overrides the target. Without it the
 script takes `$env:Scoop/buckets/extras-plus` whenever that is a bucket repo, and
@@ -189,13 +189,13 @@ Exit code: error-level findings give 1; warnings alone give 0, or 1 with
 live counts, because the bucket grows with every autoupdate commit. Real issues
 found so far:
 
-| manifest | Issue | Rule |
-| :--- | :--- | :--- |
-| `cumora` | `version` says 0.18.7 but the URL and autoupdate both pin `v0.1.64` with no `$version`, so it installs an old build forever | W104 + W110 |
-| `voov-meeting` | `hash` written as `md5:03fd...`, a prefix Scoop does not accept | E011 |
-| 4 manifests | `architecture` exists but `autoupdate` has only a flat url, so Excavator never refreshes the per-architecture URLs: `bitcomet`, `comfyui-manager`, `hermes-one`, `mineru` | W103 |
-| 8 manifests | no README summary row at all: `comfyui`, `comfyui-manager`, `cumora`, `dingtalk-en`, `dorion`, `genoffice`, `hermes-one`, `isobuster` | W105 |
-| `affinity` | `description` ends with a period (Scoop wants a phrase) | W101 |
+| manifest       | Issue                                                                                                                                                                     | Rule        |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------- |
+| `cumora`       | `version` says 0.18.7 but the URL and autoupdate both pin `v0.1.64` with no `$version`, so it installs an old build forever                                               | W104 + W110 |
+| `voov-meeting` | `hash` written as `md5:03fd...`, a prefix Scoop does not accept                                                                                                           | E011        |
+| 4 manifests    | `architecture` exists but `autoupdate` has only a flat url, so Excavator never refreshes the per-architecture URLs: `bitcomet`, `comfyui-manager`, `hermes-one`, `mineru` | W103        |
+| 8 manifests    | no README summary row at all: `comfyui`, `comfyui-manager`, `cumora`, `dingtalk-en`, `dorion`, `genoffice`, `hermes-one`, `isobuster`                                     | W105        |
+| `affinity`     | `description` ends with a period (Scoop wants a phrase)                                                                                                                   | W101        |
 
 Fixed 2026-09-25 and gone from the list: the README spelled `aionui`,
 `ecopaste` and `bananas` as `aionaui`, `ecopast` and `p2p-kiwi` (W105), and `wake`

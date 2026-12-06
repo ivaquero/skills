@@ -7,17 +7,17 @@
 
 `.vsdx` 是一个 ZIP（OPC）包，最小可用部件如下，缺一即打不开：
 
-| 部件 | 作用 |
-|---|---|
-| `[Content_Types].xml` | 声明各部件 ContentType，每页一条 Override |
-| `_rels/.rels` | 根关系，指向 `visio/document.xml` 与 docProps |
-| `docProps/core.xml`、`docProps/app.xml` | 文档属性 |
-| `visio/document.xml` | 文档级设置 |
-| `visio/_rels/document.xml.rels` | 指向 pages.xml、windows.xml |
-| `visio/windows.xml` | 窗口设置 |
-| `visio/pages/pages.xml` | 页表，含 `PageWidth` / `PageHeight`（英寸） |
-| `visio/pages/_rels/pages.xml.rels` | 指向 `pageN.xml` |
-| `visio/pages/pageN.xml` | 每页的 `Shapes` 集合 |
+| 部件                                    | 作用                                          |
+| --------------------------------------- | --------------------------------------------- |
+| `[Content_Types].xml`                   | 声明各部件 ContentType，每页一条 Override     |
+| `_rels/.rels`                           | 根关系，指向 `visio/document.xml` 与 docProps |
+| `docProps/core.xml`、`docProps/app.xml` | 文档属性                                      |
+| `visio/document.xml`                    | 文档级设置                                    |
+| `visio/_rels/document.xml.rels`         | 指向 pages.xml、windows.xml                   |
+| `visio/windows.xml`                     | 窗口设置                                      |
+| `visio/pages/pages.xml`                 | 页表，含 `PageWidth` / `PageHeight`（英寸）   |
+| `visio/pages/_rels/pages.xml.rels`      | 指向 `pageN.xml`                              |
+| `visio/pages/pageN.xml`                 | 每页的 `Shapes` 集合                          |
 
 页面尺寸取每个 diagram 的 `pageWidth/pageHeight` 按 `--ppi` 换算，不强制 A4。
 多个 diagram 生成多页，`pageN.xml` 与 `rIdN` 必须一一对应。
@@ -38,29 +38,29 @@
 所有节点统一表达为归一化折线多边形：`RelMoveTo` + `RelLineTo`，
 X/Y 取 `[0,1]` 相对比例，`Y = 1 - v`（v 为左上原点的归一化纵坐标）。
 
-| NameU | 来源 | 点数 | 几何 |
-|---|---|---|---|
-| `Rect` | 普通直角矩形 | 5 | 四角闭合 |
-| `Label` | 边上的关系标签（白底文本框） | 5 | 同 Rect，置于顶层盖住连线 |
-| `Capsule` | `rounded=1` | 31 | 四角各 7 点圆弧折线近似 |
-| `Cylinder` | `shape=cylinder3` | 28 | 顶椭圆上半弧 + 侧线 + 底椭圆下半弧 |
-| `Document` | `shape=*document*` | 28 | 见第 5 节 |
-| `ArrowHead` | 边的 `endArrow!=none` | 4 | 归一化闭合实心三角，见第 9 节 |
-| `Connector` | 边 | 2 | 绝对局部坐标，不参与归一化几何断言 |
+| NameU       | 来源                         | 点数 | 几何                               |
+| ----------- | ---------------------------- | ---- | ---------------------------------- |
+| `Rect`      | 普通直角矩形                 | 5    | 四角闭合                           |
+| `Label`     | 边上的关系标签（白底文本框） | 5    | 同 Rect，置于顶层盖住连线          |
+| `Capsule`   | `rounded=1`                  | 31   | 四角各 7 点圆弧折线近似            |
+| `Cylinder`  | `shape=cylinder3`            | 28   | 顶椭圆上半弧 + 侧线 + 底椭圆下半弧 |
+| `Document`  | `shape=*document*`           | 28   | 见第 5 节                          |
+| `ArrowHead` | 边的 `endArrow!=none`        | 4    | 归一化闭合实心三角，见第 9 节      |
+| `Connector` | 边                           | 2    | 绝对局部坐标，不参与归一化几何断言 |
 
 刻意避开 `RelEllipticalArcTo`：该行的 A/B 若传英寸绝对值，Visio 会生成巨型弧面覆盖整页。
 折线近似是确定性的，代价是圆柱体缺顶部椭圆的下沿线、曲线略带棱角。
 
 ## 4 兼容性硬约束
 
-| 规则 | 原因 |
-|---|---|
-| 颜色写 `#RRGGBB`，不写 `RGB(r,g,b)` | 后者在 Visio 导出时全部变黑 |
-| 中文显式 `AsianFont=Microsoft YaHei` | 否则中文回退成系统字体，可能错位 |
-| Shape 上不写 `Master="-1"` | 会让 Visio 静默丢弃整页 |
-| 源文本 `<br>` 必须转成真换行 `\n` | 原样写入会印出字面量 `<br>` |
-| 不写 glue / `BeginX` 端点 | 静态线段由 Geometry 决定，写端点会被 Visio 重算错位 |
-| 不写 `EndArrow` 单元格 | 自建 1-D 形状无 Master / 端点 / `EndArrowSize` 时 Visio 不保证渲染，见第 9 节 |
+| 规则                                 | 原因                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------- |
+| 颜色写 `#RRGGBB`，不写 `RGB(r,g,b)`  | 后者在 Visio 导出时全部变黑                                                   |
+| 中文显式 `AsianFont=Microsoft YaHei` | 否则中文回退成系统字体，可能错位                                              |
+| Shape 上不写 `Master="-1"`           | 会让 Visio 静默丢弃整页                                                       |
+| 源文本 `<br>` 必须转成真换行 `\n`    | 原样写入会印出字面量 `<br>`                                                   |
+| 不写 glue / `BeginX` 端点            | 静态线段由 Geometry 决定，写端点会被 Visio 重算错位                           |
+| 不写 `EndArrow` 单元格               | 自建 1-D 形状无 Master / 端点 / `EndArrowSize` 时 Visio 不保证渲染，见第 9 节 |
 
 `visio_text()` 是唯一的文本归一化入口：比对源 `.drawio` 与产物文本多重集之前必须过它，
 否则含 `<br>` 的图会全部误报。

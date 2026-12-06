@@ -111,15 +111,15 @@ deleted.
 
 ## What the engine checks
 
-| Group         | Checks                                                                    |
-| :------------ | :------------------------------------------------------------------------ |
+| Group         | Checks                                                                     |
+| :------------ | :------------------------------------------------------------------------- |
 | Identity      | frontmatter keys, `name` equals directory name, `description` exists       |
-| Trigger       | description has a trigger branch, including folded YAML descriptions      |
+| Trigger       | description has a trigger branch, including folded YAML descriptions       |
 | Structure     | body declares skill type, `references/` has no dead files, no empty dirs   |
-| Portability   | no machine-local absolute paths                                           |
+| Portability   | no machine-local absolute paths                                            |
 | Scripts       | stdlib-only imports, syntax compilation, ruff + ty                         |
 | Verification  | self-check has a failure primitive, a `__main__` guard, and printed output |
-| Data / assets | JSON parses, PNG chunks and CRCs hold                                     |
+| Data / assets | JSON parses, PNG chunks and CRCs hold                                      |
 
 The rules table lives in `scripts/file-types.json`; add a file type by adding a
 block there, not by adding a branch to the engine.

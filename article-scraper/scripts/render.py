@@ -7,7 +7,9 @@
 
 import html
 import json
+import os
 import re
+import tempfile
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -260,8 +262,36 @@ def asset_paths(assets):
     return paths
 
 
-def write_bundle(doc, out_dir, assets=None):
-    """落盘正文三件：`<标题>.md`、`<标题>.html`、`metadata.json`。"""
+def _atomic_write(path, data, *, force=False):
+    """同目录临时文件 + fsync + os.replace；默认拒绝覆盖已存在的文件。"""
+    path = Path(path)
+    if path.exists() and not force:
+        raise SystemExit(f"目标已存在，拒绝覆盖：{path}")
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
+        ) as handle:
+            tmp = Path(handle.name)
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+        tmp = None
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+    return path
+
+
+def write_bundle(doc, out_dir, assets=None, *, force=False):
+    """落盘正文三件：`<标题>.md`、`<标题>.html`、`metadata.json`。
+
+    默认拒绝覆盖已存在的文件；显式 `force=True` 才覆盖（对应 CLI 的 --force）。
+    """
     assets = assets or Assets()
     out = Path(out_dir)
     (out / "images").mkdir(parents=True, exist_ok=True)
@@ -269,12 +299,8 @@ def write_bundle(doc, out_dir, assets=None):
     paths = asset_paths(assets)
     name = stem(doc.title)
 
-    (out / f"{name}.md").write_text(
-        to_markdown(doc, paths), encoding="utf-8", newline="\n"
-    )
-    (out / f"{name}.html").write_text(
-        to_html(doc, paths), encoding="utf-8", newline="\n"
-    )
+    _atomic_write(out / f"{name}.md", to_markdown(doc, paths), force=force)
+    _atomic_write(out / f"{name}.html", to_html(doc, paths), force=force)
 
     metadata = {
         "title": doc.title,
@@ -289,10 +315,10 @@ def write_bundle(doc, out_dir, assets=None):
         "images": assets.manifest,
         "unresolved_media": doc.unresolved_media,
     }
-    (out / "metadata.json").write_text(
+    _atomic_write(
+        out / "metadata.json",
         json.dumps(metadata, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-        newline="\n",
+        force=force,
     )
     return {
         "out_dir": out,

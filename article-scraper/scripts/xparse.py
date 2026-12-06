@@ -128,22 +128,39 @@ def media_index(raw):
     return out
 
 
-def _span(item, size):
-    """把 (offset, length) 夹进文本长度内，越界的部分直接丢弃。"""
-    start = max(int(item.get("offset") or 0), 0)
+def _utf16_units(text):
+    """Draft.js 的 offset/length 按 UTF-16 code unit 计，返回 unit -> 码点下标。
+
+    emoji 等增补平面字符占 2 个 unit、只有 1 个 Python 码点；两个 unit 都映射到
+    同一个码点，落在其一上的区间就会覆盖整个字符，不会切出半个字符。
+    """
+    units = []
+    for idx, char in enumerate(text):
+        units.extend([idx] * (2 if ord(char) > 0xFFFF else 1))
+    return units
+
+
+def _span(item, units):
+    """把 Draft.js 的 (offset, length) 夹进文本内，返回 Python 码点区间。"""
+    start_unit = max(int(item.get("offset") or 0), 0)
     length = max(int(item.get("length") or 0), 0)
-    return start, min(start + length, size)
+    if not units or start_unit >= len(units) or length == 0:
+        return 0, 0
+    start = units[start_unit]
+    stop = units[min(start_unit + length, len(units)) - 1] + 1
+    return start, stop
 
 
 def build_runs(text, styles, ranges, entities):
     """把字符级的样式与链接摊平，再合并成连续同格式的 Run 序列。"""
+    units = _utf16_units(text)
     size = len(text)
     bold = [False] * size
     italic = [False] * size
     href = [None] * size
 
     for item in styles or []:
-        start, stop = _span(item, size)
+        start, stop = _span(item, units)
         style = item.get("style")
         for idx in range(start, stop):
             if style == "Bold":
@@ -158,7 +175,7 @@ def build_runs(text, styles, ranges, entities):
         url = (value.get("data") or {}).get("url")
         if not url:
             continue
-        start, stop = _span(item, size)
+        start, stop = _span(item, units)
         for idx in range(start, stop):
             href[idx] = url
 
@@ -265,9 +282,9 @@ def parse(payload):
     )
 
     cover_media = article.get("cover_media") or {}
-    doc.cover = (cover_media.get("media_info") or {}).get(
-        "original_img_url"
-    ) or media.get(str(cover_media.get("media_id")))
+    doc.cover = media.get(str(cover_media.get("media_id"))) or (
+        cover_media.get("media_info") or {}
+    ).get("original_img_url")
 
     for item in raw_blocks:
         kind = item.get("type")

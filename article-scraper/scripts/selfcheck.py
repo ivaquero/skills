@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """article-scraper 包自检：一条命令跑完，只用标准库，全程离线。
 
-四类检查：
+五类检查：
 
     1. 包内一致性 —— frontmatter 与目录名、references 指针、assets 存在
     2. 夹具往返 —— 用 assets/sample-x.json 跑解析与渲染，断言结构而非文本长相
     3. 结构陷阱 —— entityMap 的 key 与数组下标不一致时，图片必须仍然对得上
-    4. 卫生 —— 包内没有本机绝对路径，没有空目录
+    4. 修复回归 —— UTF-16 偏移、X 回退判据、段中图顺序、封面回退的负样本
+    5. 卫生 —— 包内没有本机绝对路径，没有空目录
 
 用法：
     python scripts/selfcheck.py [-v]
@@ -23,6 +24,7 @@ from typing import Any, cast
 
 import pdf
 import render
+import scrape
 import webparse
 import xparse
 
@@ -441,6 +443,66 @@ def check_hygiene():
     )
 
 
+def check_regressions():
+    """四条规定性修复的负样本：改回旧写法就会红。"""
+    # Draft.js 的 offset/length 是 UTF-16 code unit：emoji 占 2 unit、1 个码点。
+    text = "a😀bc"
+    runs = xparse.build_runs(
+        text, [{"offset": 3, "length": 2, "style": "Bold"}], [], {}
+    )
+    check(
+        [(run.text, run.bold) for run in runs] == [("a😀", False), ("bc", True)],
+        "UTF-16 偏移：emoji 之后加粗落点正确",
+        repr(runs),
+    )
+    # article 解析失败时只剩一条长文链接，不能当正文交给下游。
+    stub = xparse.Doc(
+        title="t",
+        blocks=[xparse.Block("p", [xparse.Run("https://x.com/i/article/123")])],
+    )
+    check(not scrape._has_body(stub), "X 回退：长文链接占位不算正文")
+    real = xparse.Doc(title="t", blocks=[xparse.Block("p", [xparse.Run("正文")])])
+    check(scrape._has_body(real), "X 回退：真正文被接受")
+    # 段中图在 <img> 处先到，收尾时要按 run 位置插回文字之间。
+    doc = webparse.parse(
+        "<article><p>前<img src='https://img.test/a.png'>后</p></article>",
+        "https://site.test/",
+    )
+    kinds = [(block.kind, block.plain()) for block in doc.blocks]
+    check(
+        kinds == [("p", "前"), ("img", ""), ("p", "后")],
+        "图文顺序：段中图夹在前后文字之间",
+        repr(kinds),
+    )
+    # 封面：media_id 能查到时优先，media_info 只是回退。
+    payload = {
+        "tweet": {
+            "article": {
+                "title": "t",
+                "cover_media": {
+                    "media_id": "7",
+                    "media_info": {"original_img_url": "https://img.test/stall.jpg"},
+                },
+                "media_entities": [
+                    {
+                        "media_id": "7",
+                        "media_info": {
+                            "original_img_url": "https://img.test/cover.jpg"
+                        },
+                    }
+                ],
+                "content": {"blocks": [], "entityMap": {}},
+            }
+        }
+    }
+    cover = xparse.parse(payload).cover
+    check(
+        cover == "https://img.test/cover.jpg",
+        "封面回退：media_id 命中优先于 media_info",
+        str(cover),
+    )
+
+
 def main():
     print(f"article-scraper 自检 @ {ROOT.name}\n")
     check_identity()
@@ -452,6 +514,7 @@ def main():
     check_pdf()
     check_md_pdf()
     check_webparse()
+    check_regressions()
     check_hygiene()
     print()
     if FAILS:

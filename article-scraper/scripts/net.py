@@ -11,12 +11,15 @@ URL 一律由调用方给出；唯一的内置地址是图片代理模板。
     fetch_image()  取二进制，先直连、再代理，两条路都用魔数确认拿到的真是图片
 """
 
+import ipaddress
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+
+from render import _atomic_write
 
 #: 默认 UA。真实浏览器指纹，站点按它决定返回什么；需要时用 --ua 覆盖。
 DEFAULT_UA = (
@@ -71,7 +74,34 @@ class ImageResult:
         return self.path is not None
 
 
+def _validate_url(url):
+    """只放行公网 http/https，挡住 file:// 与本机/内网/云元数据地址。"""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme.lower() not in {"http", "https"}:
+        raise SystemExit("只支持 http/https")
+    host = (parts.hostname or "").lower()
+    if not host:
+        raise SystemExit(f"URL 里没有主机名：{url}")
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+    if ip is not None and (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    ):
+        raise SystemExit(f"拒绝内网/本机地址：{host}")
+    if host == "localhost" or host.endswith(".localhost"):
+        raise SystemExit(f"拒绝本机域名：{host}")
+    return url
+
+
 def _request(url, ua):
+    _validate_url(url)
     return urllib.request.Request(
         url,
         headers={
@@ -83,7 +113,8 @@ def _request(url, ua):
 
 
 def probe(url, ua=DEFAULT_UA, timeout=PROBE_TIMEOUT):
-    """只问通不通。任何异常都折成一行文字，不抛给调用方。"""
+    """只问通不通。网络异常折成一行文字；非法 URL 直接 SystemExit。"""
+    _validate_url(url)
     try:
         with urllib.request.urlopen(_request(url, ua), timeout=timeout) as resp:
             return ProbeResult(url, f"ok {resp.status}")
@@ -95,6 +126,7 @@ def probe(url, ua=DEFAULT_UA, timeout=PROBE_TIMEOUT):
 
 def fetch_text(url, ua=DEFAULT_UA, timeout=TIMEOUT, retries=RETRIES):
     """取文本。失败重试，编码按响应头回退到 UTF-8，再回退到 replace。"""
+    _validate_url(url)
     last = OSError(f"取不到 {url}")
     for _ in range(retries + 1):
         try:
@@ -127,12 +159,13 @@ def _image_suffix(data):
     return None
 
 
-def fetch_image(src, dest_dir, stem, ua=DEFAULT_UA, timeout=TIMEOUT):
+def fetch_image(src, dest_dir, stem, ua=DEFAULT_UA, timeout=TIMEOUT, *, force=False):
     """下载一张图。直连优先，失败改走代理；两条路都要过魔数校验。
 
     落盘文件名是 `<stem><真实后缀>`，后缀取自字节而不是 URL——代理会把 png
     转成 jpeg，照 URL 命名就会得到一个扩展名撒谎的文件。
     """
+    _validate_url(src)
     candidates = (
         ("direct", src),
         ("proxy", IMAGE_PROXY.format(url=urllib.parse.quote(src, safe=""))),
@@ -151,6 +184,6 @@ def fetch_image(src, dest_dir, stem, ua=DEFAULT_UA, timeout=TIMEOUT):
             continue
         dest_dir.mkdir(parents=True, exist_ok=True)
         path = Path(dest_dir) / f"{stem}{suffix}"
-        path.write_bytes(data)
+        _atomic_write(path, data, force=force)
         return ImageResult(path, route)
     return ImageResult(None, "failed", detail)

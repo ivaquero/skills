@@ -202,16 +202,16 @@ $ <bellman>
 
 `lib/lib.typ` 中已引入，无需重复 import：
 
-| 包                        | 用途      | 使用到的符号                |
-| ------------------------- | --------- | --------------------------- |
-| `@preview/rexllent:0.4.1` | xlsx 解析 | `xlsx-parser`               |
-| `@preview/physica:0.9.8`  | 物理符号  | `*`                         |
-| `@preview/subpar:0.2.2`   | 子图      | `grid as sgrid`             |
-| `@preview/sicons:16.0.0`  | 图标      | `sicon-label`               |
-| `@preview/shadowed:0.3.0` | 阴影盒    | `shadow`                    |
-| `@preview/algo:0.3.6`     | 伪代码    | `algo`、`comment`、`d`、`i` |
-| `@preview/pinit:0.2.2`    | 元素标注  | `pin`、`pinit-point-from`   |
-| `@preview/keyle:0.4.0`    | 键位      | `kbd`                       |
+| 包                        | 用途      | 使用到的符号                                                  |
+| ------------------------- | --------- | ------------------------------------------------------------- |
+| `@preview/rexllent:0.4.1` | xlsx 解析 | `xlsx-parser`                                                 |
+| `@preview/physica:0.9.8`  | 物理符号  | `*`                                                           |
+| `@preview/subpar:0.2.2`   | 子图      | `grid as sgrid`                                               |
+| `@preview/sicons:16.0.0`  | 图标      | `sicon-label`                                                 |
+| `@preview/shadowed:0.3.0` | 阴影盒    | `shadow`                                                      |
+| `@preview/algo:0.3.6`     | 伪代码    | `algo`、`comment`、`d`、`i`                                   |
+| `@preview/pinit:0.2.2`    | 元素标注  | `pin`、`pinit-point-from`                                     |
+| `@preview/keyle:0.4.0`    | 键位      | `kbd`                                                         |
 | `@preview/phonokit:0.8.0` | 语音图表  | `phonokit-init`、`consonants`、`vowels`、`sound-shift`、`vot` |
 
 `phonokit` 的 `vowels()` 有两处硬缺陷——`/ʌ/`–`/ɔ/`、`/ɑ/`–`/ɒ/` 同点异圆唇会被画成一个黑点，

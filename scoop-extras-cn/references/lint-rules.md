@@ -44,7 +44,7 @@ Warnings do not affect installation but they slow down maintenance. With
 | W109 | Warning  | formatting does not match .editorconfig (indentation / CRLF / trailing newline) |
 | W110 | Warning  | autoupdate URL has no $version, so the download URL stays stale after a bump    |
 | W111 | Warning  | checkver.github points at api.github.com, which Scoop turns into a 404          |
-| W112 | Warning  | a text file in the repo is not CRLF (.editorconfig requires crlf)                |
+| W112 | Warning  | a text file in the repo is not CRLF (.editorconfig requires crlf)               |
 
 ## How to fix each rule
 
@@ -172,10 +172,10 @@ latent bugs in the original. The **titles and severities in the two tables above
 are identical to `RULES` in `sm_lib.py`**, which is what `sm_selftest.py`
 enforces; only the *implementation* differs:
 
-| Rule | Extras-Plus | Extras-CN | Why |
-| :--- | :--- | :--- | :--- |
-| E005 (jsonpath) | `url` + `jsonpath` without `regex` is an error | accepted | 34 of the 210 upstream jsonpath blocks omit the regex; `hbuilderx` / `wpsoffice-cn` do too |
-| E005 (aliases) | `re` / `jp` reported as unknown keys | normalised to `regex` / `jsonpath` | they are documented Scoop synonyms |
-| E010 | `Invoke-Expression` flagged unconditionally | flagged only with a remote launcher and no local resolver | `miniforge-cn`'s conda hook is the documented upstream pattern |
-| E010 (drive root) | pattern was `C:\\\\`, which compiles to `C:\\` and never matched | pattern is `[A-Za-z]:\\`, so it fires | the original was dead code |
-| W101 | applies to every description | skipped for CJK text | 57 of 88 descriptions are Chinese |
+| Rule              | Extras-Plus                                                      | Extras-CN                                                 | Why                                                                                        |
+| :---------------- | :--------------------------------------------------------------- | :-------------------------------------------------------- | :----------------------------------------------------------------------------------------- |
+| E005 (jsonpath)   | `url` + `jsonpath` without `regex` is an error                   | accepted                                                  | 34 of the 210 upstream jsonpath blocks omit the regex; `hbuilderx` / `wpsoffice-cn` do too |
+| E005 (aliases)    | `re` / `jp` reported as unknown keys                             | normalised to `regex` / `jsonpath`                        | they are documented Scoop synonyms                                                         |
+| E010              | `Invoke-Expression` flagged unconditionally                      | flagged only with a remote launcher and no local resolver | `miniforge-cn`'s conda hook is the documented upstream pattern                             |
+| E010 (drive root) | pattern was `C:\\\\`, which compiles to `C:\\` and never matched | pattern is `[A-Za-z]:\\`, so it fires                     | the original was dead code                                                                 |
+| W101              | applies to every description                                     | skipped for CJK text                                      | 57 of 88 descriptions are Chinese                                                          |

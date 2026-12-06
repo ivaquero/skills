@@ -201,12 +201,12 @@ python -m venv .venv && .venv/Scripts/python <脚本>
 **建环境可以，往里装包不行 —— 除非装包走的是 SKILL.md「包管理器」的合法入口。**
 `pip` 在任何场景下都不是选项，**包括「这个包本机哪个环境都没有」的时候**：
 
-| 情形 | 做法 |
-| --- | --- |
-| conda 环境里已有该包 | 直接用：`micromamba run -n <env> python <脚本>` |
-| conda 环境缺该包，用户选 conda | `micromamba install -n <用户给的环境名> -c conda-forge <pkg> -y` |
-| 非 conda 场景，用户选 uv | `uv run --with <pkg> <脚本>`（临时环境，不需要 pyproject），或 `uv add` / `uv sync` 进项目 |
-| **两条路都不通，或用户选了「暂停」** | **停下报告缺什么，交给用户；`pip` 不是兜底** |
+| 情形                                 | 做法                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------ |
+| conda 环境里已有该包                 | 直接用：`micromamba run -n <env> python <脚本>`                                            |
+| conda 环境缺该包，用户选 conda       | `micromamba install -n <用户给的环境名> -c conda-forge <pkg> -y`                           |
+| 非 conda 场景，用户选 uv             | `uv run --with <pkg> <脚本>`（临时环境，不需要 pyproject），或 `uv add` / `uv sync` 进项目 |
+| **两条路都不通，或用户选了「暂停」** | **停下报告缺什么，交给用户；`pip` 不是兜底**                                               |
 
 禁止的形式（不限于）：`pip install` / `pip uninstall`、`python -m pip`、
 `.venv/Scripts/python -m pip install ...`、`uv pip ...`，

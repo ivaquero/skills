@@ -26,44 +26,44 @@ formatting deviation (`lint` reports W109; `lint --fix-format` repairs it).
 
 ### Required fields (CI fails when missing)
 
-| Field         | Type             | Notes                                                                                                 | Sample in this repo                                       |
-| :------------ | :--------------- | :---------------------------------------------------------------------------------------------------- | :-------------------------------------------------------- |
-| `version`     | string           | Upstream version, **without the leading `v`**. A github `checkver` strips the tag's `v` automatically | all 39                                                    |
-| `description` | string           | One-line English description. Capitalized, **no trailing period**, length <= 120                      | 39/39 comply                                              |
-| `homepage`    | string           | Upstream homepage or repository URL                                                                   | all 39                                                    |
-| `license`     | string or object | Prefer an SPDX identifier; use `{"identifier": ..., "url": ...}` when unsure                           | `choose` uses `GPL-3.0-only`; `android-cli` the object form |
-| `checkver`    | string or object | How the version is detected, see the "checkver forms" section                                         | all 39                                                    |
-| `autoupdate`  | object           | How URLs change on a version bump, see the "Writing autoupdate" section                               | all 39                                                    |
+| Field         | Type             | Notes                                                                                                 | Sample in this repo                                         |
+| :------------ | :--------------- | :---------------------------------------------------------------------------------------------------- | :---------------------------------------------------------- |
+| `version`     | string           | Upstream version, **without the leading `v`**. A github `checkver` strips the tag's `v` automatically | all 39                                                      |
+| `description` | string           | One-line English description. Capitalized, **no trailing period**, length <= 120                      | 39/39 comply                                                |
+| `homepage`    | string           | Upstream homepage or repository URL                                                                   | all 39                                                      |
+| `license`     | string or object | Prefer an SPDX identifier; use `{"identifier": ..., "url": ...}` when unsure                          | `choose` uses `GPL-3.0-only`; `android-cli` the object form |
+| `checkver`    | string or object | How the version is detected, see the "checkver forms" section                                         | all 39                                                      |
+| `autoupdate`  | object           | How URLs change on a version bump, see the "Writing autoupdate" section                               | all 39                                                      |
 
 ### Download and install fields
 
-| Field                              | Type               | Notes                                                                                                                            | Sample in this repo                                  |
-| :--------------------------------- | :----------------- | :------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
-| `url`                              | string or string[] | Single-architecture direct download URL. A top-level `url` together with `architecture` is redundant (W108)                       | 6 here, e.g. `micromamba`, `cxx2flow`                |
-| `hash`                             | string or string[] | sha256 of the download. **Must be 64 lowercase hex chars**; when `url` is an array, `hash` must be an array of the same length    | `micromamba`; the array form is upstream only        |
-| `architecture`                     | object             | `{"64bit": {...}, "arm64": {...}}`; `64bit` is mandatory                                                                          | 33/39 use it; `choose` is 64bit-only, `typst-ts` adds arm64 |
-| `extract_dir`                      | string             | Inner directory name the archive is extracted into                                                                               | `feynman`, `ltex-ls-plus`, `cargo-update`            |
-| `extract_to`                       | string             | Subdirectory under `$dir` to extract into, usually the same value as `extract_dir`                                                | none here; 7 upstream                                |
-| `innosetup`                        | bool               | Declares an InnoSetup payload so Scoop unpacks it natively, **instead of** a hand-written `installer.script`                      | none here; 22 upstream (`dvc`, `espanso`)            |
-| `installer`                        | object             | `{"script": ...}` for a custom install script (string or string array), or `{"file": ..., "args": [...]}` to run a bundled setup exe | none here; 46 upstream (`bun`, `go`)                 |
-| `uninstaller`                      | object             | `{"script": ...}`, a custom uninstall script                                                                                      | none here; 34 upstream (`ant`, `busybox`)            |
-| `pre_install` / `post_install`     | string or string[] | Hooks before and after install                                                                                                   | `docker-completion`; upstream `ant`, `busybox`       |
-| `pre_uninstall` / `post_uninstall` | string or string[] | Hooks before and after uninstall                                                                                                 | none here; 9 and 7 upstream                          |
+| Field                              | Type               | Notes                                                                                                                                | Sample in this repo                                         |
+| :--------------------------------- | :----------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------- |
+| `url`                              | string or string[] | Single-architecture direct download URL. A top-level `url` together with `architecture` is redundant (W108)                          | 6 here, e.g. `micromamba`, `cxx2flow`                       |
+| `hash`                             | string or string[] | sha256 of the download. **Must be 64 lowercase hex chars**; when `url` is an array, `hash` must be an array of the same length       | `micromamba`; the array form is upstream only               |
+| `architecture`                     | object             | `{"64bit": {...}, "arm64": {...}}`; `64bit` is mandatory                                                                             | 33/39 use it; `choose` is 64bit-only, `typst-ts` adds arm64 |
+| `extract_dir`                      | string             | Inner directory name the archive is extracted into                                                                                   | `feynman`, `ltex-ls-plus`, `cargo-update`                   |
+| `extract_to`                       | string             | Subdirectory under `$dir` to extract into, usually the same value as `extract_dir`                                                   | none here; 7 upstream                                       |
+| `innosetup`                        | bool               | Declares an InnoSetup payload so Scoop unpacks it natively, **instead of** a hand-written `installer.script`                         | none here; 22 upstream (`dvc`, `espanso`)                   |
+| `installer`                        | object             | `{"script": ...}` for a custom install script (string or string array), or `{"file": ..., "args": [...]}` to run a bundled setup exe | none here; 46 upstream (`bun`, `go`)                        |
+| `uninstaller`                      | object             | `{"script": ...}`, a custom uninstall script                                                                                         | none here; 34 upstream (`ant`, `busybox`)                   |
+| `pre_install` / `post_install`     | string or string[] | Hooks before and after install                                                                                                       | `docker-completion`; upstream `ant`, `busybox`              |
+| `pre_uninstall` / `post_uninstall` | string or string[] | Hooks before and after uninstall                                                                                                     | none here; 9 and 7 upstream                                 |
 
 ### Integration fields
 
-| Field          | Type                       | Notes                                                                                                          | Sample in this repo                                  |
-| :------------- | :------------------------- | :------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
-| `bin`          | string or `[exe, alias][]` | Executables to put on PATH. **This is how this bucket installs almost everything: 38 of 39**                    | `choose` uses a string; `open-code-review` uses a pair |
-| `shortcuts`    | `[exe, name][]`            | Start-menu shortcuts. A third and fourth item (arguments, icon) are allowed; **the first two must be strings** | none here; 53 upstream                               |
-| `persist`      | string or string[]         | Directories / files kept across versions                                                                        | `micromamba`, `open-code-review`                     |
-| `env_set`      | object                     | Environment variables written on install                                                                        | none here; upstream `ant` (`ANT_HOME`)               |
-| `env_add_path` | string or string[]         | Directories appended to PATH                                                                                    | `micromamba` (`envs\base`); upstream `ant` (`bin`)   |
-| `psmodule`     | object                     | `{"name": ..., "path": ...}` for a PowerShell module package instead of `bin` / `shortcuts`                     | `docker-completion`                                  |
-| `suggest`      | object or string           | Packages suggested alongside                                                                                    | `commix`, `n-m3u8dl-re`                              |
-| `depends`      | string or string[]         | Hard dependency                                                                                                 | none here; 56 upstream                               |
-| `notes`        | string or string[]         | Message printed after install                                                                                   | `commix`, `micromamba` (the array form)              |
-| `##`           | string                     | **The documented way to leave a comment inside a manifest.** Scoop ignores it; use it instead of `_comment`     | none here; 14 upstream                               |
+| Field          | Type                       | Notes                                                                                                          | Sample in this repo                                    |
+| :------------- | :------------------------- | :------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
+| `bin`          | string or `[exe, alias][]` | Executables to put on PATH. **This is how this bucket installs almost everything: 38 of 39**                   | `choose` uses a string; `open-code-review` uses a pair |
+| `shortcuts`    | `[exe, name][]`            | Start-menu shortcuts. A third and fourth item (arguments, icon) are allowed; **the first two must be strings** | none here; 53 upstream                                 |
+| `persist`      | string or string[]         | Directories / files kept across versions                                                                       | `micromamba`, `open-code-review`                       |
+| `env_set`      | object                     | Environment variables written on install                                                                       | none here; upstream `ant` (`ANT_HOME`)                 |
+| `env_add_path` | string or string[]         | Directories appended to PATH                                                                                   | `micromamba` (`envs\base`); upstream `ant` (`bin`)     |
+| `psmodule`     | object                     | `{"name": ..., "path": ...}` for a PowerShell module package instead of `bin` / `shortcuts`                    | `docker-completion`                                    |
+| `suggest`      | object or string           | Packages suggested alongside                                                                                   | `commix`, `n-m3u8dl-re`                                |
+| `depends`      | string or string[]         | Hard dependency                                                                                                | none here; 56 upstream                                 |
+| `notes`        | string or string[]         | Message printed after install                                                                                  | `commix`, `micromamba` (the array form)                |
+| `##`           | string                     | **The documented way to leave a comment inside a manifest.** Scoop ignores it; use it instead of `_comment`    | none here; 14 upstream                                 |
 
 ### The architecture block
 
@@ -104,16 +104,16 @@ the fragment in the URL.
 
 ## checkver forms
 
-| Form          | Structure                                            | Use when                                                      | Sample in this repo                                |
-| :------------ | :--------------------------------------------------- | :------------------------------------------------------------ | :------------------------------------------------- |
-| string        | `"checkver": "github"`                               | `homepage` is the repository itself (`https://github.com/o/r`) | 22 of 40, e.g. `choose`, `sttr`                    |
-| github object | `{"github": "https://github.com/o/r"}`               | the homepage is not GitHub but releases are                   | `calepin`, `moviebox`, `typst-ts`                  |
-| bare regex    | `"checkver": "Version ([\\d.]+)"`                    | the homepage itself lists the version and a regex can read it | none here; 47 upstream (`cacert`)                  |
-| url + regex   | `{"url": ..., "regex": ...}`, optionally `+ replace` | upstream is a website / own CDN / vendor endpoint             | `android-cli`, `docker-completion`, `micromamba`, `n-m3u8dl-re` |
-| jsonpath      | `{"url": ..., "jsonpath": ..., "regex": ...}`        | only an API or rolling builds are offered                     | none here; upstream `chromedriver`, `dart`         |
-| xpath         | `{"url": ..., "xpath": ..., "regex": ...}`           | the version lives in an XML / RSS document                    | none here; 4 upstream                              |
-| sourceforge   | `{"sourceforge": "project/path", "regex": ...}`      | upstream is a SourceForge project                             | none here; upstream `boost`, `gdisk`               |
-| script        | `{"script": [...], "regex": ...}`                    | a PowerShell request is needed to get the value               | none here; upstream `cangjie`, `pnpm`              |
+| Form          | Structure                                            | Use when                                                       | Sample in this repo                                             |
+| :------------ | :--------------------------------------------------- | :------------------------------------------------------------- | :-------------------------------------------------------------- |
+| string        | `"checkver": "github"`                               | `homepage` is the repository itself (`https://github.com/o/r`) | 22 of 40, e.g. `choose`, `sttr`                                 |
+| github object | `{"github": "https://github.com/o/r"}`               | the homepage is not GitHub but releases are                    | `calepin`, `moviebox`, `typst-ts`                               |
+| bare regex    | `"checkver": "Version ([\\d.]+)"`                    | the homepage itself lists the version and a regex can read it  | none here; 47 upstream (`cacert`)                               |
+| url + regex   | `{"url": ..., "regex": ...}`, optionally `+ replace` | upstream is a website / own CDN / vendor endpoint              | `android-cli`, `docker-completion`, `micromamba`, `n-m3u8dl-re` |
+| jsonpath      | `{"url": ..., "jsonpath": ..., "regex": ...}`        | only an API or rolling builds are offered                      | none here; upstream `chromedriver`, `dart`                      |
+| xpath         | `{"url": ..., "xpath": ..., "regex": ...}`           | the version lives in an XML / RSS document                     | none here; 4 upstream                                           |
+| sourceforge   | `{"sourceforge": "project/path", "regex": ...}`      | upstream is a SourceForge project                              | none here; upstream `boost`, `gdisk`                            |
+| script        | `{"script": [...], "regex": ...}`                    | a PowerShell request is needed to get the value                | none here; upstream `cangjie`, `pnpm`                           |
 
 Key points:
 
@@ -146,12 +146,12 @@ Key points:
 
 `autoupdate` describes what the URL looks like once the version is `$version`.
 
-| Case                      | Form                                                                            | Sample in this repo             |
-| :------------------------ | :------------------------------------------------------------------------------ | :------------------------------ |
-| top-level `url`           | `{"url": ".../v$version/app-$version.zip"}`                                     | `micromamba`, `cxx2flow`        |
-| `architecture`            | `{"architecture": {"64bit": {"url": ...}, "arm64": {"url": ...}}}`              | `calepin`, `typst-ts`           |
-| hash from a checksum file | `{"url": ..., "hash": {"url": "$url.sha256", "regex": "$sha256\\s+$basename"}}` | upstream `cacert`, `ant`        |
-| hash from a web page      | `{"url": ..., "hash": {"url": ..., "regex": ...}}`                              | upstream `busybox`              |
+| Case                       | Form                                                                            | Sample in this repo             |
+| :------------------------- | :------------------------------------------------------------------------------ | :------------------------------ |
+| top-level `url`            | `{"url": ".../v$version/app-$version.zip"}`                                     | `micromamba`, `cxx2flow`        |
+| `architecture`             | `{"architecture": {"64bit": {"url": ...}, "arm64": {"url": ...}}}`              | `calepin`, `typst-ts`           |
+| hash from a checksum file  | `{"url": ..., "hash": {"url": "$url.sha256", "regex": "$sha256\\s+$basename"}}` | upstream `cacert`, `ant`        |
+| hash from a web page       | `{"url": ..., "hash": {"url": ..., "regex": ...}}`                              | upstream `busybox`              |
 | `extract_dir` re-templated | `{"extract_dir": "...-$version", ...}`                                          | `feynman`, `ltex-ls-plus`       |
 
 **Two hard constraints (`lint` checks both)**:
@@ -200,10 +200,10 @@ above. Pass `--reorder` to rewrite everything.
 The README carries one table of every app, under `## ⭐️ Summary`, with **three
 columns**:
 
-| Column          | Filled from                                        |
-| :-------------- | :------------------------------------------------- |
-| `App`           | `[<name>](<homepage>)`, inserted alphabetically     |
-| `Language`      | `--language` (Rust / Go / Python / C++ / ...)       |
+| Column          | Filled from                                           |
+| :-------------- | :---------------------------------------------------- |
+| `App`           | `[<name>](<homepage>)`, inserted alphabetically       |
+| `Language`      | `--language` (Rust / Go / Python / C++ / ...)         |
 | `Auto-Update ?` | `✓`, taken from `readme.auto_mark` in `recipes.jsonc` |
 
 The section is detected, not hard-coded: with a single table in the file

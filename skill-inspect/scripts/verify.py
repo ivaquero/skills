@@ -32,6 +32,7 @@ SKIP_PARTS = {
     ".pytest_cache",
 }
 TIMEOUT_SECONDS = 300
+TIMEOUT_EXIT = -1  # engine failure, never a finding
 INDENT = "    "
 DETAIL_INDENT = INDENT * 2
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -187,6 +188,12 @@ def load_rules(
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         raise GateError(f"cannot read the rules table: {exc}") from exc
     root = _as_dict(raw, "top level")
+    # A misspelled top-level key would read as "no rules" and exit 0 silently.
+    # `comment` is a documented key in the shipped rules table.
+    allowed_top = {"version", "comment", "tools", "types", "package_checks"}
+    for key in sorted(root):
+        if key not in allowed_top:
+            raise GateError(f"rules table has unknown top-level key: {key}")
     tools = _parse_tools(root.get("tools"))
     package_checks = _parse_builtins(root.get("package_checks"), "package_checks")
     rules: list[TypeRule] = []
@@ -265,17 +272,21 @@ def run(cmd: Sequence[str]) -> tuple[int, str]:
             check=False,
         )
     except subprocess.TimeoutExpired:
-        return 1, f"timed out (>{TIMEOUT_SECONDS}s)"
+        return TIMEOUT_EXIT, f"timed out (>{TIMEOUT_SECONDS}s)"
     parts = [part.strip() for part in (proc.stdout, proc.stderr) if part.strip()]
     return proc.returncode, "\n".join(parts)
 
 
-def iter_files(targets: Iterable[str]) -> list[Path]:
+def iter_files(targets: Iterable[str], *, expand_dirs: bool = True) -> list[Path]:
     found: set[Path] = set()
     for raw in targets:
         path = Path(raw).resolve()
         if not path.exists():
             raise GateError(f"path does not exist: {raw}")
+        if path.is_dir() and not expand_dirs:
+            raise GateError(
+                f"--fix requires explicit file paths, not a directory: {raw}"
+            )
         candidates = path.rglob("*") if path.is_dir() else [path]
         for item in candidates:
             if item.is_file() and not any(part in SKIP_PARTS for part in item.parts):
@@ -368,28 +379,38 @@ def run_group(
     before = (
         sum(path.stat().st_size for path in files) if fix and rule.report_savings else 0
     )
+    config_errors: list[str] = []
     if fix:
         for step in rule.fix:
             code, out = run(build_cmd(step, files))
             if code != 0:
                 detail = _indent(out) if out else "(no output)"
-                residual.append(
-                    f"{' '.join(step)} fix failed (exit {code})\n{DETAIL_INDENT}{detail}"
+                message = (
+                    f"{' '.join(step)} fix failed (exit {code})\n"
+                    f"{DETAIL_INDENT}{detail}"
                 )
-                return residual, []
-    config_errors: list[str] = []
+                if code in (2, TIMEOUT_EXIT):
+                    config_errors.append(message)
+                else:
+                    residual.append(message)
+                return residual, config_errors
     for step in rule.verify:
         code, out = run(build_cmd(step, files))
         if code == 0:
             continue
         detail = _indent(out) if out else "(no output)"
-        if _is_no_target(step[0], out, tool_specs):
+        if code in (2, TIMEOUT_EXIT):
+            config_errors.append(
+                f"{' '.join(step)} engine failure (exit {code})\n"
+                f"{DETAIL_INDENT}{detail}"
+            )
+        elif _is_no_target(step[0], out, tool_specs):
             config_errors.append(
                 f"{step[0]} did not accept these files, check the rules table:\n"
                 f"{DETAIL_INDENT}{detail}"
             )
-            continue
-        residual.append(f"{' '.join(step)} (exit {code})\n{DETAIL_INDENT}{detail}")
+        else:
+            residual.append(f"{' '.join(step)} (exit {code})\n{DETAIL_INDENT}{detail}")
     missing = [path for path in files if not path.exists()]
     if missing:
         residual.append(
@@ -472,6 +493,10 @@ def main(argv: Sequence[str]) -> int:
     package_problems: list[str] = []
     try:
         args = parse_args(argv)
+        if args.fix and any(Path(p).is_dir() for p in args.paths):
+            bad = " ".join(p for p in args.paths if Path(p).is_dir())
+            print(f"--fix requires explicit file paths; refusing directories: {bad}")
+            return 2
         rules, tool_specs, package_checks = load_rules(RULES_PATH)
         os.environ["SKILL_INSPECT_RUN_SELFCHECKS"] = "1" if args.run_selfchecks else "0"
         if args.list:
@@ -483,7 +508,7 @@ def main(argv: Sequence[str]) -> int:
             )
             return 2
         checkers = load_checkers()
-        files = iter_files(args.paths)
+        files = iter_files(args.paths, expand_dirs=not args.fix)
         if not files:
             print(f"No checkable files found: {' '.join(args.paths)}")
             return 2

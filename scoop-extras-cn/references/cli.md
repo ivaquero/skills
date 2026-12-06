@@ -5,11 +5,11 @@
 
 ## The three commands
 
-| Command | Alias | Job | Options |
-| :--- | :--- | :--- | :--- |
-| **generate** | `gen` | Build a manifest from a recipe and fill it in, optionally sync README | `--list-recipes`, `--from`, `--recipe`, `--fetch-hash`, `--hash-from-file`, `--section`, `--dry-run` |
-| **update** | `upd` | Edit fields / bump version + rewrite URLs / recompute hashes / probe upstream | `--name`, `--all`, `--set`, `--unset`, `--version`, `--rehash`, `--checkver [--apply]` |
-| **lint** | `check` | Run the 23 rules, repair formatting | `--name`, `--json`, `--strict`, `--fix-format`, `--rules` |
+| Command      | Alias   | Job                                                                           | Options                                                                                              |
+| :----------- | :------ | :---------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| **generate** | `gen`   | Build a manifest from a recipe and fill it in, optionally sync README         | `--list-recipes`, `--from`, `--recipe`, `--fetch-hash`, `--hash-from-file`, `--section`, `--dry-run` |
+| **update**   | `upd`   | Edit fields / bump version + rewrite URLs / recompute hashes / probe upstream | `--name`, `--all`, `--set`, `--unset`, `--version`, `--rehash`, `--checkver [--apply]`               |
+| **lint**     | `check` | Run the 23 rules, repair formatting                                           | `--name`, `--json`, `--strict`, `--fix-format`, `--rules`                                            |
 
 Shared option `--repo <bucket repo root>` overrides the target. It is accepted
 before or after the subcommand. Without it the script takes

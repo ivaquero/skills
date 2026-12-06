@@ -102,6 +102,8 @@ def build(doc, out_dir, images=None, *, exe=None, timeout=TIMEOUT):
     )
     # 与正文三件同名，交付时一眼知道这是哪篇
     pdf_path = out / f"{render.stem(doc.title)}.pdf"
+    # 先删旧 PDF：本次没打出来时，不能被上一次的文件误判成成功
+    pdf_path.unlink(missing_ok=True)
     try:
         return _print(html_path, pdf_path, exe, timeout)
     finally:
@@ -243,6 +245,7 @@ def build_from_markdown(md_path, out_pdf=None, *, exe=None, timeout=TIMEOUT):
         newline="\n",
     )
     pdf_path = Path(out_pdf) if out_pdf else md.parent / f"{render.stem(title)}.pdf"
+    pdf_path.unlink(missing_ok=True)
     try:
         return _print(html_path, pdf_path, exe, timeout)
     finally:

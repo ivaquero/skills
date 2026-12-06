@@ -53,12 +53,46 @@ class Step:
     cwd: str = "."
 
 
-SELFCHECK_STEPS: tuple[Step, ...] = ()
+SELFCHECK_STEPS: tuple[Step, ...] = (
+    Step(
+        "自检 article-scraper", (sys.executable, "article-scraper/scripts/selfcheck.py")
+    ),
+    Step("自检 drawio2vsdx", (sys.executable, "drawio2vsdx/scripts/selfcheck.py")),
+    Step("自检 media-merge", (sys.executable, "media-merge/scripts/selfcheck.py")),
+    Step("自检 project-py", (sys.executable, "project-py/scripts/selfcheck.py")),
+    Step(
+        "自检 project-tex",
+        (sys.executable, "project-tex/scripts/check_style.py", "--selfcheck"),
+    ),
+    Step("自检 project-typ", (sys.executable, "project-typ/scripts/selfcheck.py")),
+    Step(
+        "自检 scoop-main-plus",
+        (sys.executable, "scoop-main-plus/scripts/sm_selftest.py"),
+    ),
+    Step(
+        "自检 scoop-extras-plus",
+        (sys.executable, "scoop-extras-plus/scripts/sm_selftest.py"),
+    ),
+    Step(
+        "自检 scoop-extras-cn",
+        (sys.executable, "scoop-extras-cn/scripts/sm_selftest.py"),
+    ),
+    Step("自检 skill-inspect", (sys.executable, "skill-inspect/scripts/checkers.py")),
+    Step("自检 svg2drawio", (sys.executable, "svg2drawio/scripts/selfcheck.py")),
+    Step("自检 typ2drawio", (sys.executable, "typ2drawio/scripts/selfcheck.py")),
+)
 
 
 def _table_files() -> tuple[str, ...]:
     """要查表格对齐的包内 md。没有包内 md 时返回空，调用方据此跳过该步。"""
-    return ()
+    files: list[str] = []
+    for skill_md in sorted(ROOT.glob("*/SKILL.md")):
+        pkg = skill_md.parent
+        candidates = [skill_md, *sorted((pkg / "references").glob("*.md"))]
+        files.extend(
+            path.relative_to(ROOT).as_posix() for path in candidates if path.is_file()
+        )
+    return tuple(files)
 
 
 def build_steps() -> list[Step]:

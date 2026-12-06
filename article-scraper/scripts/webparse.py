@@ -136,6 +136,7 @@ class _Extractor(HTMLParser):
         self.junk = []  # 正在丢弃的容器栈，非空即整棵子树都不取
         self.stack = []
         self.open = None
+        self.pending = []  # [(当前块内 run 数, img Block)]，段落收尾时按位置插入
         self.bold = 0
         self.italic = 0
         self.hrefs = []
@@ -153,10 +154,29 @@ class _Extractor(HTMLParser):
         self.stack.pop()
         if self.stack or self.open is None:
             return
-        block = self._finish(self.open)
+        block = self.open
         self.open = None
-        if block is not None:
-            self.blocks.append((self.content > 0, block))
+        if self.pending:
+            # 段中图在 <img> 处就到了，文字要等 </p> 才收尾；按 run 位置拼回原顺序。
+            pieces = []
+            cursor = 0
+            for pos, image in sorted(self.pending, key=lambda item: item[0]):
+                head = self._finish(
+                    xparse.Block(block.kind, list(block.runs[cursor:pos]))
+                )
+                if head is not None:
+                    pieces.append((self.content > 0, head))
+                pieces.append((self.content > 0, image))
+                cursor = pos
+            tail = self._finish(xparse.Block(block.kind, list(block.runs[cursor:])))
+            if tail is not None:
+                pieces.append((self.content > 0, tail))
+            self.blocks.extend(pieces)
+            self.pending = []
+            return
+        done = self._finish(block)
+        if done is not None:
+            self.blocks.append((self.content > 0, done))
 
     def _finish(self, block):
         runs = []
@@ -287,7 +307,10 @@ class _Extractor(HTMLParser):
                 return
         url = urljoin(self.base_url, src)
         block = xparse.Block("img", src=url)
-        self.blocks.append((self.content > 0, block))
+        if self.open is not None:
+            self.pending.append((len(self.open.runs), block))
+        else:
+            self.blocks.append((self.content > 0, block))
 
 
 def parse(markup, url):

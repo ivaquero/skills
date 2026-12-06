@@ -12,7 +12,7 @@
 图片落在 images/ 下，Markdown 与 HTML 都引用相对路径，所以整个目录可以直接搬走。
 
 用法：
-    python scrape.py <url> [--out DIR] [--no-images] [--pdf]
+    python scrape.py <url> [--out DIR] [--no-images] [--pdf] [--force]
     python scrape.py pdf <存档目录或 .md>     # 把已有存档的 md 补打一份 PDF
     python scrape.py probe <url>...
 """
@@ -30,6 +30,7 @@ import pdf
 import render
 import webparse
 import xparse
+from render import _atomic_write
 
 #: 走 X 通道的主机。
 X_HOSTS = frozenset(
@@ -74,6 +75,24 @@ def x_sources(url):
     return out
 
 
+#: article 解析失败时 tweet.text 只是一条指向长文的链接，不能算正文。
+_ARTICLE_LINK_RE = re.compile(
+    r"^\s*https?://(?:www\.)?(?:x|twitter)\.com/i/(?:article|status)/\d+\s*$",
+    re.IGNORECASE,
+)
+
+
+def _has_body(doc):
+    """排除「article 解析失败、只剩一条长文链接」的假正文。"""
+    for block in doc.blocks:
+        if block.kind == "img":
+            continue
+        text = block.plain()
+        if text and not _ARTICLE_LINK_RE.match(text):
+            return True
+    return False
+
+
 def fetch_x(url, ua):
     """依次试候选接口，返回 (doc, payload, 命中的接口, 失败记录)。"""
     sources = x_sources(url)
@@ -87,13 +106,13 @@ def fetch_x(url, ua):
             failures.append(f"{source}\n    {exc}")
             continue
         doc = xparse.parse(payload)
-        if doc.blocks:
+        if _has_body(doc):
             return doc, payload, source, failures
         failures.append(f"{source}\n    解析出的正文为空")
     raise SystemExit("X 通道全部失败：\n  " + "\n  ".join(failures))
 
 
-def download_assets(doc, out_dir, ua, no_images):
+def download_assets(doc, out_dir, ua, no_images, *, force=False):
     """下载封面与配图。`--no-images` 时返回空 Assets，文档里保留远端 URL。"""
     assets = render.Assets()
     if no_images:
@@ -101,7 +120,7 @@ def download_assets(doc, out_dir, ua, no_images):
     images_dir = Path(out_dir) / "images"
 
     if doc.cover:
-        result = net.fetch_image(doc.cover, images_dir, "cover", ua=ua)
+        result = net.fetch_image(doc.cover, images_dir, "cover", ua=ua, force=force)
         if result.ok:
             assets.cover = f"images/{result.path.name}"
             assets.manifest.append(
@@ -128,7 +147,9 @@ def download_assets(doc, out_dir, ua, no_images):
         if block.kind != "img" or not block.src:
             continue
         counter += 1
-        result = net.fetch_image(block.src, images_dir, f"{counter:02d}", ua=ua)
+        result = net.fetch_image(
+            block.src, images_dir, f"{counter:02d}", ua=ua, force=force
+        )
         if result.ok:
             rel = f"images/{result.path.name}"
             assets.images[index] = rel
@@ -177,15 +198,14 @@ def do_scrape(url, args):
     out_dir = (
         Path(args.out) if args.out else Path(DEFAULT_ROOT) / render.slug(doc.title)
     )
-    assets = download_assets(doc, out_dir, ua, args.no_images)
-    summary = render.write_bundle(doc, out_dir, assets)
+    assets = download_assets(doc, out_dir, ua, args.no_images, force=args.force)
+    summary = render.write_bundle(doc, out_dir, assets, force=args.force)
 
     if payload is not None:
-        raw = out_dir / "raw.json"
-        raw.write_text(
+        _atomic_write(
+            out_dir / "raw.json",
             json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-            newline="\n",
+            force=args.force,
         )
 
     print(f"标题    {doc.title}")
@@ -241,6 +261,11 @@ def build_parser():
         "--pdf",
         action="store_true",
         help="顺带打一份 A4 PDF（需要本机有 Chrome / Edge）",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="允许覆盖已存在的产物（默认拒绝，保护手工改过的存档）",
     )
     parser.add_argument("--ua", default=net.DEFAULT_UA, help="覆盖 User-Agent")
     return parser

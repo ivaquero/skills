@@ -90,13 +90,13 @@ python <this skill dir>/scripts/scrape.py pdf <存档目录或 .md>
 
 ## 通道判定
 
-| 输入 | 通道 | 正文来源 |
-| :--- | :--- | :--- |
+| 输入                                 | 通道      | 正文来源                 |
+| :----------------------------------- | :-------- | :----------------------- |
 | `x.com/…/status/<id>` 且带 `article` | fxtwitter | `article.content.blocks` |
-| `x.com/…/status/<id>` 无 `article` | fxtwitter | `tweet.text` 单段 |
-| 其他站点有 `<article>` / `<main>` | 通用提取 | 只取该容器内的块 |
-| 其他站点两者都没有 | 通用提取 | 整页，丢掉导航与垃圾容器 |
-| 需要登录 / 纯 JS 渲染 | 抓不到 | 说清原因，不要硬试 |
+| `x.com/…/status/<id>` 无 `article`   | fxtwitter | `tweet.text` 单段        |
+| 其他站点有 `<article>` / `<main>`    | 通用提取  | 只取该容器内的块         |
+| 其他站点两者都没有                   | 通用提取  | 整页，丢掉导航与垃圾容器 |
+| 需要登录 / 纯 JS 渲染                | 抓不到    | 说清原因，不要硬试       |
 
 通用提取是**尽力而为**：不做 readability 打分、不跑 JS。没有 `<article>` / `<main>`
 的站点按整页收，`nav` / `footer` / `header` / `aside` 以及 class 带 `share`、
