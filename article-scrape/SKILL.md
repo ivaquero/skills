@@ -1,5 +1,5 @@
 ---
-name: article-scraper
+name: article-scrape
 description: 把网页文章抓到本地时使用，尤其适用于 X/Twitter 长文与推文这类直连被挡、正文藏在接口 JSON 里的站点。先探测哪些域名通、哪些不通，再选通道：X 走 fxtwitter 解析接口拿完整 Draft.js 正文，普通网页取 HTML 做正文提取；图片直连失败时自动改走图片代理，并用魔数确认拿到的真是图片。产物是一个可整目录搬走的存档：以文章标题命名的 md 与自包含 html、images/、metadata.json 与原始 raw.json，需要时再打一份同名的 A4 PDF。触发词：爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、文章转 pdf、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。
 agent_created: true
 ---

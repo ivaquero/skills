@@ -295,7 +295,7 @@ def _print(html_path, pdf_path, exe, timeout):
         )
 
     # 独立的 profile 目录：本机 Chrome 正在跑时，无头实例不能去抢默认 profile
-    with tempfile.TemporaryDirectory(prefix="article-scraper-") as profile:
+    with tempfile.TemporaryDirectory(prefix="article-scrape-") as profile:
         base = [
             "--disable-gpu",
             "--no-first-run",

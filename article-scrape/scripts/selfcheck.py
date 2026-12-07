@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""article-scraper 包自检：一条命令跑完，只用标准库，全程离线。
+"""article-scrape 包自检：一条命令跑完，只用标准库，全程离线。
 
 五类检查：
 
@@ -554,7 +554,7 @@ def check_regressions():
 
 
 def main():
-    print(f"article-scraper 自检 @ {ROOT.name}\n")
+    print(f"article-scrape 自检 @ {ROOT.name}\n")
     check_identity()
     check_fixture_parse()
     check_fixture_render()
