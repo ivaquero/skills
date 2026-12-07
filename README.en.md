@@ -75,6 +75,24 @@ I approve the dead references finding; fix just that one and re-audit.
 
 The third one is the repair path: the default run is read-only, `--fix` runs only for a finding the user has explicitly approved, and the read-only audit runs again afterwards.
 
+### docs-enhance
+
+Triggers: *optimize docs, enhance documentation, restructure docs, split README, split technical doc, docs enhance, docs restructure, user-friendly docs, documentation audit.*
+
+```text
+Optimize this README and all docs; keep them focused and user-friendly.
+```
+
+```text
+Split technical.md into design.md and development.md by content.
+```
+
+```text
+Check whether the test counts in the docs match the code, then fix the drift.
+```
+
+This is not a prose-polishing skill: its iron rules are "every number in the docs comes from a command", "never retype large bodies of text", and "three checks before you call it done". The first example asks the language direction once (keep original / full Chinese / mixed), then splits by reader — README stays user-facing, engineering detail moves down. The second uses `split_doc.py` to cut at heading boundaries, renumber sections and anchors, run a conservation check, and leave a redirect stub at the old path. The third actually runs the tests and `grep` for authoritative values; real catches include "docs said 118, actual 145" and "six suites Qt-free, but clipboard imports PySide6".
+
 ### media-merge
 
 Triggers: *merge video, merge audio, join, concatenate, append a clip, merge music, merge in groups, merge by range, ffmpeg merge, concat, extract and merge audio tracks, mismatched frame rate, mismatched resolution, mismatched sample rate, plus the Chinese terms for merging and stitching media.*
@@ -286,6 +304,7 @@ The OPC package is generated in pure Python. Static verification and reverse-ren
 | Group               | Skill                                     | One line                                                  | Design                                        |
 | :------------------ | :---------------------------------------- | :-------------------------------------------------------- | :-------------------------------------------- |
 | Tooling             | [`skill-inspect`](#skill-inspect)         | Audit an existing skill, report first, fix on approval    | [Design](docs/design.en.md#skill-inspect)     |
+| Tooling             | [`docs-enhance`](#docs-enhance)           | Verify facts, split docs by reader, restructure safely    | [Design](docs/design.en.md#docs-enhance)      |
 | Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan | [Design](docs/design.en.md#media-merge)       |
 | Tooling             | [`article-scraper`](#article-scraper)     | Web articles to a local archive: probe, then route        | [Design](docs/design.en.md#article-scraper)   |
 | Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io, then repair the reverse-engineered output | [Design](docs/design.en.md#svg2drawio)        |

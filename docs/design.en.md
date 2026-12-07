@@ -53,6 +53,34 @@ flowchart TD
     I --> K["6 Re-audit read-only and report both exit codes"]
 ```
 
+### docs-enhance
+
+Turn documentation work into a workflow with authoritative facts, a conservation check and explicit acceptance criteria, rather than prose polishing by feel. Two failures drive the design: numbers in docs drift away from the code, and every reader gets squeezed into the same file. The first is solved by "every number comes from a command"; the second by "one reader class per document".
+
+The flow has eight fixed steps: survey → ask direction once → verify facts against code/tests → assign readers → restructure programmatically → repair backlinks → run three checks → deliver. Directional questions (language, whether to split, along which axis) are asked once at the start; everything else is resolved by reading files.
+
+```mermaid
+flowchart TD
+    A["1 Survey: Glob + Read + wc -l"] --> B["2 Ask direction once: language / split boundary"]
+    B --> C["3 Verify facts: tests and grep give authoritative values"]
+    C --> D["4 Assign readers: README / design / development"]
+    D --> E["5 Restructure: split_doc.py, dry-run first"]
+    E --> F["6 Repair backlinks: check_docs.py on links and anchors"]
+    F --> G["7 Three checks: links / tests / lint all green"]
+    G --> H["8 Deliver: present_files + fact-correction list"]
+```
+
+Two scripts split deterministic and defensive work:
+
+| Script | Responsibility | Exit codes |
+| :--- | :--- | :--- |
+| `scripts/check_docs.py` | link targets exist, anchors match heading slugs, numbering continuous, fences paired, no duplicate anchors | 0 clean / 1 findings / 2 read failure |
+| `scripts/split_doc.py` | split at **whole heading lines**, renumber sections and anchors, conservation check, write redirect stub | 0 success / 1 bad plan or failed check / 2 usage error |
+
+The conservation check is the fuse: each split boundary must occur exactly once in the source, slices must abut with no gaps or overlaps, and any violation aborts before a single file is written. The renumber map applies to headings, Contents labels and `#N-...` anchors together, so changing a section number cannot silently break a link.
+
+Three real failures are recorded in `references/gotchas.md`: stale test counts (118 vs 145), a fixed `expectedFailure` still labelled as open, and a "Qt-free suites" claim invalidated by a new top-level import. Together they justify the iron rule that every number in the docs must be recomputed from a command.
+
 ### media-merge
 
 Stitch several videos or audio files into one or several groups with ffmpeg, and make "should this be re-encoded, and which parts" a decidable question.

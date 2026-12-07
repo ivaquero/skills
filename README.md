@@ -75,6 +75,24 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 第三条是修复路径：默认只读，只有明确指出要修的那一条才会带 `--fix` 执行，修完再跑一遍只读审核。
 
+### docs-enhance
+
+触发词：*优化文档、整理文档、文档重构、详略得当、用户友好、拆分文档、拆分 README、文档分层、docs enhance、docs restructure、文档校验、文档事实核查、README 优化。*
+
+```text
+优化这份 README 和所有文档，做到详略得当、用户友好。
+```
+
+```text
+按内容把 technical.md 拆成 design.md 和 development.md。
+```
+
+```text
+核一下文档里的测试数字和代码对不对，然后修掉不一致的地方。
+```
+
+不是润色助手：铁律是「文档里每个数字都要用命令现取」「大段正文零手敲」「改完三重校验」。第一条会先问语言方向（保持原语言 / 全量中文化 / 混合），再按读者分层——README 只留用户向内容，工程细节下沉。第二条用 `split_doc.py` 按标题边界切分、重编章节与锚点，先做守恒校验再落盘，原文件名保留为重定向占位。第三条会实际跑测试和 `grep` 取权威值；实测抓出过「文档写 118、实际 145」和「称六套件无需 Qt、实际 clipboard 导入 PySide6」。
+
 ### media-merge
 
 触发词：*合并视频、拼接视频、合并音频、拼接音频、音乐合并、转mp3合并、分组合并、按区间合并、ffmpeg 合并、concat、merge video、merge audio、join、帧率不一致、分辨率不一致、采样率不一致、音轨合并、提取音轨合并。*
@@ -286,6 +304,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 分组         | Skill                                     | 一句话                                 | 设计                                     |
 | :----------- | :---------------------------------------- | :------------------------------------- | :--------------------------------------- |
 | 工具         | [`skill-inspect`](#skill-inspect)         | 构建 skill 包，并为其中每个文件设门禁  | [设计](docs/design.md#skill-inspect)     |
+| 工具         | [`docs-enhance`](#docs-enhance)           | 文档核事实、按读者分层、程序化拆分重组 | [设计](docs/design.md#docs-enhance)      |
 | 工具         | [`media-merge`](#media-merge)             | 音视频拼接：先出表再问，按组最省地合并 | [设计](docs/design.md#media-merge)       |
 | 工具         | [`article-scraper`](#article-scraper)     | 网页文章抓成本地存档，先探测再选通道   | [设计](docs/design.md#article-scraper)   |
 | 工具         | [`svg2drawio`](#svg2drawio)               | SVG 转 draw.io，并修反推图的连线与版式 | [设计](docs/design.md#svg2drawio)        |
