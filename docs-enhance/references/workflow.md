@@ -144,11 +144,12 @@ uv run python -m unittest discover -s tests -t .
 # uv run pytest -q
 # npm test
 
-# ③ 检查：固定 rumdl，路径按项目替换
+# ③ 格式与检查：固定 rumdl，路径按项目替换
+rumdl fmt --check README.md docs/*.md   # 只校验；需实际改写时用 rumdl fmt
 rumdl check README.md docs/*.md
 ```
 
-校验失败时的回退路径：链接错误回第 6 步，事实错误回第 3 步，结构错误回第 4–5 步。不得降级或关闭规则来换绿。
+Markdown 的格式与检查固定走 `rumdl`：`rumdl fmt` 负责格式化，`rumdl fmt --check` 校验格式，`rumdl check` 负责 lint；不引入其他格式化器。校验失败时的回退路径：链接错误回第 6 步，事实错误回第 3 步，结构错误回第 4–5 步。不得降级或关闭规则来换绿。
 
 ## 8 交付
 

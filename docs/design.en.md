@@ -139,7 +139,7 @@ flowchart TD
     J -->|No| K["5 Check the seam, then deliver"]
 ```
 
-### article-scraper
+### article-scrape
 
 Saves a web article as a local archive. The hard part is not parsing; it is **finding out which route is open**.
 

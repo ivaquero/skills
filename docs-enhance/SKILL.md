@@ -18,7 +18,7 @@ agent_created: true
 - **一个文件一类读者。** README 讲「怎么用」，工程细节只留链接；技术文档按「系统怎么设计」与「怎么开发维护」分开，不交叉。
 - **拆分必留重定向占位。** 原文件名保留为短索引指向新文件，防止外部旧链接 404。
 - **改完三重校验，三项全绿才算完成。** 链接与锚点用包内脚本、项目测试用项目 runner、markdown lint 固定用 `rumdl`；缺一项不得宣称完成。
-- **脚本只用标准库，路径由参数传入。** 不在脚本或文档里写死本机绝对路径；外部检查工具只依赖 `rumdl`。
+- **脚本只用标准库，路径由参数传入。** 不在脚本或文档里写死本机绝对路径；Markdown 的检查与格式化只用 `rumdl`（`rumdl check` / `rumdl fmt`），不引入其他格式化器。
 
 ## 步骤
 
@@ -93,18 +93,19 @@ python <this skill dir>/scripts/check_docs.py README.md docs/*.md
 
 ### 7 三重校验
 
-依次运行下面三条命令，逐项核对退出码与输出。
+依次运行下面三条命令，逐项核对退出码与输出。第 ③ 项的格式与 lint 统一用 `rumdl`：`rumdl fmt` 会改写文件，跑完核对 `git status` 范围；只想校验格式时用 `rumdl fmt --check`。
 
 ```bash
 # ① 链接与锚点
 python <this skill dir>/scripts/check_docs.py README.md docs/*.md
 # ② 项目测试（命令按项目实际替换）
 uv run python -m unittest discover -s tests -t .
-# ③ 检查：固定 rumdl，路径按项目替换
+# ③ 格式与 lint：固定 rumdl，路径按项目替换
+rumdl fmt --check README.md docs/*.md
 rumdl check README.md docs/*.md
 ```
 
-完成判据：三项全绿；任何一项失败都要回到对应步骤修复，不得带着红项交付。
+完成判据：三项全绿（第 ③ 项的格式与 lint 均绿）；任何一项失败都要回到对应步骤修复，不得带着红项交付。
 
 ### 8 交付
 
@@ -116,7 +117,7 @@ rumdl check README.md docs/*.md
 
 - **文档数字过期是常态。** 现象：文档写「118 cases plus one expectedFailure」，实际跑出 145 全过。原因：测试增加与修复没回流到文档。对策：写数字前先跑 runner，用输出当唯一来源，旧值一律视为过期候选。
 - **改了章节号就要同步锚点。** 现象：`## 7.` 变 `## 1.`，`#7-configuration-reference` 全断。原因：编号与锚点分两处改，漏了一处。对策：用 `renumber` 映射一次处理标题、Contents 标签与锚点，改完跑 `check_docs.py` 确认零断裂。
-- **`rumdl` 检查要带明确路径。** 现象：不给路径时扫了整个仓库。原因：默认扫当前目录全树。对策：逐个列出目标文件或目录；`--fix` / `fmt` 后核对 `git status` 范围。
+- **`rumdl` 的检查与格式化都要带明确路径。** 现象：不给路径时扫了整个仓库。原因：默认扫当前目录全树。对策：逐个列出目标文件或目录；检查用 `rumdl check`、格式化用 `rumdl fmt` 且不引入其他格式化器，`fmt` 后核对 `git status` 范围。
 
 完整清单见 `references/gotchas.md`；发现新坑先加在那里，再更新本节最关键的三条。
 

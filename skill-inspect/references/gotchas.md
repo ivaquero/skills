@@ -152,3 +152,14 @@ result that does not make sense; add a line as soon as a new one shows up.
   a failure primitive, a `__main__` guard, and no syntax errors, but it does
   not execute it. A green static audit therefore says "this script can fail",
   not "this script passed". Say which one the report means.
+- **A UTF-8 BOM makes a valid frontmatter look missing.** Decoding with plain
+  `utf-8` keeps the BOM as the first character, so `source.startswith("---")`
+  fails and the checker reports `frontmatter missing` on a file that has one.
+  `_read_text()` uses `utf-8-sig`, which strips the BOM and decodes a BOM-less
+  file identically; every checker goes through it, so the fix is in one place.
+- **YAML allows `...` to close frontmatter, not only `---`.** A checker that
+  looks for a single `FRONTMATTER_END = "\n---"` string reports `frontmatter
+  not closed` on a legal `...` block. `FRONTMATTER_END_RE` now accepts both
+  closers, and only at a line start followed by a newline or EOF — a `----`
+  divider or prose `...` must not silently end the block. Both `_frontmatter_parts`
+  and `skill_frontmatter` use the same regex, so body offsets stay consistent.

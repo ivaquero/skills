@@ -55,6 +55,19 @@ def check_package() -> None:
     )
     report("description has triggers", "触发词" in front[1])
     report("declares skill type", "技能类型" in text)
+    report(
+        "lint and format use rumdl",
+        "rumdl check" in text and "rumdl fmt" in text,
+    )
+    docs = [SKILL / "SKILL.md", *(SKILL / "references").glob("*.md")]
+    report(
+        "no other formatter in package",
+        not any(
+            tool in doc.read_text(encoding="utf-8")
+            for doc in docs
+            for tool in ("prettier", "markdownlint-cli2")
+        ),
+    )
     for ref in ("references/workflow.md", "references/gotchas.md"):
         report(f"reference indexed: {ref}", ref in text and (SKILL / ref).exists())
     forbidden_paths = ("D:" + chr(92), "C:" + chr(92) + "Users", "/Users/", "D:/GitHub")

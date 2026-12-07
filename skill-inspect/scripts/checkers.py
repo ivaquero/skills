@@ -22,7 +22,10 @@ from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
-FRONTMATTER_END = "\n---"
+# YAML closes a frontmatter block with `---` or `...`. The closer must sit at the
+# start of a line and be followed by a newline or EOF, so a `----` divider or an
+# ellipsis inside prose is never mistaken for the end of frontmatter.
+FRONTMATTER_END_RE = re.compile(r"\n(?:---|\.\.\.)(?=\n|$)")
 NAME_RE = re.compile(r"^name:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 DESC_RE = re.compile(r"^description:", re.MULTILINE)
 TOP_LEVEL_KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):")
@@ -41,7 +44,10 @@ Checker = Callable[[Path], list[str]]
 
 def _read_text(path: Path) -> tuple[str, list[str]]:
     try:
-        return path.read_text(encoding="utf-8"), []
+        # utf-8-sig strips a leading BOM, which would otherwise become part of
+        # the first line and make `source.startswith("---")` fail on a valid
+        # frontmatter. Files without a BOM decode identically to plain utf-8.
+        return path.read_text(encoding="utf-8-sig"), []
     except (UnicodeDecodeError, OSError) as exc:
         return "", [f"cannot read as UTF-8: {exc}"]
 
@@ -88,10 +94,10 @@ def skill_frontmatter(path: Path) -> list[str]:
         return problems
     if not source.startswith("---"):
         return ["frontmatter missing"]
-    end = source.find(FRONTMATTER_END, 3)
-    if end == -1:
+    closer = FRONTMATTER_END_RE.search(source, 3)
+    if closer is None:
         return ["frontmatter not closed"]
-    block = source[3:end]
+    block = source[3 : closer.start()]
     found: list[str] = []
     match = NAME_RE.search(block)
     if match is None:
@@ -132,10 +138,10 @@ def _frontmatter_parts(path: Path) -> tuple[str, str, list[str]]:
         return "", "", problems
     if not source.startswith("---"):
         return "", source, ["frontmatter missing"]
-    end = source.find(FRONTMATTER_END, 3)
-    if end == -1:
+    closer = FRONTMATTER_END_RE.search(source, 3)
+    if closer is None:
         return "", source, ["frontmatter not closed"]
-    return source[3:end], source[end + len(FRONTMATTER_END) :], []
+    return source[3 : closer.start()], source[closer.end() :], []
 
 
 def _description_text(block: str) -> str:
@@ -664,6 +670,53 @@ def self_check() -> int:
             any("does not match" in item for item in found)
             and any("'theme'" in item for item in found),
             "a wrong name and an extra key are both flagged",
+            results,
+        )
+
+        bom_pack = work / "bom-pack"
+        bom_pack.mkdir()
+        (bom_pack / "SKILL.md").write_bytes(
+            b"\xef\xbb\xbf"
+            + (
+                "---\nname: bom-pack\ndescription: d. Trigger: do x.\n---\n"
+                "\n# X\n\n**Skill type**: process (流程型).\n"
+            ).encode()
+        )
+        _check(
+            skill_frontmatter(bom_pack / "SKILL.md") == []
+            and skill_trigger_branches(bom_pack / "SKILL.md") == []
+            and skill_type_declared(bom_pack / "SKILL.md") == [],
+            "a UTF-8 BOM still yields a readable frontmatter and body",
+            results,
+        )
+
+        dots_pack = work / "dots-pack"
+        dots_pack.mkdir()
+        (dots_pack / "SKILL.md").write_text(
+            "---\nname: dots-pack\ndescription: d. Trigger: do x.\n...\n"
+            "\n# X\n\n**Skill type**: process (流程型).\n",
+            encoding="utf-8",
+        )
+        _check(
+            skill_frontmatter(dots_pack / "SKILL.md") == []
+            and skill_trigger_branches(dots_pack / "SKILL.md") == []
+            and skill_type_declared(dots_pack / "SKILL.md") == [],
+            "a `...` closer yields a readable frontmatter and body",
+            results,
+        )
+
+        false_closer = work / "false-closer"
+        false_closer.mkdir()
+        (false_closer / "SKILL.md").write_text(
+            "---\nname: false-closer\ndescription: d\n----\nmore\n",
+            encoding="utf-8",
+        )
+        _check(
+            any(
+                "not closed" in item
+                for item in skill_frontmatter(false_closer / "SKILL.md")
+            ),
+            "a `----` divider is not accepted as a closer",
             results,
         )
 
