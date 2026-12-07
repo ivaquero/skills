@@ -1,6 +1,6 @@
 ---
 name: skill-inspect
-description: Audit existing Skill packages against the repo's hard rules and report findings without changing files. Trigger words: audit skill, inspect skill, review a skill package, check SKILL.md, skill compliance, 审核 skill, 检查 skill, 校验 skill 包, 审查 SKILL.md, skill 合规.
+description: "Audit existing Skill packages against the repo's hard rules and report findings without changing files. Trigger words: audit skill, inspect skill, review a skill package, check SKILL.md, skill compliance, 审核 skill, 检查 skill, 校验 skill 包, 审查 SKILL.md, skill 合规."
 agent_created: true
 ---
 

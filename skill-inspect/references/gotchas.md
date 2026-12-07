@@ -163,3 +163,14 @@ result that does not make sense; add a line as soon as a new one shows up.
   closers, and only at a line start followed by a newline or EOF — a `----`
   divider or prose `...` must not silently end the block. Both `_frontmatter_parts`
   and `skill_frontmatter` use the same regex, so body offsets stay consistent.
+- **A `": "` inside an unquoted `description` makes a real YAML parser reject the
+  whole frontmatter.** The host reads frontmatter with YAML, while
+  `skill_frontmatter` only checks that `description:` exists with a regex. A
+  plain scalar such as `description: Audit files. Trigger words: audit` is not
+  one string to YAML: `": "` starts a mapping value, so `yaml.safe_load` raises
+  `mapping values are not allowed here` and the skill cannot load even though
+  the checker reports no finding. Quote the value or use a folded scalar.
+  `_unquoted_colon_in_description()` now flags exactly the unquoted `": "` /
+  trailing-colon form and stays silent for quoted, folded, flow and
+  trailing-comment values; the self-check carries all four samples, so
+  `python scripts/checkers.py` reproduces both sides.

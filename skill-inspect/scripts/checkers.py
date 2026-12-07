@@ -111,6 +111,11 @@ def skill_frontmatter(path: Path) -> list[str]:
             )
     if DESC_RE.search(block) is None:
         found.append("frontmatter is missing description")
+    elif _unquoted_colon_in_description(block):
+        found.append(
+            "frontmatter description is an unquoted YAML scalar containing ': '; "
+            "quote the value or the host's YAML parser will reject the block"
+        )
     found.extend(_extra_frontmatter_keys(block))
     return found
 
@@ -129,6 +134,34 @@ def _extra_frontmatter_keys(block: str) -> list[str]:
                 f"frontmatter key {match.group(1)!r} is not allowed; allowed: {allowed}"
             )
     return found
+
+
+def _unquoted_colon_in_description(block: str) -> bool:
+    """Detect a plain `description` scalar whose `: ` makes YAML parsing fail.
+
+    The host reads frontmatter with a real YAML parser, not a regex. In an
+    unquoted (plain) scalar, `: ` starts a mapping value, so a line such as
+    `description: Audit files. Trigger words: audit` is rejected with
+    `mapping values are not allowed here`. Quoted scalars, folded scalars, flow
+    collections and trailing comments are legal YAML and must stay silent. This
+    is a narrow syntax guard, not a YAML parser: it uses only the standard
+    library and deliberately reports just this one failure mode.
+    """
+    for line in block.splitlines():
+        match = re.match(r"^description:[ \t]*(.*)$", line)
+        if match is None:
+            continue
+        value = match.group(1).strip()
+        # A leading quote means the scalar is quoted, so a later `: ` is data;
+        # a folded scalar takes its content from indented lines, where `: ` is
+        # ordinary text. Flow collections are parsed as a single value too.
+        if value.startswith(("'", '"', "{", "[")):
+            return False
+        if re.match(r"^[>|][0-9+-]*$", value):
+            return False
+        plain = value.split(" #", 1)[0].rstrip()
+        return ": " in plain or plain.endswith(":")
+    return False
 
 
 def _frontmatter_parts(path: Path) -> tuple[str, str, list[str]]:
@@ -678,7 +711,7 @@ def self_check() -> int:
         (bom_pack / "SKILL.md").write_bytes(
             b"\xef\xbb\xbf"
             + (
-                "---\nname: bom-pack\ndescription: d. Trigger: do x.\n---\n"
+                '---\nname: bom-pack\ndescription: "d. Trigger: do x."\n---\n'
                 "\n# X\n\n**Skill type**: process (流程型).\n"
             ).encode()
         )
@@ -693,7 +726,7 @@ def self_check() -> int:
         dots_pack = work / "dots-pack"
         dots_pack.mkdir()
         (dots_pack / "SKILL.md").write_text(
-            "---\nname: dots-pack\ndescription: d. Trigger: do x.\n...\n"
+            '---\nname: dots-pack\ndescription: "d. Trigger: do x."\n...\n'
             "\n# X\n\n**Skill type**: process (流程型).\n",
             encoding="utf-8",
         )
@@ -717,6 +750,61 @@ def self_check() -> int:
                 for item in skill_frontmatter(false_closer / "SKILL.md")
             ),
             "a `----` divider is not accepted as a closer",
+            results,
+        )
+
+        yaml_plain = work / "yaml-plain"
+        yaml_plain.mkdir()
+        (yaml_plain / "SKILL.md").write_text(
+            "---\nname: yaml-plain\n"
+            "description: Audit files. Trigger words: audit, check.\n---\nbody\n",
+            encoding="utf-8",
+        )
+        _check(
+            any(
+                "unquoted YAML scalar" in item
+                for item in skill_frontmatter(yaml_plain / "SKILL.md")
+            ),
+            "an unquoted description with ': ' is flagged",
+            results,
+        )
+
+        yaml_quoted = work / "yaml-quoted"
+        yaml_quoted.mkdir()
+        (yaml_quoted / "SKILL.md").write_text(
+            "---\nname: yaml-quoted\n"
+            'description: "Audit files. Trigger words: audit, check."\n---\nbody\n',
+            encoding="utf-8",
+        )
+        _check(
+            skill_frontmatter(yaml_quoted / "SKILL.md") == [],
+            "a quoted description with ': ' passes",
+            results,
+        )
+
+        yaml_folded = work / "yaml-folded"
+        yaml_folded.mkdir()
+        (yaml_folded / "SKILL.md").write_text(
+            "---\nname: yaml-folded\n"
+            "description: >\n  Audit files. Trigger words: audit, check.\n---\nbody\n",
+            encoding="utf-8",
+        )
+        _check(
+            skill_frontmatter(yaml_folded / "SKILL.md") == [],
+            "a folded description with ': ' passes",
+            results,
+        )
+
+        yaml_comment = work / "yaml-comment"
+        yaml_comment.mkdir()
+        (yaml_comment / "SKILL.md").write_text(
+            "---\nname: yaml-comment\n"
+            "description: Audit files # note: here\n---\nbody\n",
+            encoding="utf-8",
+        )
+        _check(
+            skill_frontmatter(yaml_comment / "SKILL.md") == [],
+            "a trailing comment with ': ' is not a mapping separator",
             results,
         )
 
