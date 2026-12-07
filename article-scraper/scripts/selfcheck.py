@@ -16,10 +16,12 @@
 """
 
 import json
+import os
 import re
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pdf
@@ -301,6 +303,43 @@ def check_pdf():
         )
 
 
+def check_pdf_relative_path():
+    print("PDF 相对输出目录")
+    doc = xparse.parse(json.loads(FIXTURE.read_text(encoding="utf-8")))
+    # 临时目录要建在 cwd 所在盘：Windows 上跨盘算不出相对路径
+    with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
+        root = Path(tmp).resolve()
+        chrome = root / "fake-chrome.exe"
+        chrome.write_bytes(b"")
+        rel = Path(os.path.relpath(root, Path.cwd()))
+        calls = []
+
+        def fake_run(argv, **kwargs):
+            calls.append(argv)
+            for arg in argv:
+                if arg.startswith("--print-to-pdf="):
+                    Path(arg.split("=", 1)[1]).write_bytes(b"%PDF-1.4 fake\n")
+            return SimpleNamespace(returncode=0, stderr=b"")
+
+        saved = pdf.subprocess.run
+        pdf.subprocess.run = cast("Any", fake_run)
+        try:
+            built = pdf.build(doc, rel, {}, exe=str(chrome))
+        finally:
+            pdf.subprocess.run = saved
+        check(built.is_absolute(), "相对目录的 PDF 路径转成绝对", str(built))
+        check(built.exists() and built.parent == root, "PDF 落在指定目录", str(built))
+        check(
+            any(
+                arg.startswith("--print-to-pdf=")
+                and arg.split("=", 1)[1].startswith(str(root))
+                for arg in calls[0]
+            ),
+            "传给浏览器的输出路径是绝对地址",
+        )
+        check(not (root / "_print.html").exists(), "成功时不留下 _print.html")
+
+
 def check_md_pdf():
     print("已有 md 出 PDF")
     check(pdf._tighten_line("**加粗 **") == "**加粗** ", "收尾星号前的空白挪到标记外")
@@ -315,6 +354,12 @@ def check_md_pdf():
     )
     check(pdf._title_of("# 标题\n\n正文", "fallback") == "标题", "取一级标题当文件名")
     check(pdf._title_of("没有标题", "fallback") == "fallback", "没有标题时退到文件名")
+    check(
+        pdf._insert_cover("<h1>T</h1><p>x</p>", "images/cover.jpg")
+        == '<h1>T</h1><figure><img src="images/cover.jpg" alt="cover"></figure><p>x</p>',
+        "封面插在一级标题之后",
+    )
+    check(pdf._insert_cover("<p>x</p>", "") == "<p>x</p>", "没有封面时原样返回")
 
     if pdf._pandoc():
         fragment = pdf._md_to_fragment("**粗** 与 *斜*\n\n![配图](images/01.jpg)\n")
@@ -324,6 +369,11 @@ def check_md_pdf():
     with tempfile.TemporaryDirectory() as tmp:
         md = Path(tmp) / "存档.md"
         md.write_text("# 标题\n\n正文\n", encoding="utf-8")
+        check(pdf._cover_of(md) == "", "没有 metadata 时封面为空")
+        (Path(tmp) / "metadata.json").write_text(
+            '{"cover":"images/cover.jpg"}\n', encoding="utf-8"
+        )
+        check(pdf._cover_of(md) == "images/cover.jpg", "从 metadata 取封面路径")
 
         saved = pdf._pandoc
         pdf._pandoc = cast("Any", lambda: None)
@@ -512,6 +562,7 @@ def main():
     check_slug()
     check_stem()
     check_pdf()
+    check_pdf_relative_path()
     check_md_pdf()
     check_webparse()
     check_regressions()

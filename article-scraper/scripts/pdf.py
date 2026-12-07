@@ -15,6 +15,7 @@ PDF 里没有页码：Chrome 无头打印的页码只能靠它自带的页眉页
 """
 
 import html
+import json
 import os
 import re
 import shutil
@@ -216,6 +217,33 @@ def _title_of(text, fallback):
     return re.sub(r"[*_`]", "", match.group(1)).strip() or fallback
 
 
+def _cover_of(md):
+    """从同目录 metadata.json 里取封面路径。没有就返回空串。"""
+    meta_path = Path(md).parent / "metadata.json"
+    if not meta_path.is_file():
+        return ""
+    try:
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+    except OSError:
+        return ""
+    except ValueError:
+        return ""
+    cover = data.get("cover")
+    return cover if isinstance(cover, str) and cover else ""
+
+
+def _insert_cover(fragment, cover):
+    """封面插在 h1 之后，与 `render.to_html()` 的位置一致。"""
+    if not cover:
+        return fragment
+    tag = f'<figure><img src="{html.escape(cover, quote=True)}" alt="cover"></figure>'
+    marker = "</h1>"
+    pos = fragment.find(marker)
+    if pos < 0:
+        return tag + fragment
+    return fragment[: pos + len(marker)] + tag + fragment[pos + len(marker) :]
+
+
 def build_from_markdown(md_path, out_pdf=None, *, exe=None, timeout=TIMEOUT):
     """把已有存档里的 md 打成 PDF，返回落盘路径。
 
@@ -239,7 +267,9 @@ def build_from_markdown(md_path, out_pdf=None, *, exe=None, timeout=TIMEOUT):
         '<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n'
         f"<title>{html.escape(title)}</title>\n"
         f"<style>{render.CSS}{PRINT_CSS}</style>\n</head>\n<body>\n"
-        f'<div class="wrap">\n{_md_to_fragment(_tidy_emphasis(_harden_quotes(text)))}\n</div>\n'
+        '<div class="wrap">\n'
+        f"{_insert_cover(_md_to_fragment(_tidy_emphasis(_harden_quotes(text))), _cover_of(md))}\n"
+        "</div>\n"
         "</body>\n</html>\n",
         encoding="utf-8",
         newline="\n",
@@ -254,6 +284,9 @@ def build_from_markdown(md_path, out_pdf=None, *, exe=None, timeout=TIMEOUT):
 
 def _print(html_path, pdf_path, exe, timeout):
     """调浏览器把 html 打成 pdf。失败抛 PdfError。"""
+    # Chrome 不按调用进程的 cwd 解释相对路径：默认输出目录 articles/<slug> 是相对的，
+    # 直接传过去会得到「系统找不到指定的路径」。这里统一转绝对路径。
+    pdf_path = Path(pdf_path).resolve()
     exe = exe or find_chrome()
     if not exe or not Path(exe).exists():
         raise PdfError(

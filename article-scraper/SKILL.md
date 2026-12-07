@@ -120,6 +120,8 @@ python <this skill dir>/scripts/scrape.py pdf <存档目录或 .md>
 - **页脚是普通 `<div>` 时删不掉。** class/id 里没有导航词就没法识别，文末会留一串归档链接。不做「砍尾巴」的猜测——砍错的代价是丢掉参考文献。
 - **抓取时打 PDF 别从 md 转。** pandoc 会把独占一段的图片包成 `figure` + `figcaption`，alt 是「配图」，印出来每张图下面挂一个「配图」；硬换行、相对路径也得再补一遍。直接从 Doc 渲染 HTML 再打印，html 与 pdf 出自同一个函数。只有**已有存档补 PDF** 才读 md（那时 Doc 已经没了），`pdf` 子命令顺手把图注与下面两条清掉。
 - **旧存档的 md 里可能有 `**加粗 **`。** 收尾星号前多一个空格，CommonMark 就判它不成立，星号原样印进 PDF。`pdf` 子命令在送 pandoc 前把首尾空白挪到标记外面；这改的是标记位置，不动文字。
+- **Chrome 不认相对的输出路径。** 默认输出目录 `articles/<slug>` 是相对的，直接把 `--print-to-pdf=articles/...` 交给浏览器会报「系统找不到指定的路径」；`_print()` 先 `.resolve()`。
+- **md 里没有封面。** 已有存档补 PDF 时，封面只存在于 `metadata.json` 的 `cover` 字段，要插回一级标题之后，否则比 `--pdf` 出的那份少一张图。
 - **Chrome 的页眉页脚比没有更难看。** 默认印「标题 + 日期 + URL」，必须带 `--no-pdf-header-footer`。顺带：无头实例要给独立 `--user-data-dir`，否则会和本机正在跑的 Chrome 抢 profile。
 - **PDF 里没有页码，是有意的。** Chrome 的 CSS 打印不支持 `@page` 计数器，要页码就得换 WeasyPrint/Typst，版式会跟着变——不值得。
 - **标题当文件名要过文件系统这一关。** 只换掉 `<>:"/\|?*`，保留大小写与标点；另修两处 Windows 硬规矩：结尾不能是句点或空格，不能叫 `CON`/`NUL`/`COM1` 这类保留名。
@@ -130,9 +132,10 @@ python <this skill dir>/scripts/scrape.py pdf <存档目录或 .md>
 python <this skill dir>/scripts/selfcheck.py
 ```
 
-全程离线，七类检查：包内一致性（frontmatter 与目录名、references 指针）、
+全程离线，八类检查：包内一致性（frontmatter 与目录名、references 指针）、
 夹具往返（`assets/sample-x.json` 解析 + 渲染 + 落盘，断言结构而不是文本长相）、
 结构陷阱（`entityMap` 的 key 与下标不一致时图片仍要对得上）、命名（标题里的非法
 字符、结尾句点、保留设备名）、PDF（打印样式与缺浏览器时的报错路径，不真打文件）、
 已有 md 出 PDF（强调收紧、引用块硬换行、标题取名、缺 pandoc / 多份 md 的报错）、
+通用网页提取（`article` 容器优先、标题不被站名顶掉、导航与页脚不进正文）、
 卫生（无本机绝对路径、无空目录）。退出码 0 为通过。

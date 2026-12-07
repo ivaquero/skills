@@ -86,6 +86,11 @@ python scrape.py pdf <存档目录或 .md>
   `--pdf` 直接出的那份长相一致。
 - **文件名取 md 的一级标题**，没有就用 md 的文件名。传目录时要求里面恰好一个
   `.md`，多个就报错，不替你猜。
+- **封面从 `metadata.json` 补回。** md 按约定只放正文，封面不在里面；读同目录的
+  `metadata.json.cover`，插在一级标题之后（与 `render.to_html()` 同位置），
+  否则这条路的 PDF 会比 `--pdf` 少一张图。
+- **输出路径必须绝对。** Chrome 不按调用进程的 cwd 解释相对路径，`--print-to-pdf`
+  收到 `articles/<slug>/...` 会报「系统找不到指定的路径」；打印前统一 `.resolve()`。
 - **要 pandoc。** 找不到时报 `PdfError` 说明原因，可用
   `ARTICLE_SCRAPER_PANDOC` 指向可执行文件。
 
