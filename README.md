@@ -342,8 +342,8 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 工具         | [`svg2drawio`](#svg2drawio)               | SVG 转 draw.io，并修反推图的连线与版式     | [设计](docs/design.md#svg2drawio)        |
 | 工具         | [`typ2drawio`](#typ2drawio)               | Typst 讲义批量生成 draw.io 思维导图        | [设计](docs/design.md#typ2drawio)        |
 | 工具         | [`drawio2vsdx`](#drawio2vsdx)             | draw.io 导图保真转 Visio .vsdx             | [设计](docs/design.md#drawio2vsdx)       |
-| 工具         | [`png2julia`](#png2julia)                 | 对照原图把遗留 PNG 复刻成 Makie 脚本       | —                                        |
-| 工具         | [`py2julia`](#py2julia)                   | Python 科学计算逐章迁到 Julia 并加契约测试 | —                                        |
+| 工具         | [`png2julia`](#png2julia)                 | 对照原图把遗留 PNG 复刻成 Makie 脚本       | [设计](docs/design.md#png2julia)         |
+| 工具         | [`py2julia`](#py2julia)                   | Python 科学计算逐章迁到 Julia 并加契约测试 | [设计](docs/design.md#py2julia)          |
 | 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)        |
 | 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#project-tex)       |
 | 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译               | [设计](docs/design.md#project-typ)       |

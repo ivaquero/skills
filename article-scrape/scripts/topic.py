@@ -510,7 +510,7 @@ _PATTERNS = {
 }
 
 #: 非 ASCII 的中文别名在前缀里不常见，但 `--topic 人工智能` 该落到 `AI`。
-_LOOKUP = {name.lower(): name for name in CANONICAL}
+_LOOKUP: dict[str, str] = {name.lower(): name for name in CANONICAL}
 _LOOKUP.update(ALIASES)
 
 
@@ -531,14 +531,20 @@ def normalize(raw):
 
 def score(title, headings=(), body=""):
     """每档的加权分：命中的词去重后按所在区域计权，避免长文靠刷词取胜。"""
-    fields = (("title", title or ""), ("heading", " \n ".join(headings or ())), ("body", body or ""))
+    fields = (
+        ("title", title or ""),
+        ("heading", " \n ".join(headings or ())),
+        ("body", body or ""),
+    )
     table = {}
     for name, pattern in _PATTERNS.items():
         total = 0
         for where, text in fields:
             if not text:
                 continue
-            total += WEIGHTS[where] * len({m.group().lower() for m in pattern.finditer(text)})
+            total += WEIGHTS[where] * len(
+                {m.group().lower() for m in pattern.finditer(text)}
+            )
         if total:
             table[name] = total
     return table
@@ -558,7 +564,9 @@ def explain(title, headings=(), body=""):
     table = score(title, headings, body)
     if not table:
         return "", "一档都没命中"
-    ranked = sorted(table.items(), key=lambda item: (-item[1], CANONICAL.index(item[0])))
+    ranked = sorted(
+        table.items(), key=lambda item: (-item[1], CANONICAL.index(item[0]))
+    )
     best, best_score = ranked[0]
     runner = ranked[1] if len(ranked) > 1 else None
     detail = f"{best} {best_score} 分" + (

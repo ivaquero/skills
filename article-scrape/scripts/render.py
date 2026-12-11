@@ -88,8 +88,34 @@ _RESERVED = frozenset(
 #: 用的（`Cut Off`、`Hands Up`）一律不进来，宁可多一个大写字母也别写成 `cut off`。
 #: 位于标题首尾的词、以及连字符复合词的第一段，都不看这张表。
 _MINOR_WORDS = frozenset(
-    """a an the and as at but by for in into nor of on onto or per so than
-    to upon via versus vs with yet""".split()
+    [
+        "a",
+        "an",
+        "the",
+        "and",
+        "as",
+        "at",
+        "but",
+        "by",
+        "for",
+        "in",
+        "into",
+        "nor",
+        "of",
+        "on",
+        "onto",
+        "or",
+        "per",
+        "so",
+        "than",
+        "to",
+        "upon",
+        "via",
+        "versus",
+        "vs",
+        "with",
+        "yet",
+    ]
 )
 
 #: 这些字符后面的词当作句首，即使在标题中间——副标题以冒号分隔时，
@@ -163,9 +189,7 @@ def title_case(text):
         compound = len(parts) > 1
         # 首末位看的是标题的两端，不是最后一个字母词：`… in 2026` 里的 in 不在末位
         stripped = head.rstrip()
-        first_word = index == 0 or (
-            bool(stripped) and stripped[-1] in _SENTENCE_BREAK
-        )
+        first_word = index == 0 or (bool(stripped) and stripped[-1] in _SENTENCE_BREAK)
         last_word = _WORD_CHAR.search(text, match.end()) is None
         for part_index, part in enumerate(parts):
             if part_index % 2:

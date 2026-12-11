@@ -159,7 +159,7 @@ X 通道的正文在 `article.content.blocks` 里，是 Draft.js 结构。这里
 
 图片是第二条独立的通道问题：`pbs.twimg.com` 被挡时，搜索引擎的缩略图服务往往还通，于是直连失败自动改走 `https://www.bing.com/th?u=<urlencode>`。代价是可能只拿到压到 1600px 的缩略图，所以 `metadata.json` 给每张图记 `route`（`direct` / `proxy` / `failed`），交付时照实说。落盘后缀取自字节而不是 URL——代理会把 png 转成 jpeg，照 URL 命名会得到一个扩展名撒谎的文件。
 
-产物按「主题 - 文章名」命名：正文三件是 `<主题> - <标题>.md`、同名 `.html`、可选 `.pdf`，`metadata.json` 与 `raw.json` 保持固定名（它们描述这次抓取，不是文章）。标题转文件名走 `render.stem(title, topic)`：先过 `render.title_case()`——只动每个词的首个字母，词内写法（`iPhone` / `OpenAI` / `macOS`）与 ≤4 字母的全大写缩写（`AI`、`HTML`）原样保留，虚词表刻意收得短（`up` / `over` / `off` 这类常当动词小品词的词不进去），连字符复合词的第一段照常大写，整篇大写的标题不猜、退回原样；然后顶上前缀、换掉文件系统不认的字符，再修 Windows 的两处硬规矩（结尾不能是句点或空格，不能是保留设备名）。长度截到 90 字，前缀占的额度从标题里扣，所以截断也不会把 `AI - ` 截掉。主题取自 `scripts/topic.py`：词表封闭在 `CANONICAL` 十四档（`AI` `Dev` `Data` `Science` `Health` `Education` `Language` `Career` `Finance` `Business` `Culture` `Travel` `Hardware` `Life`），`pick()` 按标题 3 / 小标题 2 / 正文 1 加权命中打分（同词去重），最高分不足 4、或与次高只差 2 分以内就返回空串——少一个前缀只是朴素，错一个前缀会被当成真分类，以后按主题筛就筛不动了；命令行把那行分数打出来，就是为了让误判当场可见。目录名另走 `render.slug()`（不吃前缀），折成连字符并截到 60 字符——目录要能当 URL 段，文件名要给人看。Markdown 与 HTML 都引用相对路径，因此整个目录能直接搬走；`--no-images` 破坏的正是这条性质。
+产物按「主题 - 文章名」命名：正文三件是 `<主题> - <标题>.md`、同名 `.html`、可选 `.pdf`，`metadata.json` 与 `raw.json` 保持固定名（它们描述这次抓取，不是文章）。标题转文件名走 `render.stem(title, topic)`：先过 `render.title_case()`——只动每个词的首个字母，词内写法（`iPhone` / `OpenAI` / `macOS`）与 ≤4 字母的全大写缩写（`AI`、`HTML`）原样保留，虚词表刻意收得短（`up` / `over` / `off` 这类常当动词小品词的词不进去），连字符复合词的第一段照常大写，整篇大写的标题不猜、退回原样；然后顶上前缀、换掉文件系统不认的字符，再修 Windows 的两处硬规矩（结尾不能是句点或空格，不能是保留设备名）。长度截到 90 字，前缀占的额度从标题里扣，所以截断也不会把 `AI -` 这段前缀截掉（尾随空格跟着前缀一起留）。主题取自 `scripts/topic.py`：词表封闭在 `CANONICAL` 十四档（`AI` `Dev` `Data` `Science` `Health` `Education` `Language` `Career` `Finance` `Business` `Culture` `Travel` `Hardware` `Life`），`pick()` 按标题 3 / 小标题 2 / 正文 1 加权命中打分（同词去重），最高分不足 4、或与次高只差 2 分以内就返回空串——少一个前缀只是朴素，错一个前缀会被当成真分类，以后按主题筛就筛不动了；命令行把那行分数打出来，就是为了让误判当场可见。目录名另走 `render.slug()`（不吃前缀），折成连字符并截到 60 字符——目录要能当 URL 段，文件名要给人看。Markdown 与 HTML 都引用相对路径，因此整个目录能直接搬走；`--no-images` 破坏的正是这条性质。
 
 `--pdf` 是可选的一步，做法值得说清：**不从 md 转**。本包的 Doc 已经能直接渲染 HTML，从 md 再转一遍等于把信息重新解析一次——pandoc 会把独占一段的图片包成 `figure` + `figcaption`（alt 是「配图」，印出来每张图下面挂一个「配图」），硬换行要再补，相对路径要再解析。所以打印版走同一个 `render.to_html()`，只追加一段 `PRINT_CSS`（A4、按 pt 的字号、图表与引用块禁止跨页、图片限高、强制浅色），再交给本机 Chrome / Edge 以 `--headless=new` 打印。版式天然与阅读版同源，代价是依赖本机有浏览器——没有就明确报错，不偷偷退回一套丑样式。PDF 里没有页码：Chrome 的 CSS 打印不支持 `@page` 计数器，它自带的页眉页脚是「标题 + 日期 + URL」，比没有更难看，于是关掉。排版约定与 `metadata.json` 的字段表在 `references/output.md`。
 
@@ -292,6 +292,65 @@ flowchart TD
     D -->|不合格| B
     D -->|通过| E["5 反向渲染抽查"]
     E --> F["交付"]
+```
+
+### png2julia
+
+把盘上已有的 PNG 学术插图复刻成可复现的 Julia(Makie) 脚本，出 SVG 并接进正文。基准只有一个——那张老图：版式、刻度、配色、数值参数都向它对齐，不自创风格；验收看正文里的实际显示宽度（470 px 预览），不看原图尺寸。
+
+判型先于动手，因为两处误判代价最高：同名旧 svg 与原 png 可能不同源（旧版画的是 3D 时序，原图其实是 2D 相平面）；原图未必是「算出来的」，可能是解析线稿或示意参数。判型决定要不要数值反推——能解析表达的直接写解析式，含可调参数的跑小扫参脚本逐项比形状与分位，对应正文某系统的直接积分（手写定步长 RK4，丢掉瞬态再记录）。
+
+颜色不目测：`scripts/extract_colors.ps1` 出像素直方图（量化到 8 网格自动并掉抗锯齿噪声），要看清箭头指向、交叉点、标注字形就用同脚本的 `-Zoom 3` 裁剪放大。
+
+```bash
+powershell -File <this skill dir>/scripts/extract_colors.ps1 -Path images/x.png -Zoom 3
+julia --project julia/chNN_x.jl
+rsvg-convert -w 470 images/x.svg -o .tmp/preview.png
+python <this skill dir>/scripts/selfcheck.py
+```
+
+本包自检最值钱的一条检查别处没有：`.ps1` 不在 `skill-inspect` 规则表的视野里（`file-types.json` 没有 `.ps1` 块），所以 `extract_colors.ps1` 的 `param()` 有没有覆盖正文写到的每个开关、有没有设 `$ErrorActionPreference`，只有这里会查。红线来自一次真实事故：批量替换一次性毁掉 28 行图题，此后替换串含 `$` 一律走单引号原义串、先干运行、写回后核对 diff 文件集。
+
+```mermaid
+flowchart TD
+    A["1 判型：对象 / 版式 / 风格栈 / 来源系统"] --> B{"原图怎么来的"}
+    B -->|解析线稿| C["2 定参：直接写解析式"]
+    B -->|含可调参数| D["2 定参：小扫参逐项比对形状与分位"]
+    B -->|对应正文系统| E["2 定参：手写 RK4 积分，丢弃瞬态"]
+    C --> F["3 取色与版式测量（像素直方图，不目测）"]
+    D --> F
+    E --> F
+    F --> G["4 复刻脚本（先读 Makie 坑清单）"]
+    G --> H{"5 470px 预览目检"}
+    H -->|不符| G
+    H -->|相符| I["6 接线正文 + 三件套校验 + 交付"]
+```
+
+### py2julia
+
+按「一章一迁」把 Python 科学计算与绘图脚本改成 Julia + CairoMakie，迁移期间用契约测试保证双轨数值一致，六步全绿才删对应的 Python 实现。禁止一次性大爆炸重写——那会把「数值对不对」变成无法定位的问题。
+
+对齐靠基线而不是目测：`tests/export_baselines.py` 按章导出少量代表数（特征值、积分末态、RHS 取值），序列化成 Julia 字面量写进 `julia/<Pkg>/test/baselines/`；断言容差按性质分级——纯线代 1e-9、RHS 1e-12、长时积分在不稳定流形上放大后 1e-5。基线缺失时 `runtests.jl` 优雅跳过，所以逐章推进不必一次做完。一个反直觉的前提：`solve_ivp` 默认 `rtol=1e-3`，导出基线必须收紧到 `rtol=1e-10, atol=1e-12`，否则 Julia 的定步长 RK4 反而「更精确」，断言会以正确的一方失败。
+
+```bash
+python tests/export_baselines.py
+julia --project=julia/<Pkg> -e 'using Pkg; Pkg.test()'
+python <this skill dir>/scripts/selfcheck.py
+```
+
+删除需用户明确授权，且只删本轮已移植并验证的脚本，共享包与未迁章节不动；终验三件套（`pytest`、`Pkg.test`、全书编译）全绿才算完成，改动一律留在工作区、不代 commit，新产出的 SVG 属未跟踪文件要提醒手动 add。
+
+本包自检多扫一层：把脚本从 `scripts/` 挪进 `references/` 的 python 围栏块，`skill-inspect` 的 `script_stdlib_only` 就完全看不见它，等于换个目录绕过标准库门禁。所以自检对 `references/*.md` 的围栏同样扫描，第三方 import 只在上文写明它是模板或示例时放行。
+
+```mermaid
+flowchart TD
+    A["1 盘点与骨架：依赖映射到 Julia 模块"] --> B["2 移植约定：out-of-place、点运算、逐行对齐"]
+    B --> C["3 契约基线：导出数值并分级断言"]
+    C --> D["4 移植脚本 + 视觉 QA（逐张比对旧图）"]
+    D --> E{"三件套是否全绿"}
+    E -->|否| B
+    E -->|是| F["5 更新文档引用与 CI"]
+    F --> G["6 经授权删除 Python 旧实现，不代 commit"]
 ```
 
 ## 项目规范

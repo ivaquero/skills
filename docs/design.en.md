@@ -289,6 +289,65 @@ flowchart TD
     E --> F["Deliver"]
 ```
 
+### png2julia
+
+Reproduces PNG figures already on disk as reproducible Julia (Makie) scripts, emits SVG and wires it into the text. There is exactly one reference — the old image: layout, ticks, colours and numeric parameters all align to it, with no invented style. Acceptance is judged at the width the figure actually renders at in the book (a 470 px preview), not at the original pixel size.
+
+Classification comes before drawing, because two misreadings are the expensive ones: an old `.svg` with the same name may not share a source with the PNG (the old figure drew a 3D time series while the original is a 2D phase plane), and the original may never have been computed at all — it can be an analytic line drawing or a schematic. Classification decides whether numbers have to be recovered: an analytic form is written directly, a family with free parameters gets a small sweep script compared shape-by-shape and quantile-by-quantile, and a figure that belongs to a system in the text is integrated outright (hand-written fixed-step RK4, transient discarded before recording).
+
+Colours are never eyeballed: `scripts/extract_colors.ps1` produces a pixel histogram (quantised on an 8-grid so antialiasing noise merges away), and the same script's `-Zoom 3` crops and magnifies when an arrowhead, an intersection or a glyph has to be read.
+
+```bash
+powershell -File <this skill dir>/scripts/extract_colors.ps1 -Path images/x.png -Zoom 3
+julia --project julia/chNN_x.jl
+rsvg-convert -w 470 images/x.svg -o .tmp/preview.png
+python <this skill dir>/scripts/selfcheck.py
+```
+
+The most valuable check in this package's self-test exists nowhere else: `.ps1` is outside the reach of `skill-inspect`'s rule table (`file-types.json` has no `.ps1` block), so whether `extract_colors.ps1`'s `param()` covers every switch the prose mentions and sets `$ErrorActionPreference` is only enforced here. The red line comes from a real accident: one batch replacement destroyed 28 caption lines at once, so a pattern containing `$` must go through a single-quoted literal string, be dry-run first, and have its diff file set checked after the write.
+
+```mermaid
+flowchart TD
+    A["1 Classify: subject / layout / style stack / source system"] --> B{"How was the original made"}
+    B -->|analytic line art| C["2 Fix parameters: write the analytic form"]
+    B -->|free parameters| D["2 Fix parameters: sweep and compare shape, quantiles"]
+    B -->|a system in the text| E["2 Fix parameters: integrate with hand-written RK4, drop transient"]
+    C --> F["3 Colour and layout measured from the pixel histogram"]
+    D --> F
+    E --> F
+    F --> G["4 Write the script (read the Makie pitfall list first)"]
+    G --> H{"5 Preview at 470 px"}
+    H -->|mismatch| G
+    H -->|matches| I["6 Wire into the text + three-part verification + deliver"]
+```
+
+### py2julia
+
+Migrates Python scientific-computing and plotting scripts to Julia + CairoMakie one chapter at a time, keeping both tracks numerically aligned with contract tests, and deletes the Python implementation only after all six steps are green. A big-bang rewrite is forbidden: it turns "are the numbers right" into a question nobody can localize.
+
+Alignment runs on baselines, not on looking at plots. `tests/export_baselines.py` exports a few representative numbers per chapter (eigenvalues, final integrated states, RHS evaluations) and serialises them as Julia literals into `julia/<Pkg>/test/baselines/`; assertion tolerances are graded by nature — 1e-9 for plain linear algebra, 1e-12 for the RHS, 1e-5 for long integrations amplified along an unstable manifold. A missing baseline makes `runtests.jl` skip politely, so chapters can advance one at a time. The counter-intuitive prerequisite: `solve_ivp` defaults to `rtol=1e-3`, so baselines must be regenerated at `rtol=1e-10, atol=1e-12` — otherwise Julia's fixed-step RK4 is "more accurate" and the assertion fails on the correct side.
+
+```bash
+python tests/export_baselines.py
+julia --project=julia/<Pkg> -e 'using Pkg; Pkg.test()'
+python <this skill dir>/scripts/selfcheck.py
+```
+
+Deletion needs explicit user authorisation and touches only the scripts migrated and verified in that round; the shared package and unmigrated chapters stay. The round ends when all three verifications are green — `pytest`, `Pkg.test` and a full book build — and changes stay in the working tree: nothing is committed on the user's behalf, and freshly generated SVGs are untracked files that have to be added by hand.
+
+This package's self-test scans one layer deeper: moving a script from `scripts/` into a python fence inside `references/` makes it invisible to `skill-inspect`'s `script_stdlib_only`, which is the stdlib gate bypassed by changing a directory. The self-test therefore parses `references/*.md` fences too, and allows a third-party import only when the text above it says the block is a template or an example.
+
+```mermaid
+flowchart TD
+    A["1 Inventory and skeleton: map dependencies to Julia modules"] --> B["2 Porting conventions: out-of-place, dotted ops, line-by-line parity"]
+    B --> C["3 Contract baseline: export numbers, assert by grade"]
+    C --> D["4 Port scripts + visual QA against the old figures"]
+    D --> E{"Are all three verifications green"}
+    E -->|no| B
+    E -->|yes| F["5 Update document references and CI"]
+    F --> G["6 Delete the Python originals with authorisation, never commit"]
+```
+
 ## Project conventions
 
 These three encode house rules for a separate lectures repository. The first two only describe conventions: they ask before acting, but never inspect the files you write. `project-tex` is the exception among them — it ships a checker, so it has a mechanical half as well.

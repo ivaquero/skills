@@ -44,12 +44,15 @@
 
 基线 `2f1f7d6` 上的复测：`verify.py <15 包>` 退出码 0（Python 49 / Markdown 58 / JSON 8）、
 `--run-selfchecks` 15 个包全部退出码 0、`parity_check` 0 失败（101 个共享定义逐字节一致）、
-`tablecheck` 0、`eolcheck` 0。本轮末尾另一会话把 `article-scrape` 提交为 `6c626b4` 之后，
-全量审计转为退出码 1（原因见「留存未决」）；排除该包的 14 个包「审计 + 包自检」仍为 0，
-`tablecheck` 0、`eolcheck` 0（168 个文件）。**仍未做**：触发实测。
+`tablecheck` 0、`eolcheck` 0。本轮收尾时另一会话在 11:01–11:07 连提三次（`6c626b4` /
+`ee7d718` / `3897dbb`），**已把本节与其余 10 个文件的改动一并带进 HEAD，工作区现为 clean**——
+我全程没有执行任何 `git add/commit`，改动入库不是我这边的动作。复跑全量：15 包「审计 + 包自检」
+退出码 1，5 项告警全部落在 `article-scrape`（见下）；排除该包的 14 个包退出码 0；
+`parity_check` 0 失败、`tablecheck` 0、`eolcheck` 0（168 个文件）、包自检 15/15 通过。
+**仍未做**：触发实测。
 
 这一轮的重点是给 `skill-inspect` 补盲区，四条新规则各自带正反样本，
-引擎 self_check 由 27 条扩到 41 条：
+引擎 self_check 由 `2f1f7d6` 实测的 32/32 扩到 41/41：
 
 | 规则                     | 补掉什么                                                                                                                           |
 | :----------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,12 +82,13 @@
   `6c626b4`：新增 Title Case 与主题抽取，含新脚本 `scripts/topic.py`。它把本节覆盖回旧版一次，
   已重写。那批新代码自带 6 处门禁告警，属他人改动、未代改：`render.py:91` `SIM905`、
   `selfcheck.py:276` `SIM300`、`pdf.py:240`/`render.py:166`/`selfcheck.py:203`/`topic.py:534`
-  未格式化、ty 1 条诊断、`references/output.md:23` MD038。所以全量 `verify.py <15 包>` 退出码 1，
-  排除 `article-scrape` 的 14 个包「审计 + 包自检」为退出码 0。
-- 新规则在真实数据上的正反证据：`self_size_claim` 对 HEAD 的 `svg2drawio:315` 报
-  「claims 430 行, the file has 315」与「claims 25.0 KB, the file is 29.5 KB」、对
-  `project-py:382` 报「claims 378 行, the file has 387」；`no_tool_versions` 对 HEAD 的
-  `project-py/references/toolchain.md:178` 报 pins 'ty 0.0.78'。修后 15 个包三条新规则命中 0。
+  未格式化、ty 1 条诊断、`references/output.md:23` MD038。这 6 处已随上述提交进入 HEAD，
+  属他人代码，未代改；改动方式已确认是机械的（`ruff check --fix` + `ruff format` + 一处
+  代码顺序），一次提交即可清零。
+- 新规则在真实数据上的正反证据（对 `2f1f7d6` 的旧文件跑，避免自证）：`self_size_claim`
+  对 `svg2drawio:315` 报「claims 430 行, the file has 315」与「claims 25.0 KB, the file is
+  29.5 KB」、对 `project-py:382` 报「claims 378 行, the file has 387」；`no_tool_versions`
+  对 `project-py/references/toolchain.md:178` 报 pins 'ty 0.0.78'。修后 15 个包三条新规则命中 0。
 - `docs/design.md` / `design.en.md` 仍缺 `py2julia`、`png2julia` 两节，超出本轮批准范围。
 - 触发实测（该触发 / 不该触发）两轮都没做：静态自检绿灯不等于它在宿主里被触发并跑过一次。
 - 安装副本 `C:/Users/msain/DoubaoWork/skills/skill-inspect` 与仓库已不同步（本轮改了

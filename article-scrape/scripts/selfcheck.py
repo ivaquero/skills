@@ -200,14 +200,21 @@ def check_topic():
     print("主题前缀")
     check(
         topic.pick(
-            "How to build an AI agent with prompts", [], "LLM inference and RAG retrieval"
+            "How to build an AI agent with prompts",
+            [],
+            "LLM inference and RAG retrieval",
         )
         == "AI",
         "英文 AI 文能判出来",
-        topic.explain("How to build an AI agent with prompts", [], "LLM inference and RAG retrieval"),
+        topic.explain(
+            "How to build an AI agent with prompts",
+            [],
+            "LLM inference and RAG retrieval",
+        ),
     )
     check(
-        topic.pick("国庆从郑州出发的自驾行程", [], "机票 + 酒店 + 景点攻略") == "Travel",
+        topic.pick("国庆从郑州出发的自驾行程", [], "机票 + 酒店 + 景点攻略")
+        == "Travel",
         "中文旅游攻略能判出来",
         topic.pick("国庆从郑州出发的自驾行程", [], "机票 + 酒店 + 景点攻略"),
     )
@@ -222,7 +229,9 @@ def check_topic():
         topic.score("Health and Finance in the news", [], "hospital inflation"),
     )
     check(
-        topic.pick("Why the local model runs", [], "python code, api, git and a javascript sdk")
+        topic.pick(
+            "Why the local model runs", [], "python code, api, git and a javascript sdk"
+        )
         == "Dev",
         "正文里一片开发词就判 Dev，泛词 `model` 不入库",
         topic.score(
@@ -230,16 +239,27 @@ def check_topic():
         ),
     )
 
-    check(topic.normalize("人工智能") == "AI", "中文别名归到词表", topic.normalize("人工智能"))
+    check(
+        topic.normalize("人工智能") == "AI",
+        "中文别名归到词表",
+        topic.normalize("人工智能"),
+    )
     check(topic.normalize("ai") == "AI", "大小写不敏感")
     check(topic.normalize("life") == "Life", "常见档原样")
-    check(topic.normalize("IoT") == "IoT", "自创档保留作者的大小写写法", topic.normalize("IoT"))
+    check(
+        topic.normalize("IoT") == "IoT",
+        "自创档保留作者的大小写写法",
+        topic.normalize("IoT"),
+    )
     check(
         topic.normalize("career advice") == "Career",
         "带后缀的写法收回封闭词表（`--topic 旅行笔记` 也一样）",
         topic.normalize("career advice"),
     )
-    check(topic.normalize("design patterns") == "Design Patterns", "词表外的自创档走 Title Case")
+    check(
+        topic.normalize("design patterns") == "Design Patterns",
+        "词表外的自创档走 Title Case",
+    )
     check(topic.normalize("  -- ") == "", "纯符号不算前缀")
     check(set(topic.CANONICAL) == set(topic.KEYWORDS), "词表与关键词表同一批档")
     check(
@@ -273,7 +293,7 @@ def check_topic():
     )
     got = scrape.topic_signals(mixed)
     check(
-        got[1] == ["sleep and health"] and "hospital diet" == got[2] and got[0] == "t",
+        got[1] == ["sleep and health"] and got[2] == "hospital diet" and got[0] == "t",
         "小标题与正文分路取词，图片块不参与",
         repr(got),
     )
@@ -326,9 +346,7 @@ def check_bundle():
         )
         check(summary["topic"] == "", "没给主题时前缀为空")
 
-        prefixed = render.write_bundle(
-            doc, Path(tmp) / "prefixed", assets, topic="AI"
-        )
+        prefixed = render.write_bundle(doc, Path(tmp) / "prefixed", assets, topic="AI")
         check(
             prefixed["name"] == "AI - Sample Article",
             "给了主题，md/html 一起带上前缀",
@@ -350,7 +368,9 @@ def check_bundle():
             (Path(tmp) / "prefixed" / "metadata.json").read_text(encoding="utf-8")
         )
         check(
-            meta2.get("topic") == "AI", "metadata.json 记下前缀", str(meta2.get("topic"))
+            meta2.get("topic") == "AI",
+            "metadata.json 记下前缀",
+            str(meta2.get("topic")),
         )
         check(
             meta2["title"] == "Sample Article",
