@@ -6,7 +6,7 @@ agent_created: true
 
 # Typst 课件编写规则
 
-**技能类型**：混合型 —— 六条硬规则管「资源放哪、怎么引」（三类外部文件、相对路径、绝不内联），工序管骨架照抄与编译校验的顺序。
+**技能类型**：混合型 —— 七条硬规则管「资源放哪、怎么引、字形怎么保」（三类外部文件、相对路径、绝不内联），工序管骨架照抄与编译校验的顺序。
 
 所有仓库的 `.typ` 文件分两种形态，规则不同：
 
@@ -16,10 +16,12 @@ agent_created: true
 | **章节片段** | 无文件头，直接用 `#include` 拉进来                                   | `z-Python环境搭建.typ`             |
 
 两者的资源规则完全一致：**一切外部内容都放在仓库根的对应目录里，用相对路径引入，绝不内联进 `.typ`。**
+（deck 收在子目录时路径要改写 `../`，机制与代价见「deck 骨架」。）
 
-## 六条硬规则
+## 七条硬规则
 
-「自定义函数」一条管**动手前先查什么**；「代码」「图片」「数据」三条管**资源怎么放、怎么引**；「文字」一条管**文字怎么改**；「结果」一条管**结果怎么汇报**。
+「自定义函数」一条管**动手前先查什么**；「代码」「图片」「数据」三条管**资源怎么放、怎么引**；
+「字形」一条管**特殊字符为什么必须自己盯**；「文字」一条管**文字怎么改**；「结果」一条管**结果怎么汇报**。
 
 ### 自定义函数：先查包，再动手
 
@@ -83,8 +85,10 @@ agent_created: true
 
 `code()` 由 touying-quick 提供（灰底、圆角、可断页），等价于 `block() + raw(block: true)`。
 
-> ⚠️ **路径一律相对于仓库根**，不是相对于当前 `.typ` 文件。`v01-环境搭建.typ` 里写的是
-> `read("blender/v01_blender_object.py")`，而不是 `../blender/...`。不要用 `@filename:line` 或绝对路径。
+> ⚠️ **约定是相对仓库根**，但 Typst 实际按**写这句话的文件**解析路径 —— 实测：子目录里的片段写
+> `read("root-marker.txt")`，报错找的是 `<片段目录>\root-marker.txt`。deck 与片段都在仓库根时两者等价，
+> `v01-环境搭建.typ` 里就该写 `read("blender/v01_blender_object.py")` 而不是 `../blender/...`；
+> deck 一旦挪进子目录，整套路径要改成 `../` 并从仓库根带 `--root .` 编译。不要用 `@filename:line` 或绝对路径。
 
 代码量较大时（超过约 20 行）改用两栏版式，左栏放代码、右栏放结果图；模板直接照抄「分栏块」。
 
@@ -118,6 +122,9 @@ agent_created: true
 - **基准是「容器高」，不是「剩余空间」，也不是页高。** 图排在文字之后不会自动缩小，
   所以文字多、图又大的页仍会溢出。要换算 pt → % 必须先实测该模板的基准：
   测法是在真 deck 里把待测图临时换成一张纯色探针图、写 `height: 100%`，编译后量它的像素高。
+- **整页图取 `height`，栏内图取 `width`。** 高度比例随页面剩余空间漂移，宽度比例只随栏宽走，
+  栏里放图给 `width: N%` 最稳。整页图后紧跟大段正文时中间插 `#pagebreak(weak: true)`，
+  否则图占上半、文字挤下半，两头留白。图 helper（`tall` / `pic` / `art`）见 `references/deck-layout.md`。
 - **不要单独写 `#image(...)`** —— 一律用 `#figure(...)` 包住，以保持版式与计数行为一致。
 - 常用素材命名：`ai-*`、`bm-*`（生物医学）、`blender-*`、`app-cv-*`。新增前先确认 `images/` 里没有可复用的。
 - **有些仓库把截图按主题收在子目录**（camp 是 `vscode/images/`，与 `vscode/*.md` 共用同一批素材），
@@ -146,8 +153,26 @@ agent_created: true
   与仍留在 xlsx 的表视觉一致。代价是表间同名列宽不齐，接受。
 - 只有确实需要多工作表或单元格公式时才用 `xlsx`；`encoding: none` 是必需的（否则二进制被当文本解码）。
   写法见 `references/syntax.md` 的「表格」节。
+- **从 xlsx 来的密表三件事必须自己做**：`parse-table-style: false` + `parse-stroke: false`（不关就继承
+  Excel 列宽，整表横向顶出页边）、显式 `inset`（默认值字贴边框）、`#set text(size: 11pt)` 包住 ——
+  **11pt 是投影可读下限**，压到 8.5–10pt 的表在评审里一律判硬伤；要低于 11pt 说明该删行或拆页。
+  档位与实测记录见 `references/deck-layout.md`「密表」。
 
 > 仓库根有 `.gitignore`，`images/` 与 `output/` 不入库；数据文件在 `data/` 下正常纳入版本管理。
+
+### 字形：特殊字符要显式换字体，别信回退
+
+**CJK 主字体里的「形似」字形不会报错。** IPA、希腊字母、Latin Extended、卢恩字母在宋体下常被同形替换或
+落回退字体：`θ` 画成无横杠的椭圆（投影时读者认作「0」）、`ǣ` 成豆腐块、构拟号 `*` 排成「×」——
+实测这些**全部 0 error 0 warning**。唯一会出声的是字体名本身不存在（`warning: unknown font family`），
+所以「编译干净」只证明族名可解析，**不证明字形正确**。
+
+- 含特殊字符的 deck 在文件级加一条 regex show 规则，把 IPA / Greek / Latin Ext 几段码位交给西文字体，
+  且**放在 `#show: touying-quick` 之前**（码位区间、`size` 补偿值见 `references/deck-layout.md`「字形」）。
+- 换字体前先确认族名在册：`typst fonts --font-path "C:/Windows/Fonts"`，别用「装了宋体就都有」推断。
+- 英文整段（引文、词表、诗歌对照）的 `font` 与 `lang` 要**一起写**
+  （`#set text(font: "Times New Roman", lang: "en")`）；只写 `lang`，`’` 与 `—` 仍取 CJK 全角字形。
+- 含特殊字符的页交付前按 **220ppi** 单页放大复核 —— 100ppi 看不出 `θ` 与 `0` 的差别。
 
 ### 文字：不要切分长句
 
@@ -195,6 +220,14 @@ agent_created: true
 
 - `info` 由 `lib/info.toml` 提供，已定义：`info-intro`、`info-cv`、`info-ml`、`info-biomed`、
   `info-algo`、`info-extra`、`info-extrax`、`info-philos`、`info-shakesp`、`info-public`、`info-dialog`。
+
+- **变体：deck 收在子目录**（`langs` 是 `slides/`，正文 `.typ` 留在仓库根）。头两行写成
+  `#import "../lib/lib.typ": *` + `#import "@preview/touying-quick:0.5.0": *`，`info` 就地写
+  `#let info-slide = (title:, author:, institution:, footer:, ending:, lang:)`，素材一律
+  `../images/…` / `../data/…`，且**编译必须从仓库根跑并带 `--root .`**（`slide_qa.py` 一类脚本同理）。
+  另两条硬约束：**`subtitle` 留空时模板取 `info.series`**，手写 dict 缺这个键直接
+  `error: dictionary does not contain key "series"`；**页数账 = 封面 1 + 目录 1 + 章节扉页 n + 内容页 m +
+  结束 1**，touying-quick 自己补这三类页，对不上就是某页被自动拆开。骨架全文见 `references/deck-layout.md`。
 
 - **一句式的教学提示用 `note[...]`**，危险/易错点用 `warning[...]` / `caution[...]`。
 
@@ -259,7 +292,10 @@ agent_created: true
 写法要点六条，背后的实测记录都在「踩坑点」：
 
 1. **不要套 `#block(height: …)`（块内有有序列表时除外，见上），也不要用 `#grid(columns: (a, b), column-gutter: …)`。**
-   高度交给内容自己决定；`columns()` 两侧等宽、没有列宽比参数，`grid` 只作真正需要表格语义时使用。
+   高度交给内容自己决定；`columns()` 两侧等宽、**没有列宽比参数** —— 写 `#columns(columns: (1fr, 2fr))`
+   在 Typst 0.15.1 直接报 `error: unexpected argument: columns`（实测，裸文档与 touying deck 同样报错），
+   touying-quick 也没有另外封一层。确实要不等宽时才退回 `#grid`（它不认 `#colbreak()`），见
+   `references/deck-layout.md`「不等宽分栏」。
    （`#block(height: …)` 仍可给**单栏**内容限高，见 `references/syntax.md`。）
 2. **每栏之间必须写 `#colbreak()`** —— 只针对**摘掉外壳、高度 auto** 的块；保留 `block(height: …)`
    的块一个都不写。用默认的弱分栏（`#colbreak()` 而非 `#colbreak(weak: false)`）：前一栏恰好满栏时
@@ -286,6 +322,12 @@ agent_created: true
 # 编译（Windows 必须带字体路径，否则中文缺字）
 typst compile --font-path "C:/Windows/Fonts" v01-环境搭建.typ
 
+# deck 收在子目录时：从仓库根编译并放开读盘边界（缺 --root . 会被沙箱挡掉 ../images/…）
+typst compile --root . --font-path "C:/Windows/Fonts" slides/slide-en-05-grimm-law.typ
+
+# 换字体前先确认族名在册（写错族名只有 warning，缺字形连 warning 都没有）
+typst fonts --font-path "C:/Windows/Fonts"     # 在清单里找目标族名，本机共 214 个族
+
 # 渲染 + 版式体检（页脚侵入、空白残页、固定高度块超容）
 python code/slide_qa.py v05-几何变换.typ
 python code/slide_qa.py --all
@@ -294,6 +336,10 @@ python code/slide_qa.py --all
 python code/check_example_fit.py
 python code/check_example_fit.py --margin 60      # 只列余量 < 60pt 的
 ```
+
+**stderr 必须收进管道再看**（PowerShell：`typst compile … 2>&1 | Out-String`）—— 只看 exit code 会漏掉
+`warning: unknown font family`。渲染复核的三档 ppi（100 全量 / 120 密表 / 220 特殊字符）分工见
+`references/deck-layout.md`「复核档位与施工纪律」。
 
 > `code/asset_check.py`（资源引用断链检查）**当前不存在** —— 别按旧文档调用它。
 
@@ -322,7 +368,12 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
 生成或修改 `.typ` 后逐条核对：
 
 - [ ] 代码没有内联，全部落在 `python/` 或 `blender/`，用 `read("...")` 引入
-- [ ] 所有 `read()` / `image()` / `csv()` 路径都是**相对仓库根**的，且文件真实存在
+- [ ] 所有 `read()` / `image()` / `csv()` 指向真实文件；路径按**写这句话的文件**解析 —— deck 在根目录时等于
+      仓库根相对，deck 在子目录（`slides/`）时要写 `../` 并从根带 `--root .` 编译，
+      且 `subtitle` 与 `info.series` 至少有一个
+- [ ] 含 IPA / Greek / Latin-Ext / 古文字的页：已加字形 show 规则，族名经 `typst fonts` 确认在册，
+      并按 **220ppi** 复核（0 warning 不代表字形正确）
+- [ ] xlsx 密表：`parse-table-style: false` + `parse-stroke: false` + 显式 `inset`，字号 **≥ 11pt**
 - [ ] 新增函数前已检索 qooklet / touying-quick；重复实现的已删除，改用包的版本
 - [ ] 图片放在 `images/`，用 `figure(image(...), caption: none)` 包裹，`height` / `width` 只用百分数
       且以 **5 的倍数**为准（40%~100%），没有 `pt` / `em` / `auto`
@@ -337,7 +388,8 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
       代码块按**列宽**折行，英文注释同义改写后常比中文更长（CJK 占 2 列），会撑高代码块并触发
       Typst 自动拆页（实测 v05 一册 41 页涨到 44 页）；注释变短则带动同页内容上移。页数必须比，
       且要确认真变的只是含该代码块的页
-- [ ] 页数与改写前逐份比对过；**多出来的页都是「续页」**，且原版那一页确实在丢内容（不是改坏版面）
+- [ ] 页数与改写前逐份比对过；**多出来的页都是「续页」**，且原版那一页确实在丢内容（不是改坏版面）；
+      同一文件的多页改动是**顺序编辑或整文件重写**（并行 Edit 会静默丢页）
 - [ ] 改了**片段**文件时，结论是在**父 deck** 里得出的（片段单独编译出的是 A4 文档，页数结论无效）
 - [ ] 已跑 typstyle；**换行符与改前一致**：原本 CRLF 的还原 CRLF（typstyle 会转成 LF），原本 LF 的还原 LF
       （编辑工具会把 LF 写成 CRLF）
@@ -433,6 +485,10 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
   现象：编译通过，中文却显示成方框或缺字。
   原因：Typst 默认字体集不含中文字体。
   对策：`typst compile --font-path "C:/Windows/Fonts" <file>.typ`。
+- **对同一个 `.typ` 并行发起多次 Edit，会静默丢整页。**
+  现象：deck7 一轮并行编辑后「本章的走法」整页消失，总页数 56 → 55，而编译照过、页码照连。
+  原因：并行写同一个文件时后写者覆盖前写者的整段结果，冲突不报错。
+  对策：同一文件**顺序编辑**，或改多页时一次写整文件；改完**必比页数**（「检查清单」）。
 
 ## 参考文件
 
@@ -440,10 +496,13 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
 - `references/phonokit.md` —— phonokit 画语音图表：四张图各用哪个函数、`vot()` 的四条硬约束、
   元音图为什么必须自绘、`sound-shift()` 的三个坑、图的落位与校验手法
 - `references/syntax.md` —— 高频 Typst 写法、单页容量控制与排雷清单
+- `references/deck-layout.md` —— touying 幻灯片的实测经验：子目录 deck 骨架与页数账、CJK 字体下的
+  字形同形替换与 show 规则、xlsx 密表的字号/inset/溢出档位、整页图与图文同页、不等宽分栏只能走 `grid`、
+  年份区间/断词的全角余量、三档 ppi 复核与施工纪律
 - `scripts/comment_runs.py` —— 批量规整被 `read()` 引用代码的注释：`scan`（找连续单行注释块并出 map 骨架）、
   `apply`（按块内容查表，字节级写回、保住 CRLF/LF、写前重读防并发）、`verify`（七项终检）
 - `scripts/selfcheck.py` —— 本 skill 自检
 
 ## 篇幅说明
 
-本文档 449 行 / 估算 ~8.5k token（口径见 `tools/tokencheck.py`），仍超「5000 token / 500 行」的软门槛。**不拆的理由：剩下的每一节都在写 `.typ` 的当下被读到，拆出去等于每次多开一个文件。**六条硬规则是动笔前的分流依据；「deck 骨架」与「分栏块」模板每页都要套；「编译与校验」的命令与「检查清单」是「做完」的判据；「踩坑点」的十四条动版面时几乎必然命中。查表与一次性的部分已经下沉（「自定义函数」的包清单、「代码」的两栏示例、「数据」的 xlsx 示例、「分栏块」的迁移脚本），各节留了指针。**再增内容时优先下沉到 `references/`，不要抬高这一节记下的水位。**
+本文档 508 行 / 估算 ~10.4k token（口径见 `tools/tokencheck.py`），已同时越过「5000 token / 500 行」的软门槛。**不拆的理由：剩下的每一节都在写 `.typ` 的当下被读到，拆出去等于每次多开一个文件。**七条硬规则是动笔前的分流依据；「deck 骨架」与「分栏块」模板每页都要套；「编译与校验」的命令与「检查清单」是「做完」的判据；「踩坑点」的 15 条动版面时几乎必然命中。查表与一次性的部分已经下沉（「自定义函数」的包清单、「代码」的两栏示例、「数据」的 xlsx 示例、「分栏块」的迁移脚本，以及幻灯片字形、密表、整页图、复核档位的全部实测细节 —— 见 `references/deck-layout.md`），各节留了指针。**再增内容时优先下沉到 `references/`，不要抬高这一节记下的水位。**

@@ -191,15 +191,17 @@ ty 就跳过它且**不报任何提示** —— `ty check` 照旧打印 `All che
 ## 独立脚本的 Python（非 conda 场景）
 
 需要 numpy + Pillow 的脚本（如 `code/slide_qa.py`）跑在一个隔离环境里。
-**不要抄路径**，用 `<托管 Python> -m venv <venv 目录>` 的方式现建现用，
+**不要抄路径**，用 `uv venv <venv 目录>` 现建现用（没有 uv 时才用
+`<托管 Python> -m venv --without-pip <venv 目录>` 建一个不带 pip 的环境），
 或按运行时环境变量（如 `WORKBUDDY_*` / `VIRTUAL_ENV`）解析；解析不到就现建：
 
 ```bash
-python -m venv .venv && .venv/Scripts/python <脚本>
+uv venv .venv && .venv/Scripts/python <脚本>
 ```
 
 **建环境可以，往里装包不行 —— 除非装包走的是 SKILL.md「包管理器」的合法入口。**
-`pip` 在任何场景下都不是选项，**包括「这个包本机哪个环境都没有」的时候**：
+裸 `pip` 在任何场景下都不是选项，**包括「这个包本机哪个环境都没有」的时候**；
+`uv pip` 的适用边界见本节末尾，本技能覆盖的仓库里不使用它：
 
 | 情形                                 | 做法                                                                                       |
 | ------------------------------------ | ------------------------------------------------------------------------------------------ |
@@ -209,9 +211,16 @@ python -m venv .venv && .venv/Scripts/python <脚本>
 | **两条路都不通，或用户选了「暂停」** | **停下报告缺什么，交给用户；`pip` 不是兜底**                                               |
 
 禁止的形式（不限于）：`pip install` / `pip uninstall`、`python -m pip`、
-`.venv/Scripts/python -m pip install ...`、`uv pip ...`，
-以及把 `pip` 塞进 `&&` 链或脚本里顺手执行。想从结构上断掉后路，
-建一次性环境时用 `python -m venv --without-pip .venv`。
+`.venv/Scripts/python -m pip install ...`，以及把 `pip` 塞进 `&&` 链或脚本里顺手执行。
+想从结构上断掉后路，建一次性环境一律 `uv venv .venv`，只有装不了 uv 时才用
+`python -m venv --without-pip .venv`。
+
+**`uv pip` 的边界**（内置文档类 skill 与本技能共用同一口径）：工程仓库内不使用 `uv pip`，
+只用 `uv add` / `uv sync` / `uv run --with <pkg> <脚本>`，让依赖落进 `pyproject.toml` 与锁文件；
+`uv pip install --system <pkg>` 只保留给「无项目文件、脚本必须由 PATH 上的 `python`
+直接执行」的宿主运行环境（pdf / word / ppt / sheet 一类内置 skill 跑自带脚本），
+本技能的仓库里不用它，也不用它替代 `micromamba install` 往 conda 环境塞包；
+两条路都不通时停下报告，不退回裸 `pip`。
 
 ## 常见 ty 假警报：OpenCV 存根
 

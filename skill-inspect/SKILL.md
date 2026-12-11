@@ -119,7 +119,7 @@ deleted.
 | Trigger       | description has a trigger branch, including folded YAML descriptions       |
 | Structure     | body declares skill type, `references/` has no dead files, no empty dirs   |
 | Portability   | no machine-local absolute paths                                            |
-| Scripts       | stdlib-only imports, syntax compilation, ruff + ty                         |
+| Scripts       | stdlib-only imports, syntax compilation, ruff + ty, no bare `pip`          |
 | Verification  | self-check has a failure primitive, a `__main__` guard, and printed output |
 | Data / assets | JSON parses, PNG chunks and CRCs hold                                      |
 
@@ -135,6 +135,15 @@ whole package, and `only` when it applies to a single file name such as
 `SKILL.md`. Add a positive and a negative sample to `checkers.py`'s own
 `self_check()` — a checker with no failing sample has never been proven to
 fail.
+
+## Python packages
+
+`no-bare-pip` scans every file in the package, not only the prose: the shape that
+actually shipped here was an error string printing an install command, which the next
+reader copies verbatim. `references/python-packages.md` holds the uv routes, the
+pardons, and the writing convention — a literal counterexample needs `❌` or `反例` on
+its own line, because the test reads the marker nearest the command rather than the
+paragraph around it.
 
 ## Gotchas
 

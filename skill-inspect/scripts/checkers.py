@@ -982,7 +982,15 @@ _PIP_DENY_RE = re.compile(
 # so it pardons even inside a fence. It has to be explicit: a generic denial elsewhere
 # in the sentence does not, because that is exactly how the old compatibility notes
 # read while they were ordering the interpreter-module form.
-_PIP_COUNTER_EXAMPLE = ("反例", "错误示范", "不得照抄", "不要这样", "❌", "bad:", "wrong:")
+_PIP_COUNTER_EXAMPLE = (
+    "反例",
+    "错误示范",
+    "不得照抄",
+    "不要这样",
+    "❌",
+    "bad:",
+    "wrong:",
+)
 
 # A script that prints an install command into its own error text is the leak this
 # rule exists for: prose gets reread, an error string gets executed by the next
@@ -1691,6 +1699,59 @@ def self_check() -> int:
         _check(
             len(clause_hits) == 1,
             f"a `text` fence is prose, not code ({'; '.join(clause_hits)})",
+            results,
+        )
+
+        # uv 口径检查器的正反两面。样本里的字面命令必须带同行标记，否则本包过不了
+        # 自己的门禁：判据是「命令前面最近的标记词决定极性」，注释救不了后置的否认。
+        pip_pack = work / "pip-pack"
+        (pip_pack / "scripts").mkdir(parents=True)
+        (pip_pack / "references").mkdir()
+        (pip_pack / "SKILL.md").write_text(
+            "---\nname: pip-pack\ndescription: d\n---\n\n# X\n\n"
+            "安装依赖需要使用 `python -m pip install openpyxl`，"  # 反例，不得照抄
+            "不直接调用裸命令。\n",
+            encoding="utf-8",
+        )
+        (pip_pack / "scripts" / "hints.py").write_text(
+            "print('缺少 openpyxl：pip install openpyxl')\n",  # 反例，不得照抄
+            encoding="utf-8",
+        )
+        pip_hits = no_bare_pip(pip_pack / "SKILL.md")
+        _check(
+            any("SKILL.md:8" in item for item in pip_hits)
+            and any("hints.py:1" in item for item in pip_hits),
+            "a commanded install and a pip hint string are both flagged",
+            results,
+        )
+        _check(
+            any("uv pip install --system" in item for item in pip_hits)
+            and any("uv add" in item for item in pip_hits),
+            "a finding names the uv routes to use instead",
+            results,
+        )
+
+        (pip_pack / "SKILL.md").write_text(
+            "---\nname: pip-pack\ndescription: d\n---\n\n# X\n\n"
+            "Python 包只用 uv：工程走 `uv add` / `uv sync`，无项目文件的宿主解释器"
+            "才用 `uv pip install --system openpyxl`；两条都不通就报告并停下，"
+            "绝不回退 `python -m pip install openpyxl`。\n",
+            encoding="utf-8",
+        )
+        (pip_pack / "scripts" / "hints.py").write_text(
+            "print('缺少 openpyxl：uv pip install --system openpyxl')\n"
+            "run(['python', '-m', 'venv', '--without-pip', '.venv'])\n",
+            encoding="utf-8",
+        )
+        (pip_pack / "references" / "flow.md").write_text(
+            "# Flow\n\n```bash\npip install openpyxl\n```\n\n"  # 反例，不得照抄
+            "踩坑记录：已禁用老文档里的 `pip install` 写法。\n",
+            encoding="utf-8",
+        )
+        fence_hits = no_bare_pip(pip_pack / "SKILL.md")
+        _check(
+            any("flow.md:4" in item for item in fence_hits) and len(fence_hits) == 1,
+            "a fenced command stays a finding while prose denial and uv spellings pass",
             results,
         )
 

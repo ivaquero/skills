@@ -22,7 +22,8 @@
 ```
 
 `= / ==` 各自自动成页，**不需要写 `#pagebreak()`**。
-唯一需要显式拆页的情况是一个 `==` 装不下、要拆成多个 `===` 时。
+需要显式拆页的只有两类：一个 `==` 装不下、要拆成多个 `===`；整页图后面紧跟大段正文，中间插
+`#pagebreak(weak: true)` 把文字推到下一页（实测用法见 `references/deck-layout.md`「整页图与图文同页」）。
 
 ### 章节片段
 
@@ -83,6 +84,8 @@ decks 里最常出问题的是**内容撑破 16:9 单页**。惯用手法：
   18pt（正文）、16–17pt（较密）、12–15pt（含代码）、10–11pt（长代码）；某栏要别的字号，
   就写在该栏的 `#[ … ]` 里，别改块首那一行。
 - `columns()` 不带参数即两栏；栏宽按 `columns(n, gutter: g)` 现算，别拿两栏的宽度去量三栏块。
+  **没有列宽比参数** —— `#columns(columns: (1fr, 2fr))` 在 Typst 0.15.1 报
+  `error: unexpected argument: columns`（实测），要不等宽只能退回 `#grid`，见 `deck-layout.md`「不等宽分栏」。
 
 容量实测（16:9 deck，正文区约 19–20em，半栏宽约 300pt）：
 
@@ -179,6 +182,10 @@ python code/unwrap_columns_block.py --splits .tmp/columns-split.json --apply # �
 ```
 
 `encoding: none` 是必需的 —— 否则二进制会被当文本解码。
+
+**xlsx 表默认不关样式就会横向顶出页边**（rexllent 把 Excel 列宽与边框原样搬来）：deck 里一律配
+`parse-table-style: false` + `parse-stroke: false` + 自给 `inset`，外面再包一层 `#set text(size: 11pt)`
+（11pt 是投影可读下限）。档位与溢出实测见 `references/deck-layout.md`「密表」。
 
 `csv()` 返回「行数组」，每个元素是「列数组」，与 `tableq` 的 `data` 参数形状一致，
 用 `..data.flatten()` 展开成 table 的位置参数。
@@ -313,10 +320,16 @@ Touying 检测到内容超过一页会**自动拆成两页**，留下半页空�
 **不要再靠 `block(height: …)` 把内容硬压进一页** —— 固定高度只是把溢出的部分藏起来。
 （唯一的正当用法是分栏块里带有序列表，见「控制单页容量」。）
 
-### 路径基准是仓库根
+### 路径基准是「写这句话的文件」
 
-`read()` / `image()` / `csv()` 的路径都相对**仓库根**，不相对当前 `.typ`。
-deck 在根目录，所以看起来像相对路径；但如果把 `.typ` 移进子目录就会全部断链。
+`read()` / `image()` / `csv()` 的相对路径按**包含这句话的那个文件**解析，不是按仓库根、也不是按入口 deck。
+实测：片段 `sub/b.typ` 里写 `#read("root-marker.txt")`，`sub/` 下没有该文件就报
+`file not found (searched at <…>\sub\root-marker.txt)` —— 编译器找的是片段自己所在的目录。
+
+- deck 与片段都在仓库根（课件仓库的现状）时，文件相对 = 仓库根相对，两种说法等价，所以约定写「相对仓库根」。
+- deck 挪进子目录（`langs` 的 `slides/`）就必须整套改成 `../images/…`、`../data/…`，
+  并从仓库根编译带 `--root .`（`--root` 只决定**允许读到哪儿**，不改变解析基准）。见
+  `references/deck-layout.md`「deck 收在子目录里」。
 
 ### 编译必须带字体路径
 
@@ -356,6 +369,14 @@ typst compile --font-path "C:/Windows/Fonts" --ppi 100 v05-几何变换.typ "out
 ```
 
 缺 `{0p}` 会报 *cannot export multiple images without a page number template*。
+
+### 配置字典里的函数不能用方法语法调用
+
+`#let m = (f: (x) => x * 2)` 之后写 `#m.f(3)` 报 `error: cannot directly call dictionary keys as functions`
+（实测）—— 加括号把取值和调用分开：`#(m.f)(3)`。
+
+**键名带连字符是合法的**，别改 camelCase：Typst 的标识符允许 `-`，`parse-table-style: false`、
+`first-line-indent:` 这些具名参数走的正是同一套词法（实测 `(body-size: 10pt)` 直接编译通过）。
 
 ### 包目录与命名空间
 

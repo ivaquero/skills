@@ -31,6 +31,13 @@ agent_created: true
 就停下来。** 把「缺哪个包、试过哪些环境、各自什么结论」交代清楚，交给用户处理；
 **不许退回 `pip`**，也不许用 `pip` 往系统解释器或临时 venv 里塞包补缺。
 
+> **`uv pip` 边界（与内置文档类 skill 同一口径）**：本技能覆盖的是工程仓库，
+> 装包只用 `uv add` / `uv sync` / `uv run --with <pkg> <脚本>`，不使用 `uv pip`，
+> 依赖要落进 `pyproject.toml` 与锁文件；`uv pip install --system <pkg>` 只属于
+> 「无项目文件、脚本必须由 PATH 上的 `python` 直接执行」的宿主运行环境
+> （pdf / word / ppt / sheet 一类内置 skill 跑自带脚本），本技能的仓库里不用。
+> 细则见 `references/toolchain.md` 的「独立脚本的 Python」。
+
 本机最常用的选择是 `kaggle` 环境，但它**只是候选之一**——具体用哪个，一律由
 **「运行脚本」的对话框**确认，文档与脚本里都不写死。
 环境目录同样**不要写死**，运行时扫描 `PATH` 与环境变量现取：
@@ -379,7 +386,7 @@ rumdl check <this skill dir>/
 
 ## 篇幅说明
 
-本文档 387 行 / 估算 ~6.2k token（口径见 `tools/tokencheck.py`），刚过软门槛。**不拆的理由：这六节是「动手那一刻」要同时在场的前置条件** ——
+本文档 394 行 / 估算 ~6.2k token（口径见 `tools/tokencheck.py`），刚过软门槛。**不拆的理由：这六节是「动手那一刻」要同时在场的前置条件** ——
 选包管理器、探测环境、写代码、跑静态检查、删死代码、改自己的 md，任何一步单独抽走都要多开一个文件；
 「检查清单」是收尾判据，拆出去就没人看；「踩坑点」按本仓约定必须留在正文。
 可下沉的已经下沉：工具链细节与死代码流程分别在 `references/toolchain.md`、`references/deadcode.md`。

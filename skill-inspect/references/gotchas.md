@@ -192,3 +192,25 @@ result that does not make sense; add a line as soon as a new one shows up.
   `.ruff_cache/{.gitignore,CACHEDIR.TAG,<version>/…}` behind in the copy the host
   reads. Only a file-set comparison catches it — content hashes match, so a
   content-only diff reports the package as in sync.
+- **`no-bare-pip` reads the marker nearest the command, not the paragraph.** A
+  paragraph-level denial test — the shape `project-py` uses inside its own self-check —
+  passes a sentence that commands the interpreter-module form and then disowns the bare
+  executable; that exact sentence shipped in three compatibility notes, phrased as
+  「不直接调用 `pip`」 while telling the reader what to run instead. Local polarity
+  separates them, and a code fence gets no paragraph pardon at all: prose can hedge, a
+  runnable line cannot.
+- **`uv pip install` contains the word `pip`.** Scanning `\bpip\b` reports the fix as
+  the defect and makes the rule unrunnable, because the recommended command is uv's own
+  pip-compatible namespace. The check tests what sits *before* the token (`uv `,
+  `--without-`, `python3-`), which is also how it stays quiet about
+  `python -m venv --without-pip` and an apt package name.
+- **A counterexample needs its marker on the same line, and only the explicit set
+  counts.** `no-bare-pip` pardons a line carrying `反例` / `错误示范` / `不得照抄` /
+  `❌` / `bad:` / `wrong:` so a document can quote the forbidden shape while criticising
+  it. Generic denial words (`没有`, `不是`) deliberately do not qualify there: they occur
+  in ordinary prose, and treating them as a same-line pardon would let a compatibility
+  note describing the old command read as documentation.
+- **The engine is subject to its own rule.** `checkers.py` carries the forbidden
+  shapes inside self-check fixtures, so each such physical line ends with a
+  `# 反例，不得照抄` comment — the marker lives on the source line, not in the string,
+  so the fixture still reproduces a violation when it is written to disk and scanned.
