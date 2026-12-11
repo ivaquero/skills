@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """audit_units —— Typst 源文件数值精度审计(纯标准库)。
 
 规则: 代码区(注释外)的长度字面量, em 最多 E 位小数、pt 最多 P 位小数;
@@ -10,6 +9,7 @@
     python audit_units.py file.typ [--em 2] [--pt 1] [--keep bodySize]...
 退出码: 0 干净; 1 有违规(逐行打印 行号/字面量/所在行)。
 """
+
 import re
 import sys
 
@@ -37,7 +37,9 @@ def strip_comment(line):
 
 def audit(path, em=2, pt=1, keep=()):
     viol = []
-    for n, raw in enumerate(open(path, encoding="utf-8"), 1):
+    with open(path, encoding="utf-8") as f:
+        lines = list(f)
+    for n, raw in enumerate(lines, 1):
         code = strip_comment(raw.rstrip("\r\n"))
         if any(k in code for k in keep):
             continue
@@ -57,17 +59,23 @@ def main(argv):
     i = 0
     while i < len(rest):
         if rest[i] == "--em":
-            em = int(rest[i + 1]); i += 2
+            em = int(rest[i + 1])
+            i += 2
         elif rest[i] == "--pt":
-            pt = int(rest[i + 1]); i += 2
+            pt = int(rest[i + 1])
+            i += 2
         elif rest[i] == "--keep":
-            keep.append(rest[i + 1]); i += 2
+            keep.append(rest[i + 1])
+            i += 2
         else:
             i += 1
     viol = audit(path, em, pt, keep)
     for n, lit, ln in viol:
         print("%4d| %s  <-- %s" % (n, ln, lit))
-    print("violations: %d (em<=.%df, pt<=.%df, keep=%s)" % (len(viol), em, pt, keep or "[]"))
+    print(
+        "violations: %d (em<=.%df, pt<=.%df, keep=%s)"
+        % (len(viol), em, pt, keep or "[]")
+    )
     return 1 if viol else 0
 
 

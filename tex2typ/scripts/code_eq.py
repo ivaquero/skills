@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """code_eq —— 「只改了注释/空白」护栏(纯标准库)。
 
 剥离引号感知的 // 注释与空行后逐行比较两个 .typ。改注释、对齐注释列之后
@@ -8,13 +7,17 @@
 
 用法: python code_eq.py a.typ b.typ
 """
+
 import sys
+
 from audit_units import strip_comment
 
 
 def codelines(path):
     out = []
-    for raw in open(path, encoding="utf-8"):
+    with open(path, encoding="utf-8") as f:
+        lines = list(f)
+    for raw in lines:
         s = strip_comment(raw.rstrip("\r\n")).rstrip()
         if s:
             out.append(s)

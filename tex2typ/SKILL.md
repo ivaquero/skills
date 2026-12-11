@@ -1,6 +1,6 @@
 ---
 name: tex2typ
-description: 把 LaTeX 版式文档(.tex/.cls/.sty, 附参考 PDF)严格复刻成 Typst(.typ)时使用。核心是「编译→纯标准库提取 PDF 版面→逐 span 比对→线性修正常量」的测量校准闭环, 另有模板化(sp/m 常数表)、自适应检验与数值精度收敛。触发词: tex转typ、latex转typst、LaTeX 复刻、typst 复刻、版面还原、排版对齐、逐元素校对、严格复现、简历复刻、.cls、.typ、measure、pdfread。不用于: 只换内容不换排版的转写; 课件幻灯片规范(见 project-typ)。
+description: "把 LaTeX 版式文档(.tex/.cls/.sty, 附参考 PDF)严格复刻成 Typst(.typ)时使用。核心是「编译→纯标准库提取 PDF 版面→逐 span 比对→线性修正常量」的测量校准闭环, 另有模板化(sp/m 常数表)、自适应检验与数值精度收敛。触发词: tex转typ、latex转typst、LaTeX 复刻、typst 复刻、版面还原、排版对齐、逐元素校对、严格复现、简历复刻、.cls、.typ、measure、pdfread。不用于: 只换内容不换排版的转写; 课件幻灯片规范(见 project-typ)。"
 agent_created: true
 ---
 
