@@ -214,3 +214,16 @@ result that does not make sense; add a line as soon as a new one shows up.
   shapes inside self-check fixtures, so each such physical line ends with a
   `# 反例，不得照抄` comment — the marker lives on the source line, not in the string,
   so the fixture still reproduces a violation when it is written to disk and scanned.
+- **A code file has no comment exemption, and that caught the engine itself.** The first
+  run after tightening flagged a `#` comment in `checkers.py` that quoted the
+  interpreter-module form while explaining the rule. That is intended: in a script, a
+  string, a comment and a docstring are all text the next agent may copy, and no
+  paragraph pardon applies. Describe the shape instead of quoting it, or mark the line.
+- **Weak denial words only count ahead of the command; strong ones anywhere.**
+  `没有`, `不是`, `不用` are ordinary vocabulary, so treating them as a paragraph-wide
+  pardon let a real instruction through: a dependency sentence whose only denial was
+  「只是没有侧边书签」 — about a missing bookmark, three clauses later — read as prohibited.
+  Splitting the list into strong (`禁止`, `严禁`, `绝不`, `never`, …) and weak, and letting
+  strong denials land after the command, keeps the English wording of this repository's
+  own rule legal while closing that hole; the live re-scan found two hits the loose
+  version had pardoned.

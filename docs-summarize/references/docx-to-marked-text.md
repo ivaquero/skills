@@ -5,7 +5,7 @@
 `scripts/*.py` 只用标准库，而这份脚本必须依赖 `python-docx`（读 Word 对象树没有
 标准库替代），所以按模板交付、由调用方落地成文件。
 
-依赖：`python -m pip install python-docx`
+依赖：`uv pip install --system python-docx`
 
 ## 用法
 
@@ -92,7 +92,7 @@ try:
     from docx.table import Table
     from docx.text.paragraph import Paragraph
 except ImportError:
-    sys.exit("缺少 python-docx，请先: python -m pip install python-docx")
+    sys.exit("缺少 python-docx，请先: uv pip install --system python-docx")
 
 BODY_STYLES = {"Normal", "Body Text", "First Paragraph", "Compact", "Block Text"}
 CODE_STYLE_HINTS = ("source code", "code block")

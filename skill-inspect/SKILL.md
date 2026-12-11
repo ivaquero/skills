@@ -142,8 +142,8 @@ fail.
 actually shipped here was an error string printing an install command, which the next
 reader copies verbatim. `references/python-packages.md` holds the uv routes, the
 pardons, and the writing convention — a literal counterexample needs `❌` or `反例` on
-its own line, because the test reads the marker nearest the command rather than the
-paragraph around it.
+its own line, because the test reads the marker nearest the command, and only an explicit
+prohibition (`禁止`, `绝不`, `never`) elsewhere in the paragraph outweighs it.
 
 ## Gotchas
 

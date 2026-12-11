@@ -4,9 +4,9 @@
 `references/` 而不是 `scripts/`，因为仓库硬规则要求 `scripts/*.py` 只用标准库，而这里的
 排版与字体处理没有标准库替代。
 
-依赖：`python -m pip install reportlab fonttools`；目录书签（outline）另需 `pymupdf`，
+依赖：`uv pip install --system reportlab fonttools`；目录书签（outline）另需 `pymupdf`，
 **没装也能出 PDF**——脚本会打印一行「未安装 pymupdf，跳过书签写入」并继续，此时成品有目录页
-但没有阅读器侧边书签。要让书签生效就补装：`python -m pip install pymupdf`。
+但没有阅读器侧边书签。要让书签生效就补装：`uv pip install --system pymupdf`。
 
 ## 用法
 
@@ -49,7 +49,7 @@ CJK 字体探测（雅黑→SimHei→SimSun→PingFang→Noto）与缺字形替�
     --merged-md PATH              同时输出合并后的 md（章节间以 --- 分隔）
     --paper a4|letter
 
-依赖：python -m pip install reportlab fonttools
+依赖：uv pip install --system reportlab fonttools
 Markdown 子集：# ## ### 标题、> 引用、有序/无序列表（含缩进，编号原样保留）、| 表格、
 **加粗**、`代码`；其余按普通段落。
 """
@@ -83,7 +83,7 @@ try:
         TableStyle,
     )
 except ImportError:
-    sys.exit("缺少依赖，请先: python -m pip install reportlab fonttools")
+    sys.exit("缺少依赖，请先: uv pip install --system reportlab fonttools")
 
 # 目标字体缺字形时的同义替换（避免豆腐块）
 SUBS = {

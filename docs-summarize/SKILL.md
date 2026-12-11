@@ -8,7 +8,7 @@ description: 把长篇文档（docx 图书/论文/讲义，或多卷拆分文件
 **适用**：用户提供 .docx（含多卷拆分、中英混卷）要求学习/总结成按章节的 md，或要求把已有章节 md 合并导出 PDF。
 **不适用**：飞书/豆包在线文档（用 lark-doc）、纯 PDF 阅读（用 pdf 技能）、交付 Word（用 word 技能）。
 
-依赖一次装好：`python -m pip install python-docx reportlab fonttools`；导出 PDF 的**目录书签**另需 `python -m pip install pymupdf`，没装也能出 PDF，只是没有侧边书签（脚本会打印一行提示）。
+**统一口径（各 skill 一致）**：Python 包只用 `uv`——工程仓库（有或新建 `pyproject.toml`）走 `uv add` / `uv sync` / `uv run --with <包> <脚本>`，不用 `uv pip`；无项目文件、脚本必须由 PATH 上的 `python` 直接执行的宿主环境，才用 `uv pip install --system <包名>`（能隔离时先 `uv venv`）；两条都不通就报告缺哪个包、试过什么并停下等用户，绝不回退 `pip` / `pip3` / `python -m pip`；`uv` 缺失先装 `uv`（`scoop install uv` / `winget install astral-sh.uv`）。本 skill 落地的两个模板脚本属于后者，依赖一次装好：`uv pip install --system python-docx reportlab fonttools`；导出 PDF 的**目录书签**另需 `uv pip install --system pymupdf`，没装也能出 PDF，只是没有侧边书签（脚本会打印一行提示）。
 
 **技能类型**：流程型——六步一序、每步有产物；两个重活由模板脚本代跑，脚本源码放在 `references/`（落地成 .py 才能执行），不在 `scripts/` 里。
 

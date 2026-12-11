@@ -973,9 +973,18 @@ _PIP_PACKAGE_NAME = re.compile(r"\bpython\d*-$")
 _PIP_USE_RE = re.compile(
     r"使用|要用|需用|请用|必须|需要|应该|一律|统一|改用|改成|换成|替换成|代替|直接调用|执行|运行|照抄|建议"
 )
+# Two strengths. A strong denial is an explicit prohibition and may sit anywhere in the
+# paragraph -- the English wording that clears this package's own PDF skill puts the
+# prohibition after the command. A weak denial (`没有`, `不是`) is ordinary vocabulary and
+# only counts ahead of the command: the first live run of this check found a prescription
+# surviving because an unrelated 「没有侧边书签」 shared its paragraph.
+_PIP_STRONG_DENY_RE = re.compile(
+    r"禁止|严禁|不许|不得|绝不|不出现|禁用|勿|别用|never|forbidden|avoid|don't|not allowed",
+    re.IGNORECASE,
+)
+_PIP_WEAK_DENY_RE = re.compile(r"不要|不用|不能|不是|不该|没有", re.IGNORECASE)
 _PIP_DENY_RE = re.compile(
-    r"禁止|严禁|不许|不得|不要|不用|不能|不是|不该|绝不|没有|不出现|禁用|勿|别用"
-    r"|never|forbidden|avoid|don't|not allowed",
+    rf"(?:{_PIP_STRONG_DENY_RE.pattern}|{_PIP_WEAK_DENY_RE.pattern})",
     re.IGNORECASE,
 )
 # A deliberate counterexample marker is the author speaking, not the code running,
@@ -1063,11 +1072,13 @@ def _pip_candidates(line: str) -> list[re.Match[str]]:
     return found
 
 
-def _local_polarity(line: str, at: int) -> str:
+def _local_polarity(prefix: str) -> str:
     """What the text right before the command says: `use`, `deny`, or `''`."""
-    use = _PIP_USE_RE.search(line[:at])
+    use = None
+    for match in _PIP_USE_RE.finditer(prefix):
+        use = match
     deny = None
-    for match in _PIP_DENY_RE.finditer(line[:at]):
+    for match in _PIP_DENY_RE.finditer(prefix):
         deny = match
     if use is None and deny is None:
         return ""
@@ -1084,11 +1095,12 @@ def no_bare_pip(path: Path) -> list[str]:
     the next reader, which is how a bare interpreter-module call survived in six
     shipped packages while their prose claimed the environment was managed elsewhere.
     The installer in this repository is uv, so the rule is mechanical: a candidate
-    command either sits in a line the author marked as a counterexample, or carries a
-    local denial, or is a finding. See `references/python-packages.md` for the routes.
+    command is cleared only by an explicit counterexample marker on its line, by a
+    denial nearest ahead of it, or -- in prose -- by a strong prohibition somewhere in
+    its paragraph. See `references/python-packages.md` for the routes.
 
-    Inside a fence or a code file a paragraph-level denial does not count -- a table
-    of pitfalls explains a command, an executable line runs it.
+    Inside a fence or a code file a paragraph does not count: a table of pitfalls
+    explains a command, a runnable line executes it.
     """
     if path.name != "SKILL.md":
         return []
@@ -1105,26 +1117,35 @@ def no_bare_pip(path: Path) -> list[str]:
             continue
         rel = doc.relative_to(root).as_posix()
         is_text = suffix in _PIP_TEXT_SUFFIXES
+        lines = text.splitlines()
         spans = _paragraph_texts(text) if is_text else []
         for lineno, line, in_fence, _ in _document_rows(text):
             candidates = _pip_candidates(line)
             if not candidates:
                 continue
-            first = candidates[0]
+            at = candidates[0].start()
+            snippet = candidates[0].group(0)
             if any(marker in line for marker in _PIP_COUNTER_EXAMPLE):
                 continue
             if not is_text or in_fence:
-                if _local_polarity(line, first.start()) != "deny":
-                    found.append(_pip_finding(rel, lineno, first.group(0)))
+                if _local_polarity(line[:at]) != "deny":
+                    found.append(_pip_finding(rel, lineno, snippet))
                 continue
-            if _local_polarity(line, first.start()) == "use":
-                found.append(_pip_finding(rel, lineno, first.group(0)))
+            span = next((item for item in spans if item[0] <= lineno <= item[1]), None)
+            if span is None:
+                prefix, block = line[:at], line
+            else:
+                block = span[2]
+                head = lines[span[0] - 1 : lineno - 1]
+                prefix = "\n".join([*head, line[:at]])
+            polarity = _local_polarity(prefix)
+            if polarity == "deny":
                 continue
-            block = next(
-                (body for start, end, body in spans if start <= lineno <= end), line
-            )
-            if _PIP_DENY_RE.search(block) is None:
-                found.append(_pip_finding(rel, lineno, first.group(0)))
+            if polarity == "use":
+                found.append(_pip_finding(rel, lineno, snippet))
+                continue
+            if _PIP_STRONG_DENY_RE.search(block) is None:
+                found.append(_pip_finding(rel, lineno, snippet))
     return found
 
 
@@ -1710,7 +1731,9 @@ def self_check() -> int:
         (pip_pack / "SKILL.md").write_text(
             "---\nname: pip-pack\ndescription: d\n---\n\n# X\n\n"
             "安装依赖需要使用 `python -m pip install openpyxl`，"  # 反例，不得照抄
-            "不直接调用裸命令。\n",
+            "不直接调用裸命令。\n\n"
+            "依赖一次装好：`python -m pip install python-docx reportlab`，"  # 反例，不得照抄
+            "没装也能跑，只是没有侧边书签。\n",
             encoding="utf-8",
         )
         (pip_pack / "scripts" / "hints.py").write_text(
@@ -1720,8 +1743,9 @@ def self_check() -> int:
         pip_hits = no_bare_pip(pip_pack / "SKILL.md")
         _check(
             any("SKILL.md:8" in item for item in pip_hits)
+            and any("SKILL.md:10" in item for item in pip_hits)
             and any("hints.py:1" in item for item in pip_hits),
-            "a commanded install and a pip hint string are both flagged",
+            "a commanded install, an unmarked install, and a pip hint string are flagged",
             results,
         )
         _check(

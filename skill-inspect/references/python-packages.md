@@ -51,6 +51,13 @@ same package never reached that string.
 Anything else that reads as a command is a finding: an install verb on the
 executable, or the interpreter-module form.
 
+In prose the denial has to be of the right strength. An explicit prohibition (`禁止`,
+`严禁`, `绝不`, `never`, `not allowed`) clears a command anywhere in its paragraph, because
+the wording this repository ships puts it after the command. A weak word (`没有`, `不是`,
+`不用`) only counts ahead of it. The first live run proved why: a sentence that ordered an
+install and happened to end with 「没有侧边书签」 slipped past the earlier paragraph test, and
+tightening it turned six findings into eight.
+
 ## Writing about the rule without tripping it
 
 The polarity test is **local**: the marker nearest before the command decides. A
@@ -90,3 +97,13 @@ made the finding worth reading.
    the next agent executes.
 4. If the machine has no `uv`, install `uv`; that is a setup step, not a licence to
    fall back.
+5. When the package's own self-check parses the install line to decide what is declared,
+   change the parser in the same pass. A parser that recognises only the old spelling
+   turns the document fix into a "dependency not declared" failure, which reads like a
+   typo and is really the coupling that produced the finding.
+6. A self-check that matches every `--flag` in prose against its scripts' `argparse` will
+   read `--system` and `--with` as claims about its own command line. Add them to that
+   check's foreign-flag list; do not shorten the shared wording to dodge it.
+7. Re-run the check over the whole repository afterwards. The point of the fix is that
+   nothing else in the tree reads as an instruction, and a tightened rule tends to
+   surface hits the loose one pardoned.

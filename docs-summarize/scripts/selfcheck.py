@@ -28,8 +28,9 @@ STDLIB = {
     "subprocess",
     "unicodedata",
 }
-# 正文会出现、但不属于本包脚本的开关
-FOREIGN_FLAGS = {"--fix", "--run-selfchecks"}
+# 正文会出现、但不属于本包脚本的开关（`--fix` / `--run-selfchecks` 是审查工具的，
+# `--system` / `--with` 来自 uv 口径那句安装说明）
+FOREIGN_FLAGS = {"--fix", "--run-selfchecks", "--system", "--with"}
 
 
 def read(path: Path) -> str:
@@ -70,11 +71,20 @@ def third_party_imports(code: str) -> set[str]:
     return mods
 
 
+# 安装行只认 uv 的两种写法：本包两个模板脚本落地后由 PATH 上的 python 直接跑，属宿主
+# 解释器那条入口（`uv pip install --system`）；带 pyproject.toml 的工程仓库用 `uv add`。
+DEP_LINE = re.compile(
+    r"uv\s+(?:pip\s+install\s+--system|add)\s+([\w.\-]+(?:\s+[\w.\-]+)*)"
+)
+
+
 def declared_deps(text: str) -> set[str]:
     names = set()
-    for m in re.finditer(r"pip install ([\w\-\. ]+)", text):
+    for m in DEP_LINE.finditer(text):
         names.update(
-            ALIASES.get(tok.lower(), tok.lower()) for tok in m.group(1).split()
+            ALIASES.get(tok.lower(), tok.lower())
+            for tok in m.group(1).split()
+            if not tok.startswith("-")
         )
     return names
 
@@ -254,7 +264,7 @@ def check_package(text: str, fails: list[str], tag: str = "") -> None:
     alias_targets = {v.lower() for v in ALIASES.values()}
     declared = declared_deps(text)
     fails.extend(
-        f"{tag}模板 import 了 {mod}，但正文的 pip install 行没有声明它"
+        f"{tag}模板 import 了 {mod}，但正文的 uv 安装行没有声明它"
         for mod in sorted(used)
         if mod.lower() not in declared and mod.lower() not in alias_targets
     )
