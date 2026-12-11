@@ -5,17 +5,17 @@
 
 ## 参数/函数改名速查
 
-| matplotlib / 旧 Makie | CairoMakie 0.15 现行写法 |
-|---|---|
-| `fig, ax = plt.subplots()` | `fig = Figure(size=(w, h))`；`ax = Axis(fig[...])`（`resolution=` 已弃用 → `size=`） |
-| `ax.quiver(X, Y, U, V)` | `arrows2d!(ax, X, Y, U, V)`（`arrows!` 已弃用；3D 用 `arrows3d!`） |
-| 箭矢颜色参数 `colors=` | `color=`（单数） |
-| `ax.set_xlim/ylim` | `xlims!(ax, lo, hi)` / `ylims!(ax, lo, hi)`（无 `lims!`） |
-| `ax.plot([x1,x2],[y1,y2])` 画单段 | `lines!(ax, [x1,x2], [y1,y2])`（0.15 无 `segment!`） |
+| matplotlib / 旧 Makie | CairoMakie 0.15 现行写法                                                                                                                        |
+|---|---                                                                                                                                                                  |
+| `fig, ax = plt.subplots()` | `fig = Figure(size=(w, h))`；`ax = Axis(fig[...])`（`resolution=` 已弃用 → `size=`）                                                       |
+| `ax.quiver(X, Y, U, V)` | `arrows2d!(ax, X, Y, U, V)`（`arrows!` 已弃用；3D 用 `arrows3d!`）                                                                            |
+| 箭矢颜色参数 `colors=` | `color=`（单数）                                                                                                                               |
+| `ax.set_xlim/ylim` | `xlims!(ax, lo, hi)` / `ylims!(ax, lo, hi)`（无 `lims!`）                                                                                          |
+| `ax.plot([x1,x2],[y1,y2])` 画单段 | `lines!(ax, [x1,x2], [y1,y2])`（0.15 无 `segment!`）                                                                                |
 | `ax.contourf(colors=[...])` | `contourf!(ax, X, Y, Z; levels=-0.5:1.0:4.5, colormap=band_colors)`——分区填色用**一个** contourf + 阶梯 levels + 颜色向量，不要循环叠多个 |
-| `plt.savefig(path, dpi=..)` | `save(path, fig)`；注意 `save` 与用户包同名时不要 export |
-| 文本 `ha="center", va="center"` | `align=(:center, :center)`（二元组，标量报错） |
-| 线宽/箭头粗细 | `linewidth=`；箭杆 `shaftwidth=`（可用向量做渐变），整体缩放 `lengthscale=` |
+| `plt.savefig(path, dpi=..)` | `save(path, fig)`；注意 `save` 与用户包同名时不要 export                                                                                  |
+| 文本 `ha="center", va="center"` | `align=(:center, :center)`（二元组，标量报错）                                                                                        |
+| 线宽/箭头粗细 | `linewidth=`；箭杆 `shaftwidth=`（可用向量做渐变），整体缩放 `lengthscale=`                                                                             |
 
 ## 数组/广播坑
 

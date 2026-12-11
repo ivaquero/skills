@@ -1,5 +1,5 @@
 ---
-name: article-scrape
+name: docs-scrape
 description: 把网页文章抓到本地，尤其 X/Twitter 这类直连被挡、正文在接口 JSON 里的站点：先探测域名通不通再选通道，图片失败改走代理并用魔数验真，产出可整目录搬走的存档（md、自包含 html、images/、metadata.json、raw.json，文件名「主题 - 标题」统一 Title Case，需要时补 A4 PDF）。触发词：爬取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、文章转 pdf、保存到本地、离线阅读、保存推文、X 长文、x.com 链接、正文提取、scrape article、save article。
 agent_created: true
 ---

@@ -65,7 +65,7 @@ PATHS = (
 )
 
 #: 想让本包用别的浏览器时，把这个变量指向可执行文件即可。
-ENV = "ARTICLE_SCRAPER_CHROME"
+ENV = "DOCS_SCRAPER_CHROME"
 
 TIMEOUT = 180
 
@@ -113,7 +113,7 @@ def build(doc, out_dir, images=None, *, topic="", exe=None, timeout=TIMEOUT):
 
 
 #: 想用别的 pandoc 时，把这个变量指向可执行文件即可。
-PANDOC_ENV = "ARTICLE_SCRAPER_PANDOC"
+PANDOC_ENV = "DOCS_SCRAPER_PANDOC"
 
 #: 一级标题行。
 _H1 = re.compile(r"^#\s+(.+?)\s*$", re.MULTILINE)
@@ -328,7 +328,7 @@ def _print(html_path, pdf_path, exe, timeout):
         )
 
     # 独立的 profile 目录：本机 Chrome 正在跑时，无头实例不能去抢默认 profile
-    with tempfile.TemporaryDirectory(prefix="article-scrape-") as profile:
+    with tempfile.TemporaryDirectory(prefix="docs-scrape-") as profile:
         base = [
             "--disable-gpu",
             "--no-first-run",

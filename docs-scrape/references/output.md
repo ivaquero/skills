@@ -119,14 +119,14 @@ python scrape.py pdf <存档目录或 .md>
 - **输出路径必须绝对。** Chrome 不按调用进程的 cwd 解释相对路径，`--print-to-pdf`
   收到 `articles/<slug>/...` 会报「系统找不到指定的路径」；打印前统一 `.resolve()`。
 - **要 pandoc。** 找不到时报 `PdfError` 说明原因，可用
-  `ARTICLE_SCRAPER_PANDOC` 指向可执行文件。
+  `DOCS_SCRAPER_PANDOC` 指向可执行文件。
 
 ## metadata.json 的字段
 
 | 字段                              | 含义                                                                                 |
 | :-------------------------------- | :----------------------------------------------------------------------------------- |
-| `title` / `author` / `source_url` | **标题原文**（逐字，既未做 Title Case 也未带前缀）、作者、原帖地址         |
-| `topic`                           | 文件名里那段主题前缀；自动判不出时为 `null`                                    |
+| `title` / `author` / `source_url` | **标题原文**（逐字，既未做 Title Case 也未带前缀）、作者、原帖地址                   |
+| `topic`                           | 文件名里那段主题前缀；自动判不出时为 `null`                                          |
 | `meta[]`                          | 从正文 md 摘出来的页面元信息原文（作者、发布时间、互动数、原文地址），一行一条       |
 | `words` / `blocks`                | 词数、块数，用来快速核对抓全了没有                                                   |
 | `cover`                           | 封面的相对路径，没下到则为 `null`                                                    |

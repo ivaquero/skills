@@ -133,7 +133,7 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 第三条是交互那条路：先出表、再问分组，用户点头才执行。第五条落在最省的那一档：两段几何参数相同、只有编码不同，于是只重编 4 分半的新片段，24 分半的主段原样保留。第四条同理——四段 m4a 采样率一致，只有一段是 48 kHz，重编那一段即可，其余三段原样拷贝。
 
-### article-scrape
+### docs-scrape
 
 触发词：*爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、文章转 pdf、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。*
 
@@ -351,7 +351,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 | :----------- | :---------------------------------------- | :----------------------------------------- | :--------------------------------------- |
 | 工具         | [`skill-inspect`](#skill-inspect)         | 构建 skill 包，并为其中每个文件设门禁      | [设计](docs/design.md#skill-inspect)     |
 | 工具         | [`media-merge`](#media-merge)             | 音视频拼接：先出表再问，按组最省地合并     | [设计](docs/design.md#media-merge)       |
-| 工具         | [`article-scrape`](#article-scrape)       | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#article-scrape)    |
+| 工具         | [`docs-scrape`](#docs-scrape)             | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#docs-scrape)       |
 | 工具         | [`svg2drawio`](#svg2drawio)               | SVG 转 draw.io，并修反推图的连线与版式     | [设计](docs/design.md#svg2drawio)        |
 | 工具         | [`typ2drawio`](#typ2drawio)               | Typst 讲义批量生成 draw.io 思维导图        | [设计](docs/design.md#typ2drawio)        |
 | 工具         | [`drawio2vsdx`](#drawio2vsdx)             | draw.io 导图保真转 Visio .vsdx             | [设计](docs/design.md#drawio2vsdx)       |

@@ -119,7 +119,7 @@ Append family.mp4 to the end of family-merged.mp4.
 
 The third one is the interactive path: table first, then the grouping question, and nothing runs until the user agrees. The fifth lands in the cheapest tier: same geometry, different codecs, so only the 4.5-minute newcomer is re-encoded and the 24.5-minute main part keeps its original bitstream. The fourth works the same way — four m4a files share a sample rate and only one is 48 kHz, so just that one gets re-encoded.
 
-### article-scrape
+### docs-scrape
 
 Triggers: *scrape an article, save a web page, export an article, article to markdown, article to pdf, download a tweet, save a tweet, X long-form post, twitter post, x.com link, extract body text, web archive, offline reading, plus the Chinese terms for the same actions.*
 
@@ -306,7 +306,7 @@ The OPC package is generated in pure Python. Static verification and reverse-ren
 | Tooling             | [`skill-inspect`](#skill-inspect)         | Audit an existing skill, report first, fix on approval    | [Design](docs/design.en.md#skill-inspect)     |
 | Tooling             | [`docs-enhance`](#docs-enhance)           | Verify facts, split docs by reader, restructure safely    | [Design](docs/design.en.md#docs-enhance)      |
 | Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan | [Design](docs/design.en.md#media-merge)       |
-| Tooling             | [`article-scrape`](#article-scrape)       | Web articles to a local archive: probe, then route        | [Design](docs/design.en.md#article-scrape)    |
+| Tooling             | [`docs-scrape`](#docs-scrape)             | Web articles to a local archive: probe, then route        | [Design](docs/design.en.md#docs-scrape)       |
 | Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io, then repair the reverse-engineered output | [Design](docs/design.en.md#svg2drawio)        |
 | Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                       | [Design](docs/design.en.md#typ2drawio)        |
 | Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks              | [Design](docs/design.en.md#drawio2vsdx)       |

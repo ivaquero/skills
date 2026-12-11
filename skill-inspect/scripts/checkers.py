@@ -746,7 +746,7 @@ def self_size_claim(path: Path) -> list[str]:
 # A multi-exception `except` clause must survive a formatter and an old runtime
 # --------------------------------------------------------------------------- #
 
-# Both shapes below turned up in this repo on 2026-12-11: `article-scrape/scripts/pdf.py`
+# Both shapes below turned up in this repo on 2026-12-11: `docs-scrape/scripts/pdf.py`
 # carried `except OSError, ValueError:` -- valid on 3.14+ only -- because `ruff format` had
 # stripped the parentheses off a tuple clause, and every later re-format restored the
 # breakage. references/gotchas.md records the mechanism and the fix; this checker enforces it.

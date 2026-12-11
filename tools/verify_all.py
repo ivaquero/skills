@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LINT_TARGETS = (
     "tools",
-    "article-scrape",
+    "docs-scrape",
     "drawio2vsdx",
     "media-merge",
     "project-py",
@@ -54,9 +54,7 @@ class Step:
 
 
 SELFCHECK_STEPS: tuple[Step, ...] = (
-    Step(
-        "自检 article-scrape", (sys.executable, "article-scrape/scripts/selfcheck.py")
-    ),
+    Step("自检 docs-scrape", (sys.executable, "docs-scrape/scripts/selfcheck.py")),
     Step("自检 drawio2vsdx", (sys.executable, "drawio2vsdx/scripts/selfcheck.py")),
     Step("自检 media-merge", (sys.executable, "media-merge/scripts/selfcheck.py")),
     Step("自检 project-py", (sys.executable, "project-py/scripts/selfcheck.py")),
