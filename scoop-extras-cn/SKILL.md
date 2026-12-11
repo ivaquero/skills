@@ -37,7 +37,7 @@ Package layout:
 - `references/manifest-fields.md` manifest field reference (this repo's rules)
 - `references/recipes.md` when each of the 16 recipes applies, and what it emits
 - `references/lint-rules.md` the 23 rules and how to fix each one
-- `references/gotchas.md` the 13 surprises behind the "Gotchas" section, in full
+- `references/gotchas.md` the 21 surprises behind the "Gotchas" section, in full
 - `references/cli.md` the flags of all three commands, with the invocations
 - `references/coverage.md` the upstream survey behind the catalog, and the gaps
 - `assets/recipes.jsonc` the single source of truth for recipes: plain JSON under

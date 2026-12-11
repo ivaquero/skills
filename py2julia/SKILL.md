@@ -5,6 +5,8 @@ description: 将 Python 科学计算/绘图脚本逐章（或逐模块）迁移�
 
 # Python → Julia 渐进式迁移
 
+**技能类型**：流程型 —— 六步一迁，每步有产物与可判定的验收，契约测试是双轨对齐的硬闸口。
+
 ## Overview
 
 按"一章一迁"的节奏把 Python 绘图/数值脚本改为 Julia 实现，迁移期间用
@@ -77,7 +79,20 @@ description: 将 Python 科学计算/绘图脚本逐章（或逐模块）迁移�
 ## Resources
 
 - [references/contract-testing.md](references/contract-testing.md)：基线导出、序列化、
-  `contract_eq` 递归比较、CI 接入的完整代码模式。
+  `contract_eq` 递归比较、CI 接入的完整代码模式，末尾附可直接复制改写的导出脚本骨架。
 - [references/makie-pitfalls.md](references/makie-pitfalls.md)：matplotlib → CairoMakie
   的 API 对照与布局坑。
-- [scripts/export_baselines.template.py](scripts/export_baselines.template.py)：可直接改写的基线导出脚本骨架。
+
+## 自检
+
+```bash
+python <this skill dir>/scripts/selfcheck.py
+```
+
+检查族：包内一致性（frontmatter 的 `name` 与目录名相同、`description` 带触发分支、正文开头声明了
+技能类型）、指针与索引（`SKILL.md` 提到的每个 `references/` `scripts/` 路径在盘上存在，盘上每个
+文件也都被正文指向）、分节引用（写「第 N 节」时那一节真存在）、围栏块（每个开栏都带语言标注，
+否则 `rumdl` 报 `MD040`）、标准库边界（`scripts/*.py` 不得 import 第三方包；`references/` 里的
+python 围栏块同样扫描，除非上文写明它是模板/示例——否则把脚本从 `scripts/` 挪进文档就等于绕过门禁）、
+路径卫生（无机器本地绝对路径、无空目录）。退出码 0 为通过，1 为有自检失败；
+自检自带一份写坏的临时副本与正反夹具，用来证明它真的会红。

@@ -20,7 +20,7 @@ everything runs offline except `--checkver`, `--fetch-hash` and `--rehash`.
 
 Package layout:
 
-- `scripts/sm_lib.py` shared layer: paths, serialization, the 18 builders,
+- `scripts/sm_lib.py` shared layer: paths, serialization, the 17 builders,
   checkver, rule engine, README table sync
 - `scripts/scoop_manifest.py` the three-command CLI
 - `scripts/sm_selftest.py` self-check: recipes <-> builders, docs <-> code,
@@ -274,5 +274,8 @@ in the same pass.
 **Adding a rule**: change `RULES` in `sm_lib.py` and the table in
 `lint-rules.md` together, keeping the wording identical.
 
-**Editing docs**: all four markdown files pass `rumdl check` at its default
-(width <= 80 columns); finish with `rumdl fmt`.
+**Editing docs**: every markdown file in the package passes `rumdl check`
+with the repository's `.rumdl.toml` in effect. That file disables `MD013`,
+because the tables here run well past rumdl's built-in 80-column default,
+so `rumdl check --no-config` still reports `MD013` hits. Finish with
+`rumdl fmt`.

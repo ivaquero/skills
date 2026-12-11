@@ -270,5 +270,8 @@ section to `recipes.md` -> run `sm_selftest.py`.
 **Adding a rule**: change `RULES` in `sm_lib.py` and the table in
 `lint-rules.md` together, keeping the wording identical.
 
-**Editing docs**: all four markdown files pass `rumdl check` at its default
-(width <= 80 columns); finish with `rumdl fmt`.
+**Editing docs**: every markdown file in the package passes `rumdl check`
+with the repository's `.rumdl.toml` in effect. That file disables `MD013`,
+because the tables here run well past rumdl's built-in 80-column default,
+so `rumdl check --no-config` still reports `MD013` hits. Finish with
+`rumdl fmt`.

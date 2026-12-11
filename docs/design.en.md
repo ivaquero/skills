@@ -72,10 +72,10 @@ flowchart TD
 
 Two scripts split deterministic and defensive work:
 
-| Script | Responsibility | Exit codes |
-| :--- | :--- | :--- |
-| `scripts/check_docs.py` | link targets exist, anchors match heading slugs, numbering continuous, fences paired, no duplicate anchors | 0 clean / 1 findings / 2 read failure |
-| `scripts/split_doc.py` | split at **whole heading lines**, renumber sections and anchors, conservation check, write redirect stub | 0 success / 1 bad plan or failed check / 2 usage error |
+| Script                  | Responsibility                                                                                             | Exit codes                                             |
+| :---------------------- | :--------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
+| `scripts/check_docs.py` | link targets exist, anchors match heading slugs, numbering continuous, fences paired, no duplicate anchors | 0 clean / 1 findings / 2 read failure                  |
+| `scripts/split_doc.py`  | split at **whole heading lines**, renumber sections and anchors, conservation check, write redirect stub   | 0 success / 1 bad plan or failed check / 2 usage error |
 
 The conservation check is the fuse: each split boundary must occur exactly once in the source, slices must abut with no gaps or overlaps, and any violation aborts before a single file is written. The renumber map applies to headings, Contents labels and `#N-...` anchors together, so changing a section number cannot silently break a link.
 

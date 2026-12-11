@@ -52,8 +52,23 @@ agent_created: true
 ## 资源索引
 
 - `scripts/extract_colors.ps1` — 像素主色直方图 + 局部 3× 放大（两模式均实测；PowerShell 5.1 兼容）
+- `scripts/selfcheck.py` — 本包自检（见「自检」），只用标准库，离线一键跑通
 - `references/makie-pitfalls.md` — Makie 0.15 API 坑全清单、手写轴/竖排/箭头模式、正文可见性校准参数、风格配方（第 4、5 步前读）
 - `references/verify-loop.md` — 预览判收、typst caption 铁律、三件套、PDF 中文定位、批量替换安全线（第 6 步前读）
+
+## 自检
+
+```bash
+python <this skill dir>/scripts/selfcheck.py
+```
+
+检查族（全程离线、只在临时目录造反例）：包内一致性（`name` 与目录名相同、`description` 带触发分支、正文开头声明了技能类型）、
+指针与索引（正文提到的 `references/` 与 `scripts/` 路径都在盘上，盘上每个文件也都被正文指向）、
+分节引用（指向参考文件写「第 N 节」时，那一节必须真存在）、围栏块（每个开栏都带语言标注，否则 `rumdl` 报 `MD040`）、
+PowerShell 契约（`extract_colors.ps1` 的 `param()` 必须覆盖正文写到的每个开关，且设了 `$ErrorActionPreference`）、
+路径卫生（无机器本地绝对路径、无空目录）。
+最后一条是本包自有价值：`skill-inspect` 的规则表里没有 `.ps1` 块，那个文件门禁从不看，只有这里会查。
+退出码 0 为通过；自检自带写坏的临时副本，用来证明它真的会红。
 
 ## 红线
 

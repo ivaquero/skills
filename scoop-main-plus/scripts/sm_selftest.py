@@ -484,6 +484,46 @@ def check_docs(check: Checker) -> None:
         f"missing {missing_commands}" if missing_commands else "",
     )
 
+    gotchas_doc = refs / "gotchas.md"
+    entry_count = (
+        len(re.findall(r"^- ", gotchas_doc.read_text(encoding="utf-8"), re.MULTILINE))
+        if gotchas_doc.is_file()
+        else -1
+    )
+    section = re.search(
+        r"^## Gotchas\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL
+    )
+    index_count = (
+        len(re.findall(r"^- ", section.group(1), re.MULTILINE)) if section else -1
+    )
+    check.expect(
+        index_count == entry_count,
+        "the Gotchas index in SKILL.md lists every entry",
+        f"index={index_count}, entries={entry_count}",
+    )
+    declared = {
+        "builders": len(L.BUILDERS),
+        "recipes": len(recipe_ids),
+        "rules": len(L.RULES),
+        "surprises": entry_count,
+    }
+    stale = [
+        f"{found} {noun}, actual {want}"
+        for noun, want in declared.items()
+        for found in re.findall(rf"(\d+)\s+{noun}\b", text)
+        if int(found) != want
+    ]
+    stale += [
+        f"{found} gotchas so far, actual {entry_count}"
+        for found in re.findall(r"(\d+) so far", text)
+        if int(found) != entry_count
+    ]
+    check.expect(
+        not stale,
+        "SKILL.md states the counts the artifacts actually have",
+        "; ".join(stale),
+    )
+
 
 def _mkrepo(path: Path) -> None:
     """The minimum that satisfies is_repo_root(): a bucket/ dir and a README.md."""
