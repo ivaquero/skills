@@ -74,7 +74,7 @@ python <this skill dir>/scripts/scrape.py pdf <存档目录或 .md>
 
 - **块数**：几百词的短文十几块，几千词的长文上百块。个位数说明正文没取到。
 - **词数**：与块数量级一致。出现 200 词配 100 块，说明块都是空的。
-- **图片数**：等于 `atomic` 块数，不等于 `media_entities` 长度。
+- **图片数**：等于 `atomic` 块数（视频按静帧算），不等于 `media_entities` 长度。
 
 对不上时看 `metadata.json`：`unresolved_media` 列出解析不到 URL 的 mediaId，
 `images[].route` 区分 `direct` / `proxy` / `failed`。
@@ -110,6 +110,7 @@ python <this skill dir>/scripts/scrape.py pdf <存档目录或 .md>
 - **`entityMap` 的键是条目自带的 `key` 字段，不是数组下标。** 按下标取，图片会静默消失或错位，代码不报错。`assets/sample-x.json` 就是照这个陷阱造的夹具，自检里有一条专门盯它。
 - **标题自带 Bold。** 照抄 `inlineStyleRanges` 会得到 `## **标题**`，映射到标题时必须清掉。
 - **封面常常不在 `media_entities` 里。** `cover_media.media_id` 查不到时，要退到 `cover_media.media_info.original_img_url`，否则封面永久丢失。
+- **视频/GIF 的静帧藏在 `preview_image` 里。** 它没有 `media_id`（只有 base64 `id`），`atomic` 里的数字 `mediaId` 对不上；先回退到 `media_info.preview_image.original_img_url`，再按出现顺序分配并跳过封面。拿到的是静帧，报告里要说清是视频而非原图。
 - **长推文本身没有正文。** `text` 只是一条 `x.com/i/article/<id>` 链接，必须跟到 `article`。
 - **抓取工具可能整个不可用。** 宿主返回 `local fallback disabled` 时换本包的 HTTP 通道，不要反复重试同一个工具。
 - **图片代理返回的是缩略图。** `w=1600` 是上限不是承诺；小于 1 KB 的响应当错误页处理。

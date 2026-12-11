@@ -93,8 +93,14 @@ Markdown 会得到 `## **标题**`——渲染出来是粗体加粗标题，而�
 - `atomic` 块的 `entityRanges[0].key` 指向一个 `MEDIA` 实体，
   `data.mediaItems[0].mediaId` 才是 `media_entities` 的键。一个块可能挂多个媒体。
 - `media_entities[i].media_info.original_img_url` 是原图地址。
+- **视频/GIF 没有 `media_id`，只有 base64 `id`，静帧也不在顶层。** 这类条目的
+  `media_info.__typename` 是视频，图在 `media_info.preview_image.original_img_url`，
+  而 `atomic` 实体里的 `mediaId` 是数字 snowflake，与 base64 id 对不上。解析器要
+  先把顶层 `original_img_url` 回退到 `preview_image`，再按 `media_entities` 出现顺序
+  分配（跳过已被 ID 命中或已当封面用掉的 URL）。拿到的是静帧，不是视频本身。
 - **封面常常不在 `media_entities` 里。** `cover_media.media_id` 在表中查不到时，
   退到 `cover_media.media_info.original_img_url`——只查表会让封面永久丢失。
+  封面若也在表里，要先标记已用，免得被正文的按序回退取走。
 - 查不到 URL 的媒体不要静默丢：记进 `unresolved_media`，在报告里说清有几个。
 
 ## 自检口径

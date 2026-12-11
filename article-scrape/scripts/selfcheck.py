@@ -552,6 +552,88 @@ def check_regressions():
         str(cover),
     )
 
+    # 视频（DraftTweetGif）：mediaId 是数字 snowflake，media_entities 只有 base64
+    # id，对不上；静帧藏在 preview_image；封面可能也混在 media_entities 里。
+    video_payload = {
+        "tweet": {
+            "article": {
+                "title": "v",
+                "cover_media": {
+                    "media_id": "9",
+                    "media_info": {"original_img_url": "https://img.test/cover.jpg"},
+                },
+                "media_entities": [
+                    {
+                        "id": "base64-cover",
+                        "media_id": "9",
+                        "media_info": {
+                            "original_img_url": "https://img.test/cover.jpg"
+                        },
+                    },
+                    {
+                        "id": "base64-gif-1",
+                        "media_info": {
+                            "preview_image": {
+                                "original_img_url": "https://img.test/gif1.jpg"
+                            },
+                            "variants": [{"content_type": "video/mp4"}],
+                        },
+                    },
+                    {
+                        "id": "base64-gif-2",
+                        "media_info": {
+                            "preview_image": {
+                                "original_img_url": "https://img.test/gif2.jpg"
+                            }
+                        },
+                    },
+                ],
+                "content": {
+                    "blocks": [
+                        {
+                            "type": "atomic",
+                            "text": " ",
+                            "entityRanges": [{"key": 0, "offset": 0, "length": 1}],
+                        },
+                        {
+                            "type": "atomic",
+                            "text": " ",
+                            "entityRanges": [{"key": 1, "offset": 0, "length": 1}],
+                        },
+                    ],
+                    "entityMap": [
+                        {
+                            "key": 0,
+                            "value": {
+                                "type": "MEDIA",
+                                "data": {
+                                    "mediaItems": [{"mediaId": "2127137231911415809"}]
+                                },
+                            },
+                        },
+                        {
+                            "key": 1,
+                            "value": {
+                                "type": "MEDIA",
+                                "data": {
+                                    "mediaItems": [{"mediaId": "2127138418505244672"}]
+                                },
+                            },
+                        },
+                    ],
+                },
+            }
+        }
+    }
+    vdoc = xparse.parse(video_payload)
+    got = [block.src for block in vdoc.blocks if block.kind == "img"]
+    check(
+        got == ["https://img.test/gif1.jpg", "https://img.test/gif2.jpg"],
+        "视频回退：按序取 preview_image 静帧，跳过封面",
+        repr(got),
+    )
+    check(not vdoc.unresolved_media, "视频回退：不留 unresolved_media")
+
 
 def main():
     print(f"article-scrape 自检 @ {ROOT.name}\n")

@@ -115,17 +115,40 @@ def entity_map(raw):
     return out
 
 
+def _media_url(item):
+    """静态图取 original_img_url；GIF/视频退回 preview_image 的静帧。"""
+    info = (item.get("media_info") or {}) if isinstance(item, dict) else {}
+    return info.get("original_img_url") or (
+        (info.get("preview_image") or {}).get("original_img_url")
+    )
+
+
 def media_index(raw):
-    """media_entities -> {media_id: 原图 URL}。"""
+    """media_entities -> {media_id 或 base64 id: 图片 URL}。
+
+    视频条目只有 base64 `id`，没有数字 `media_id`，两种键都收。
+    """
     out = {}
     for item in raw or []:
         if not isinstance(item, dict):
             continue
-        url = (item.get("media_info") or {}).get("original_img_url")
-        media_id = item.get("media_id")
-        if url and media_id:
-            out[str(media_id)] = url
+        url = _media_url(item)
+        if not url:
+            continue
+        for key in (item.get("media_id"), item.get("id")):
+            if key:
+                out[str(key)] = url
     return out
+
+
+def media_sequence(raw):
+    """按 media_entities 顺序取图 URL，供按 mediaId 匹配不上时回退。"""
+    urls = []
+    for item in raw or []:
+        url = _media_url(item)
+        if url:
+            urls.append(url)
+    return urls
 
 
 def _utf16_units(text):
@@ -197,16 +220,29 @@ def _media_id(value):
     return None
 
 
-def _atomic_blocks(item, entities, media, doc):
-    """一个 atomic 块可能引用多个媒体；解析不到的记进 doc.unresolved_media。"""
+def _atomic_blocks(item, entities, media, doc, sequence=None, used=None):
+    """一个 atomic 块可能引用多个媒体；解析不到的记进 doc.unresolved_media。
+
+    视频条目的 mediaId（数字 snowflake）与 media_entities 的 base64 id 对不上，
+    此时按出现顺序取用过的 URL 之外的下一个。sequence/used 由 parse 传入，
+    跨块共享，避免同一张图被分配两次。
+    """
     out = []
+    sequence = sequence if sequence is not None else []
+    used = used if used is not None else set()
     for ref in item.get("entityRanges") or []:
         value = entities.get(str(ref.get("key")))
         if not value or value.get("type") != "MEDIA":
             continue
         media_id = _media_id(value)
         url = media.get(media_id or "")
+        if not url:
+            while sequence and sequence[0] in used:
+                sequence.pop(0)
+            if sequence:
+                url = sequence.pop(0)
         if url:
+            used.add(url)
             out.append(Block("img", src=url))
             continue
         doc.unresolved_media.append(media_id or "<无 mediaId>")
@@ -271,7 +307,10 @@ def parse(payload):
     content = article.get("content") or {}
     raw_blocks = content.get("blocks") or []
     entities = entity_map(content.get("entityMap") or [])
-    media = media_index(article.get("media_entities") or [])
+    media_items = article.get("media_entities") or []
+    media = media_index(media_items)
+    sequence = media_sequence(media_items)
+    used = set()
 
     doc = Doc(
         title=(article.get("title") or "").strip()
@@ -285,11 +324,16 @@ def parse(payload):
     doc.cover = media.get(str(cover_media.get("media_id"))) or (
         cover_media.get("media_info") or {}
     ).get("original_img_url")
+    # 封面可能也在 media_entities 里，别让它被正文的按序回退取走。
+    if doc.cover:
+        used.add(doc.cover)
 
     for item in raw_blocks:
         kind = item.get("type")
         if kind == "atomic":
-            doc.blocks.extend(_atomic_blocks(item, entities, media, doc))
+            doc.blocks.extend(
+                _atomic_blocks(item, entities, media, doc, sequence, used)
+            )
             continue
         text = item.get("text") or ""
         if not text.strip():
