@@ -24,13 +24,17 @@ python md_to_pdf.py "第1章*.md" "第2章*.md" ... "附录*.md" -o 总结.pdf \
 CJK 字体探测（雅黑→SimHei→SimSun→PingFang→Noto）与缺字形替换。运行日志出现非预期的
 `缺字形已替换为 ?: ...` 时，把该字符补进 `SUBS` 表重跑。
 
-## 改脚本时勿回退的五个坑
+## 改脚本时勿回退的七个坑
 
 - 读 md 一律 `utf-8-sig`：PowerShell 写出的 UTF-8 带 BOM，会让首行 H1 解析不出来。
 - `ParagraphStyle` 首参必须传 name（reportlab ≥5 起），否则样式静默不生效。
 - 引用块的多行要逐行转义后再以 `<br/>` 连接，整段转义会把标签吃掉。
 - 表格用 `repeatRows=1`，否则跨页后表头消失。
 - 不用 `multiBuild`：TOC 条目跨 pass 行为不可靠，已改成两轮收敛 + PyMuPDF 写书签。
+- 有序列表的数字标记要拼回正文：只判断 `isdigit()` 却不把 `1.` 带进去，编号会在 PDF 里整体
+  消失，步骤题就分不出先后；缩进档位按两个空格计一档，md 的常见写法正是两空格嵌套。
+- 「目录」标题不要复用 `H1` 样式：`afterFlowable` 按样式名收集书签，复用会让目录页把自己
+  也写进目录表和书签树。
 
 ## 完整脚本（模板）
 
@@ -46,7 +50,7 @@ CJK 字体探测（雅黑→SimHei→SimSun→PingFang→Noto）与缺字形替�
     --paper a4|letter
 
 依赖：python -m pip install reportlab fonttools
-Markdown 子集：# ## ### 标题、> 引用、有序/无序列表（含缩进）、| 表格、
+Markdown 子集：# ## ### 标题、> 引用、有序/无序列表（含缩进，编号原样保留）、| 表格、
 **加粗**、`代码`；其余按普通段落。
 """
 
@@ -250,9 +254,9 @@ def parse_markdown(text, S, usable_width):
             if m:
                 flush_para()
                 flush_quote()
-                depth = min(len(m.group(1)) // 3, 3)
-                content = m.group(3)
-                bullet = content if m.group(2)[0].isdigit() else "• " + content
+                depth = min(len(m.group(1)) // 2, 3)
+                marker, content = m.group(2), m.group(3)
+                bullet = f"{marker} {content}" if marker[0].isdigit() else "• " + content
                 story.append(Paragraph(inline(bullet), list_style(depth)))
             else:
                 flush_quote()
@@ -406,7 +410,8 @@ def build_pdf(files, out_pdf, title, author, note, paper="a4", merged_md=None):
                 )
             )
         st.append(PageBreak())
-        st.append(Paragraph("目录", S["H1"]))
+        toc_head = ParagraphStyle("TocHeading", parent=S["H1"])
+        st.append(Paragraph("目录", toc_head))
         if toc_entries:
             rows = [
                 [

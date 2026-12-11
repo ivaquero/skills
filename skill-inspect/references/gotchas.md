@@ -123,6 +123,12 @@ result that does not make sense; add a line as soon as a new one shows up.
   `except` clauses, which no formatter rewrites. A bare `# fmt: skip` is the
   other way out, but it stops protecting the line the moment the comment is
   lost, and prose after the directive silently disables it.
+- `except-clause-compat` turns that house rule into a gate finding: the
+  paren-less form always reports, and the tuple form reports only when the
+  nearest `ruff` config resolves to a target that rewrites it, so the check
+  stays quiet where the parentheses are safe. `except (A, B) as e:` is exempt
+  because the formatter leaves it alone, and the scan is token-based, so the
+  pattern quoted in prose or a string literal is not mistaken for code.
 - **`ruff format` reaches into `.md` code fences, and in a CRLF package that
   is a line-ending bug wearing a formatting costume.** Fences marked
   `python` / `py` get formatted; those marked `text` or left bare do not.

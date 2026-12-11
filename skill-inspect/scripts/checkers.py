@@ -10,6 +10,7 @@ To extend: add a function here and register it in `CHECKERS`; the engine needs n
 from __future__ import annotations
 
 import ast
+import io
 import json
 import os
 import re
@@ -17,6 +18,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import tokenize
 import zlib
 from collections.abc import Callable
 from functools import cache
@@ -740,6 +742,209 @@ def self_size_claim(path: Path) -> list[str]:
     return found
 
 
+# --------------------------------------------------------------------------- #
+# A multi-exception `except` clause must survive a formatter and an old runtime
+# --------------------------------------------------------------------------- #
+
+# Both shapes below turned up in this repo on 2026-12-11: `article-scrape/scripts/pdf.py`
+# carried `except OSError, ValueError:` -- valid on 3.14+ only -- because `ruff format` had
+# stripped the parentheses off a tuple clause, and every later re-format restored the
+# breakage. references/gotchas.md records the mechanism and the fix; this checker enforces it.
+_EXCEPT_BARE_RE = re.compile(
+    r"^[ \t]*except\*?[ \t]+[A-Za-z_][\w.]*(?:[ \t]*,[ \t]*[A-Za-z_][\w.]+)+[ \t]*:",
+    re.MULTILINE,
+)
+_TARGET_VERSION_RE = re.compile(
+    r"""^[ \t]*target-version[ \t]*=[ \t]*["']py(\d{1,3})["']""", re.MULTILINE
+)
+_REQUIRES_PYTHON_RE = re.compile(
+    r"""^[ \t]*requires-python[ \t]*=[ \t]*["'][^"']*?(\d+)\.(\d{1,2})""", re.MULTILINE
+)
+_PY_FENCE_RE = re.compile(
+    r"^[ \t]{0,3}```(?:python3|python|py)[ \t]*\n(.*?)^[ \t]{0,3}```",
+    re.DOTALL | re.MULTILINE,
+)
+# From this ruff target-version up, PEP 758 makes the parentheses optional and the
+# formatter removes them. Below it a tuple clause is stable, and only the already
+# paren-less form is a problem -- it is what the rewrite produces, so it needs the
+# newer interpreter no matter which formatter touched the file.
+_PEP_758_TARGET = 314
+_PEP_758_VERSION = "3.14"
+
+
+def _ruff_strips_except_parens(package: Path) -> bool:
+    """Would `ruff format` drop the parentheses of `except (A, B):` in this package?
+
+    Ruff takes its effective `target-version` from the nearest ancestor config, which is the
+    same file the gate's `ruff format` step resolves when it runs from the repository root.
+    A `pyproject.toml` with no `[tool.ruff]` table is not a ruff config at all, so the search
+    continues upward; one that exists but pins nothing settles the question at "no rewrite".
+    """
+    for directory in (package, *package.parents):
+        for name in ("ruff.toml", ".ruff.toml", "pyproject.toml"):
+            candidate = directory / name
+            if not candidate.is_file():
+                continue
+            try:
+                text = candidate.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if name == "pyproject.toml" and "[tool.ruff]" not in text:
+                continue
+            pinned = _TARGET_VERSION_RE.search(text)
+            if pinned:
+                return int(pinned.group(1)) >= _PEP_758_TARGET
+            floor = _REQUIRES_PYTHON_RE.search(text)  # ruff infers a target from it
+            if floor:
+                return (
+                    int(f"{floor.group(1)}{int(floor.group(2)):02d}") >= _PEP_758_TARGET
+                )
+            return False
+    return False
+
+
+def _parenless_lines(code: str) -> list[tuple[int, str]]:
+    """Statement-level `except A, B:` clauses, with comments and strings excluded.
+
+    The form is a syntax error below 3.14, so an AST cannot see it on the gate's own
+    interpreter. Tokens give the line numbers without needing the code to parse, and they
+    skip the fixture strings and prose samples that spell the pattern out to explain it.
+    """
+    lines = code.splitlines()
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(code).readline))
+    except Exception:  # noqa: BLE001 -- a fenced fragment is expected to be unlexable here
+        # A fragment (a fence holding the body of a function, say) will not tokenize.
+        # Fall back to a line scan: in a python fence the pattern is meant to be copied
+        # out and run, so flagging an illustrative copy costs little.
+        return [
+            (number, line.strip())
+            for number, line in enumerate(lines, 1)
+            if _EXCEPT_BARE_RE.match(line)
+        ]
+    ignorable = {
+        tokenize.NL,
+        tokenize.COMMENT,
+        tokenize.INDENT,
+        tokenize.DEDENT,
+        tokenize.ENCODING,
+    }
+    starts = {tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING}
+    found: list[tuple[int, str]] = []
+    for position, token in enumerate(tokens):
+        if token.type != tokenize.NAME or token.string != "except":
+            continue
+        previous = next(
+            (
+                item
+                for item in reversed(tokens[:position])
+                if item.type not in ignorable
+            ),
+            None,
+        )
+        if previous is not None and previous.type not in starts:
+            continue  # not a clause head
+        depth = 0
+        comma = False
+        for follower in tokens[position + 1 :]:
+            if follower.type == tokenize.NEWLINE:
+                break
+            if follower.type in (tokenize.NL, tokenize.COMMENT):
+                continue
+            if (
+                follower.type == tokenize.NAME
+                and depth == 0
+                and follower.string == "as"
+            ):
+                break  # bound clauses are not rewritten, so there is nothing to flag
+            if follower.type != tokenize.OP:
+                continue
+            if follower.string in "([{":
+                depth += 1
+            elif follower.string in ")]}":
+                depth -= 1
+            elif follower.string == "," and depth == 0:
+                comma = True
+            elif follower.string == ":" and depth == 0:
+                break
+        if comma:
+            found.append((token.start[0], lines[token.start[0] - 1].strip()))
+    return found
+
+
+def except_clause_compat(path: Path) -> list[str]:
+    """Every multi-exception `except` clause stays valid once it leaves this repository.
+
+    `python-syntax` compiles a whole `.py` file and `script-stdlib-only` reads its imports,
+    so the shape this rule is about slips past both: a tuple clause compiles happily right
+    here, and what the formatter turns it into only compiles on a newer Python than the one
+    that produced it. Fenced templates count as sources, because a fenced block is code a
+    reader saves as `.py` -- and on 2026-12-11 `docs-summarize` moved its scripts into
+    fences, out of `ruff format`'s reach (`[tool.ruff.format] exclude = ["*.md"]`) and out
+    of every guard a formatter would otherwise have caught.
+    """
+    if path.name != "SKILL.md":
+        return []
+    root = path.parent
+    rewritten = _ruff_strips_except_parens(root)
+    sources: list[tuple[str, str, int, str]] = []
+
+    scripts_dir = root / "scripts"
+    if scripts_dir.is_dir():
+        for file in sorted(p for p in scripts_dir.rglob("*.py") if p.is_file()):
+            if any(part in SKIP_DIRS for part in file.parts):
+                continue
+            code, problems = _read_text(file)
+            if not problems:
+                sources.append((file.relative_to(root).as_posix(), code, 0, ""))
+
+    documents = [path] if path.is_file() else []
+    references_dir = root / "references"
+    if references_dir.is_dir():
+        documents += sorted(references_dir.glob("*.md"))
+    for document in documents:
+        text, problems = _read_text(document)
+        if problems:
+            continue
+        rel = document.relative_to(root).as_posix()
+        for fence in _PY_FENCE_RE.finditer(text):
+            offset = text[: fence.start(1)].count("\n")
+            sources.append((rel, fence.group(1), offset, " in a python fence"))
+
+    found: list[str] = []
+    for rel, code, offset, where in sources:
+        lines = code.splitlines()
+        for lineno, clause in _parenless_lines(code):
+            found.append(
+                f"{rel}:{offset + lineno} writes `{clause}`{where}; the paren-less form is "
+                f"Python {_PEP_758_VERSION}+ syntax (PEP 758), so older interpreters reject "
+                "it -- give each exception its own `except` clause"
+            )
+        if not rewritten:
+            continue
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            continue
+        except ValueError:  # a NUL byte in a fragment compiles to no AST
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ExceptHandler):
+                continue
+            # A bound clause keeps its parentheses: only a tuple that stands alone can be
+            # rewritten, so `except (A, B) as exc:` is stable by design.
+            if node.name is not None or not isinstance(node.type, ast.Tuple):
+                continue
+            clause = lines[node.lineno - 1].strip() if node.lineno <= len(lines) else ""
+            found.append(
+                f"{rel}:{offset + node.lineno} writes `{clause}`{where}; the repository's ruff "
+                f"target-version lets `ruff format` strip the parentheses, and the result is "
+                f"Python {_PEP_758_VERSION}+ syntax -- give each exception its own `except` "
+                "clause, which no formatter rewrites"
+            )
+    return found
+
+
 CHECKERS: dict[str, Checker] = {
     "python-syntax": python_syntax,
     "json-parse": json_parse,
@@ -755,6 +960,7 @@ CHECKERS: dict[str, Checker] = {
     "no-tool-versions": no_tool_versions,
     "package-index": package_index,
     "self-size-claim": self_size_claim,
+    "except-clause-compat": except_clause_compat,
 }
 
 
@@ -1221,6 +1427,84 @@ def self_check() -> int:
         _check(
             bare_audit == [],
             "a registered entry with a failure primitive passes in audit mode",
+            results,
+        )
+
+        # except 子句的两条判据各带正反两面：脆弱形态只在仓库当前的 ruff target-version
+        # 下会被改写，无括号形态在任何配置下都是 3.14+ 语法，所以两边都得留在盘上验。
+        (work / "pyproject.toml").write_text(
+            '[tool.ruff]\ntarget-version = "py314"\n', encoding="utf-8"
+        )
+        legacy = work / "py313"
+        legacy.mkdir()
+        (legacy / "pyproject.toml").write_text(
+            '[tool.ruff]\ntarget-version = "py313"\n', encoding="utf-8"
+        )
+        for name, clause in (
+            ("tuple-pack", "except (OSError, ValueError):"),
+            ("bare-pack-758", "except OSError, ValueError:"),
+        ):
+            pack = legacy / name
+            (pack / "scripts").mkdir(parents=True)
+            (pack / "SKILL.md").write_text(
+                f"---\nname: {name}\ndescription: d\n---\n\n# X\n", encoding="utf-8"
+            )
+            (pack / "scripts" / "clause.py").write_text(
+                f"try:\n    x = 1\n{clause}\n    pass\n", encoding="utf-8"
+            )
+        _check(
+            except_clause_compat(legacy / "tuple-pack" / "SKILL.md") == [],
+            "a tuple clause passes while the formatter still keeps its parentheses",
+            results,
+        )
+        _check(
+            any(
+                "clause.py:3" in item
+                for item in except_clause_compat(legacy / "bare-pack-758" / "SKILL.md")
+            ),
+            "the paren-less form is flagged even below the rewriting target",
+            results,
+        )
+
+        modern = work / "modern-pack"
+        (modern / "scripts").mkdir(parents=True)
+        (modern / "references").mkdir()
+        (modern / "SKILL.md").write_text(
+            "---\nname: modern-pack\ndescription: d\n---\n\n# X\n\n"
+            "```text\nexcept (TypeError, ValueError):\n```\n",
+            encoding="utf-8",
+        )
+        (modern / "references" / "flow.md").write_text(
+            "# Flow\n\n```python\ntry:\n    x = 1\n"
+            "except (TypeError, ValueError):\n    pass\n```\n",
+            encoding="utf-8",
+        )
+        (modern / "scripts" / "bound.py").write_text(
+            "try:\n    x = 1\nexcept (TypeError, ValueError) as exc:\n    print(exc)\n",
+            encoding="utf-8",
+        )
+        (modern / "scripts" / "quoted.py").write_text(
+            'SAMPLE = """\nexcept OSError, ValueError:\n"""\n', encoding="utf-8"
+        )
+        clause_hits = except_clause_compat(modern / "SKILL.md")
+        _check(
+            any("flow.md:6" in item for item in clause_hits),
+            "a tuple clause inside a python fence is flagged at the fence's real line",
+            results,
+        )
+        _check(
+            not any("bound.py" in item for item in clause_hits),
+            "a clause that binds the exception is not rewritten, so it passes",
+            results,
+        )
+        _check(
+            not any("quoted.py" in item for item in clause_hits),
+            "the pattern inside a string literal is not an `except` clause",
+            results,
+        )
+        _check(
+            len(clause_hits) == 1,
+            f"a `text` fence is prose, not code ({'; '.join(clause_hits)})",
             results,
         )
 

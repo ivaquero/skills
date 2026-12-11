@@ -93,6 +93,20 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 不是润色助手：铁律是「文档里每个数字都要用命令现取」「大段正文零手敲」「改完三重校验」。第一条会先问语言方向（保持原语言 / 全量中文化 / 混合），再按读者分层——README 只留用户向内容，工程细节下沉。第二条用 `split_doc.py` 按标题边界切分、重编章节与锚点，先做守恒校验再落盘，原文件名保留为重定向占位。第三条会实际跑测试和 `grep` 取权威值；实测抓出过「文档写 118、实际 145」和「称六套件无需 Qt、实际 clipboard 导入 PySide6」。
 
+### docs-summarize
+
+触发词：*论文总结、章节总结、知识点总结、读书笔记、按章节整理、文档精读、docx 总结、分章 md、合并 markdown、导出 PDF、总结转pdf、learning notes、summarize chapters。*
+
+```text
+把这几卷 docx 按章做成知识点总结，缺的部分如实标注不要编。
+```
+
+```text
+把已经写好的分章 md 按顺序合并，导出带封面和目录书签的 PDF。
+```
+
+先侦察再读：`--peek 3` 打印每卷首尾三段，用来确认分卷覆盖范围和**断档**——相邻卷不在同一章衔接时，对应总结必须在开头写明缺失范围，重建内容要注明依据。核心节奏是「读完一章立刻写一章 md」，全书读完再写必然丢细节。两个重活脚本依赖 python-docx / reportlab / fonttools，按仓库「`scripts/*.py` 只用标准库」的规矩以完整模板形式放在 `references/`，落地成 .py 才能跑；PDF 的侧边书签另需 pymupdf，没装会照常出文件并打印一行提示。
+
 ### media-merge
 
 触发词：*合并视频、拼接视频、合并音频、拼接音频、音乐合并、转mp3合并、分组合并、按区间合并、ffmpeg 合并、concat、merge video、merge audio、join、帧率不一致、分辨率不一致、采样率不一致、音轨合并、提取音轨合并。*
@@ -344,6 +358,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 工具         | [`png2julia`](#png2julia)                 | 对照原图把遗留 PNG 复刻成 Makie 脚本       | [设计](docs/design.md#png2julia)         |
 | 工具         | [`py2julia`](#py2julia)                   | Python 科学计算逐章迁到 Julia 并加契约测试 | [设计](docs/design.md#py2julia)          |
 | 文档         | [`docs-enhance`](#docs-enhance)           | 文档核事实、按读者分层、程序化拆分重组     | [设计](docs/design.md#docs-enhance)      |
+| 文档         | [`docs-summarize`](#docs-summarize)       | 长文档按章总结成 md，合并导出中文 PDF      | [设计](docs/design.md#docs-summarize)    |
 | 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)        |
 | 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#project-tex)       |
 | 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译               | [设计](docs/design.md#project-typ)       |

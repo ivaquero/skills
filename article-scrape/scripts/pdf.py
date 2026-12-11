@@ -237,7 +237,9 @@ def _meta_of(md):
         return {}
     try:
         data = json.loads(meta_path.read_text(encoding="utf-8"))
-    except OSError, ValueError:
+    except OSError:  # 元数据读不到就当没有，不阻塞出图
+        return {}
+    except ValueError:  # JSON 坏了同理（json.JSONDecodeError 是它的子类）
         return {}
     return data if isinstance(data, dict) else {}
 

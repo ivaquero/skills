@@ -53,34 +53,6 @@ flowchart TD
     I --> K["6 Re-audit read-only and report both exit codes"]
 ```
 
-### docs-enhance
-
-Turn documentation work into a workflow with authoritative facts, a conservation check and explicit acceptance criteria, rather than prose polishing by feel. Two failures drive the design: numbers in docs drift away from the code, and every reader gets squeezed into the same file. The first is solved by "every number comes from a command"; the second by "one reader class per document".
-
-The flow has eight fixed steps: survey → ask direction once → verify facts against code/tests → assign readers → restructure programmatically → repair backlinks → run three checks → deliver. Directional questions (language, whether to split, along which axis) are asked once at the start; everything else is resolved by reading files.
-
-```mermaid
-flowchart TD
-    A["1 Survey: Glob + Read + wc -l"] --> B["2 Ask direction once: language / split boundary"]
-    B --> C["3 Verify facts: tests and grep give authoritative values"]
-    C --> D["4 Assign readers: README / design / development"]
-    D --> E["5 Restructure: split_doc.py, dry-run first"]
-    E --> F["6 Repair backlinks: check_docs.py on links and anchors"]
-    F --> G["7 Three checks: links / tests / lint all green"]
-    G --> H["8 Deliver: present_files + fact-correction list"]
-```
-
-Two scripts split deterministic and defensive work:
-
-| Script                  | Responsibility                                                                                             | Exit codes                                             |
-| :---------------------- | :--------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
-| `scripts/check_docs.py` | link targets exist, anchors match heading slugs, numbering continuous, fences paired, no duplicate anchors | 0 clean / 1 findings / 2 read failure                  |
-| `scripts/split_doc.py`  | split at **whole heading lines**, renumber sections and anchors, conservation check, write redirect stub   | 0 success / 1 bad plan or failed check / 2 usage error |
-
-The conservation check is the fuse: each split boundary must occur exactly once in the source, slices must abut with no gaps or overlaps, and any violation aborts before a single file is written. The renumber map applies to headings, Contents labels and `#N-...` anchors together, so changing a section number cannot silently break a link.
-
-Three real failures are recorded in `references/gotchas.md`: stale test counts (118 vs 145), a fixed `expectedFailure` still labelled as open, and a "Qt-free suites" claim invalidated by a new top-level import. Together they justify the iron rule that every number in the docs must be recomputed from a command.
-
 ### media-merge
 
 Stitch several videos or audio files into one or several groups with ffmpeg, and make "should this be re-encoded, and which parts" a decidable question.
@@ -347,6 +319,65 @@ flowchart TD
     E -->|yes| F["5 Update document references and CI"]
     F --> G["6 Delete the Python originals with authorisation, never commit"]
 ```
+
+## Docs
+
+### docs-enhance
+
+Turn documentation work into a workflow with authoritative facts, a conservation check and explicit acceptance criteria, rather than prose polishing by feel. Two failures drive the design: numbers in docs drift away from the code, and every reader gets squeezed into the same file. The first is solved by "every number comes from a command"; the second by "one reader class per document".
+
+The flow has eight fixed steps: survey → ask direction once → verify facts against code/tests → assign readers → restructure programmatically → repair backlinks → run three checks → deliver. Directional questions (language, whether to split, along which axis) are asked once at the start; everything else is resolved by reading files.
+
+```mermaid
+flowchart TD
+    A["1 Survey: Glob + Read + wc -l"] --> B["2 Ask direction once: language / split boundary"]
+    B --> C["3 Verify facts: tests and grep give authoritative values"]
+    C --> D["4 Assign readers: README / design / development"]
+    D --> E["5 Restructure: split_doc.py, dry-run first"]
+    E --> F["6 Repair backlinks: check_docs.py on links and anchors"]
+    F --> G["7 Three checks: links / tests / lint all green"]
+    G --> H["8 Deliver: present_files + fact-correction list"]
+```
+
+Two scripts split deterministic and defensive work:
+
+| Script                  | Responsibility                                                                                             | Exit codes                                             |
+| :---------------------- | :--------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
+| `scripts/check_docs.py` | link targets exist, anchors match heading slugs, numbering continuous, fences paired, no duplicate anchors | 0 clean / 1 findings / 2 read failure                  |
+| `scripts/split_doc.py`  | split at **whole heading lines**, renumber sections and anchors, conservation check, write redirect stub   | 0 success / 1 bad plan or failed check / 2 usage error |
+
+The conservation check is the fuse: each split boundary must occur exactly once in the source, slices must abut with no gaps or overlaps, and any violation aborts before a single file is written. The renumber map applies to headings, Contents labels and `#N-...` anchors together, so changing a section number cannot silently break a link.
+
+Three real failures are recorded in `references/gotchas.md`: stale test counts (118 vs 145), a fixed `expectedFailure` still labelled as open, and a "Qt-free suites" claim invalidated by a new top-level import. Together they justify the iron rule that every number in the docs must be recomputed from a command.
+
+### docs-summarize
+
+Turns a book-length docx — often split across several volumes — into per-chapter study notes in markdown, with an optional merged Chinese PDF. Two real problems shape the flow: reading the whole book into context loses detail and blows the window, and multi-volume books routinely have gaps that a model is tempted to paper over. The answers are "read a chapter, write a chapter" and "gaps must be stated explicitly".
+
+The flow has six fixed steps: inventory volumes and gaps → convert to marked-up text → locate chapter line ranges → read and write chapter by chapter → optionally merge into a PDF → delivery checks.
+
+```mermaid
+flowchart TD
+    A["1 Inventory: Glob + --peek 3 on each volume"] --> B["2 Convert: docx to ##<H1> marked text"]
+    B --> C["3 Boundaries: --index lists H1/H2 line ranges"]
+    C --> D["4 Chapters: read at most 200 lines, write, then read on"]
+    D --> E{"5 Does the user want a PDF"}
+    E -->|yes| F["md_to_pdf: two passes + bookmarks"]
+    E -->|no| G["6 Deliver: present_files per-chapter md"]
+    F --> G
+    G --> H["Check: gaps noted, TOC page non-empty, page count above 0"]
+```
+
+| Resource                            | Responsibility                                                                                                                                    | Why it lives there                           |
+| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------- |
+| `references/docx-to-marked-text.md` | Full template: docx to marked-up text, globs and directories, flattened tables, `--peek` recon, text boxes, nested tables, notes, maths, comments | needs python-docx, so not `scripts/`         |
+| `references/md-to-pdf.md`           | Full template: merged PDF with cover, TOC, bookmarks, font probing, plus seven pitfalls                                                           | needs reportlab and fontTools, same reason   |
+| `references/summary-structure.md`   | Structure, naming and fidelity rules for each chapter file                                                                                        | writing rules, nothing to execute            |
+| `scripts/selfcheck.py`              | Static checks: pointers, fence languages, template compiles, CLI contract, dependency list                                                        | standard library only, so `scripts/` is fine |
+
+Interfaces drift most easily between template and prose: a flag documented in the body that argparse never declares makes a copied command fail. `selfcheck.py` therefore extracts the `add_argument(...)` set from the python fences in `references/` and compares it against every long flag in the body; in the other direction it verifies that third-party imports inside the templates are all listed in an install line (the first run caught `pymupdf` missing). The script also builds a deliberately broken copy of itself to prove the rules can go red.
+
+Both templates were calibrated by actually running them rather than by reading them. The first landing run of 52 assertions exposed three defects: `--index` printed list offsets instead of physical line numbers in the written file, a missing input died as a bare `PackageNotFoundError`, and ordered-list numbers vanished from the PDF. The book-scale stress pass then surfaced five shapes that disappear silently — sidebars inside floating text boxes, tables nested inside a cell, footnotes and endnotes parked in their own part, inline OMML maths under `m:t`, and review comments in `word/comments.xml` — none of which `Paragraph.text` or `Cell.text` can reach, so the template now extracts all five behind `[公式]`, `[框]`, `[嵌套表: …]`, `[脚注 n]` and `[批注 n]` markers: maths is only linearised rather than re-typeset, and comments are labelled as somebody else's words, so neither may be copied back out as if it were the source text. `selfcheck.py` carries a contract for each of these fixes: an entry proves the current shape holds and that reverting to the old one is caught, which means fence code and guard strings have to move together.
 
 ## Project conventions
 

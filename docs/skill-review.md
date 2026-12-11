@@ -103,3 +103,156 @@
 - 收尾门禁（11:21 实测）：排除 `article-scrape` 的 14 个包「审计 + 包自检」退出码 0
   （Python 42 / Markdown 54 / JSON 7，共 111 个文件全过）；`parity_check` 0 失败、
   `tablecheck` 0、`eolcheck` 0；`skill-inspect` self_check 41/41（基线 `2f1f7d6` 为 32/32）。
+
+## 2026-12-11 轮续（docs-summarize 修复与第 16 包登记）
+
+范围经批准：A1 选路线 1（脚本移进 `references/` 的 python 围栏），修 A 档硬规则失败、
+B 档正文与代码不一致、C 档登记缺口；D 档三项未批准，未动。
+
+- **路线 1 落地**：`docx_to_marked_text.py`（158 行）与 `md_to_pdf.py`（476 行）原样搬进
+  `references/docx-to-marked-text.md`、`references/md-to-pdf.md` 并标注为完整模板，
+  `scripts/` 只剩纯标准库自检。搬出 `scripts/` 后引擎的 `script_stdlib_only` 看不见这段代码，
+  所以自检改从围栏抽代码做三件事：`compile()` 验模板可还原、抽 `add_argument` 与正文长开关
+  逐一对账、抽第三方 import 与 `pip install` 行对账。做法沿用 `py2julia` 的先例。
+- **A 档清零**：补 `**技能类型**` 声明；两处围栏补 `bash`（MD040）；两个脚本的 ruff 16 项与
+  format 归零（UP009×2 / I001 / PIE810 / PERF102 自动修，E702 拆行，E741 改名，BLE001 按仓库
+  既有先例加 `# noqa: BLE001` 并写明理由）。
+- **B 档**：安装行补 `pymupdf`，并把「没装也出 PDF、只是没有侧边书签」写进正文与模板文档。
+  原先正文只在特性列表里宣称书签由 PyMuPDF 写入，而脚本缺库时仅打印一行提示就返回。
+- **C 档登记**：README 目录新增 `docs-summarize` 行（分组 `文档`，紧跟 `docs-enhance`）与
+  「调用 skill」小节；`docs/design.md` 增设 `## 文档` 组（把 `docs-enhance` 从 `## 工具` 移入）
+  并补 `### docs-summarize`，`docs/design.en.md` 同步 `## Docs`；正文里五条「改脚本勿回退的坑」
+  迁入 `references/md-to-pdf.md`。
+- **本包首个自检入口**：`scripts/selfcheck.py`（211 行，只用标准库）。首跑抓出 7 项真实缺陷，
+  与审查报告的 A/B 档逐条对应。三条反例证明它真的会红：摘掉 `pymupdf` 安装行报未声明；正文捏
+  一个 `--peek-ghost` 报 argparse 里没有该开关；脚本自带写坏的临时副本自证指针与类型检查有效。
+- **更正上一轮的归因**：`article-scrape/scripts/pdf.py:240` 的无效语法不是有人反复回存，而是
+  `ruff format` 在 `target-version = "py314"` 下按 PEP 758 主动删掉 `except (A, B):` 的括号，
+  本机 CPython 3.13 不接受——正是 `skill-inspect/references/gotchas.md` 记过的坑。按该文档的
+  解法拆成两个 `except` 子句后，格式化与编译同时通过；此前四轮「刚修好又变回去」由此解释。
+- 收尾门禁（12:21 实测）：16 个包「审计 + 包自检」退出码 0（Python 51 / Markdown 62 / JSON 8，
+  共 129 文件）；不带 `--run-selfchecks` 同为 0；`parity_check` 0 失败（101 个共享定义逐字节
+  一致）；`tablecheck`、`eolcheck`、`rumdl check docs` 全 0；引擎 `checkers.py` 自检 41/41。
+- 遗留：本包两个模板脚本仍无任何成功运行证据——python-docx / reportlab / fontTools / pymupdf
+  在本机均未安装，静态绿灯不等于跑过。依赖清单完整性的机器检查（import 名 ↔ 发行名映射）
+  尚未立项。
+
+## 2026-12-11 轮续（把 PEP 758 的坑做成引擎检查）
+
+范围经批准：新增包级检查器 `except-clause-compat`，把上一轮记过的「`ruff format` 删掉
+`except (A, B):` 括号」从文档提醒变成门禁。
+
+- **判据来自实测**：ruff 0.17.7 七形态——`except (A, B):` 与 `except* (A, B):` 在 `py314` 下被删括号，
+  `--target-version py313` 与 `--isolated` 保留；`except (A, B) as e:` 不动；带尾逗号的形态展开成多行
+  但保留括号。故括号形态只在「最近的 ruff 配置会改写它」时报；配置按从包目录向上查找建模——
+  临时文件在仓库目录内跑照样被删括号，说明 ruff 的有效配置取自运行目录而非文件自身位置。
+- **扫描面**：`scripts/**/*.py` 加 `SKILL.md` 与 `references/*.md` 的 python 围栏（代码搬进围栏后正是
+  盲区），围栏命中用 offset 还原真实行号；无括号形态任何配置都报。判定走 tokenize，字符串与注释里
+  的字样不算代码。全仓按 AST 口径 fragile 形态为 0，纯文本口径另有 5 处命中，全在字符串或正文里，
+  实跑确认不报——检查器没有把 5 处散文当成缺陷。
+- **自检 +6 条**（41/41 → 47/47），其中一条是反向断言：同一段 `except (A, B):` 写进 `text` 围栏不扫，
+  命中总数仍为 1。
+- **自噬已排除**：新代码原先自己写着两处 `except (A, B):`，正是它要抓的形态，已拆成独立子句——
+  引擎改坏会先红在自己身上。`checkers.py` 由 1236 行增至 1519 行，`file-types.json` 的
+  `package_checks` 增至 9 条。
+- **因果证据**（全程在仓库外的临时目录，不碰工作树）：`git show HEAD:article-scrape/scripts/pdf.py`
+  报 1 处 `scripts/pdf.py:240` 的无括号形态；把括号还原后先报「target-version 会让格式化删括号」，
+  再跑一次 `ruff format` 括号确实被删、改报无括号形态；工作树的修复版本前后皆 0 命中且格式稳定。
+- 引擎的 checker id 在任何 md 里都没有清单，本轮无需同步 `SKILL.md` 与设计文档的规则列表；
+  只在 `skill-inspect/references/gotchas.md` 补一条说明该坑现由引擎强制。
+- 收尾门禁：`ruff format --check` / `ruff check --no-fix --no-fix-only` / `ty check` 全 0；16 包
+  「审计 + 包自检」带与不带 `--run-selfchecks` 均为 0（仍为 129 文件：Python 51 / Markdown 62 /
+  JSON 8）；安装副本 `checkers.py` 与 `file-types.json` 的 sha256 与仓库全等，安装位置
+  self_check 同为 47/47。
+
+## 2026-12-11 轮续（两个模板首次真跑，修掉跑出来的三处）
+
+补上一轮遗留的「模板脚本无运行证据」：python-docx 1.2.0 / reportlab 5.1.3 / fonttools 4.69.1 /
+pymupdf 2.2 在运行环境里本来就装着（先前记的「未安装」是拿另一个解释器探的），所以没装依赖，
+把两个围栏原样落地到仓库外的临时目录直接跑。样本是两卷 docx（Title / H1 / H2 / H3、List Bullet
+与 List Number、Source Code 段、5 行与 60 行两张表、合并单元格）加三章 md（带 BOM、CRLF、引用块、
+有序与无序嵌套、表格、`SUBS` 全表字符、一个目标字体里没有的 U+1F71B），成品再用 PyMuPDF 反读校验。
+
+- **正文的说法站得住**：`--peek` 不落盘、默认压成 `<<CODE>>`、每张表各取前 50 行（两块分别是 5 与
+  50 行，不是全局 50）、合并单元格去重、不给 `--out` 时逐卷写 `.txt`；PDF 侧封面三要素、目录页码
+  与真实页**逐条相等**（两轮收敛有效）、每条书签都落在自己的标题页上、缺字形日志格式与文档写的一致、
+  `--paper letter` 生效、传目录按文件名排序、屏蔽 pymupdf 后照样出 PDF 且**无书签**——「没装也能出」
+  此前只是代码分支，这次真跑出来了；两个脚本缺依赖时都打印安装命令后干净退出。
+- **F1 `--index` 的行号对不上它自己写出的文件**，而第 3 步定位章界全靠它：旧写法枚举的是 `per_file`
+  列表下标，每条标题串又自带前导换行，join 后每个标题多占一行。实测单卷打印 2/5/10、实际 3/7/14；
+  合并模式打印 2/5/10、实际 5/9/16，**第二卷打印仍是 2/5/10、实际在 29/33/40**，照打印号去切
+  merged.txt 会切进上一卷。改为枚举写出文本的物理行，并把 `===== FILE:` 分卷界一并列出；顺带删掉
+  没人使用的 `lineno` / `marks` 记账，打印的行数也改成真实行数。
+- **F2 输入文件不存在时抛裸 traceback**：`expand_inputs` 不校验存在性，`typo-volume.docx` 一路走到
+  `Document()` 才炸 `PackageNotFoundError`。补一条存在性检查，报「找不到输入: 名」，不留半成品。
+- **F3 有序列表的编号在 PDF 里整体消失**：`bullet = content if m.group(2)[0].isdigit() else "• " + content`
+  对数字标记只留正文，源文件的 `1.` `2.` 全丢，步骤题分不出先后。改为把标记拼回正文。
+- 两处打磨：「目录」标题原本复用 `H1` 样式，而 `afterFlowable` 按样式名收书签，于是目录页把自己
+  写进了目录表和书签树，改用独立的 `TocHeading`；缩进档位由三个空格一档改成两个空格一档，md 的
+  常见写法正是两空格嵌套（实测 69.9 → 83.9 → 97.9 三层）。坑清单因此由五条增至七条，
+  `SKILL.md` 两处引用与 `docs/design.md`、`docs/design.en.md` 的表同步，en 表块重排后列宽一致。
+- **自检加五条契约锁**：`scripts/selfcheck.py`（211 → 262 行）新增 `CONTRACTS`——真实行号、缺输入
+  提示、编号保留、两空格档位、目录样式，每条都自带反证：把围栏改回出问题的旧写法，自检必须报红。
+  本轮 22 项实跑断言全过（唯一一次 FAIL 是我把「第二卷起始行」的阈值写高了两行，非代码问题）。
+- 本包现状：`SKILL.md` 85 行 6883 B、`references/docx-to-marked-text.md` 188 行 7370 B、
+  `references/md-to-pdf.md` 519 行 18023 B、`scripts/selfcheck.py` 262 行 9283 B，全部 LF。
+- 收尾门禁：16 包「审计 + 包自检」带与不带 `--run-selfchecks` 均为 0（仍是 129 文件），本包自检
+  0 failure，引擎 self_check 仍 47/47；`ruff format --check` / `ruff check --no-fix --no-fix-only` /
+  `ty check` 全 0；`rumdl check docs docs-summarize README.md` 0；`tablecheck` 四个文件全对齐；
+  `eolcheck` 0（173 文件 CRLF=42 LF=128 NONE=3）；35 条相对链接无断链。`docs-summarize` 没装进
+  `C:\Users\msain\DoubaoWork\skills`，故无安装副本需要同步。
+- 仍未覆盖：`repeatRows=1` 的跨页表头（样本表太短没触发）、几百页真实图书与「页眉被误标成 H2」的
+  形态；本轮与前几轮的改动一并仍未提交。
+
+## 2026-12-11 轮续（图书规模压测，以及三类静默丢失）
+
+- 用户批准压两处未覆盖形态。**跨页表头**：140 行表渲染成 7 页，表体占第 3–6 页，四页顶部都重现表头；
+  把围栏里 `repeatRows=1` 改成 `0` 重跑，续页表头全裸——这条坑拿到因果证据，不是装饰。
+  **图书规模**：40 章合成书出 129 页 PDF，打印目录 320 条页码与真实页码 0 处不符、书签同样全中；
+  4332 段 / 60 表 / 9554 行输出的 docx 转换 2.0s，`--index` 2101 条行号全对，
+  每章重复 28 次的「页眉误标 H2」在 index 里一眼可辨，每表 50 行上限对 60 张表都生效。
+- 压测顺带抓出三类**静默丢失**（F4/F5/F6）：文本框边栏（`w:txbxContent`）、单元格里的内层表、
+  独立 part 里的脚注尾注。机制清楚：`Paragraph.text` 只认段落的直接 run，`Cell.text` 不含内层表，
+  注的正文压根不在 `document.xml` 的 body 里。图书的边栏定理、表内答案小表、脚注补充正是这三类。
+- 用户选甲档：三个形态全补。围栏新增 `flat` / `box_lines` / `note_map` / `note_lines` / `cell_text` /
+  `table_lines` / `nested_lines`，输出前缀为 `[框]`、`[嵌套表: 第r行第c列]`、`[脚注 n]` / `[尾注 n]`
+  （编号按 part 内出现顺序重排，与 Word 的显示同源）；`--peek` 现在报 `表 / 文本框 / 注` 计数并提示
+  段落之外还有内容。`references/docx-to-marked-text.md` 新增「抽取边界」一节，写明图片文字、OMML 公式、
+  批注、页眉页脚仍不抽取；`SKILL.md` 的第 1 步、第 2 步、忠实性红线与资源索引同步。
+- `scripts/selfcheck.py` 契约由 5 条增至 9 条（262 → 290 行），新增四条各自带旧写法反证。
+- **引擎当场逮住我新写的代码**：`note_map` 里的 `except (KeyError, ValueError):` 被
+  `except-clause-compat` 报在 `references/docx-to-marked-text.md:117`。上一轮做的那个检查器，
+  第一个战果是作者自己。已按规则拆成两个 `except` 分支。
+- 复验：压测 13/13、端到端 22/22、三类内容实跑补出、index 2101 条 0 处错位；本包自检 0 failure；
+  16 包带与不带 `--run-selfchecks` 均 exit 0（129 文件）；`ruff format --check` /
+  `ruff check --no-fix --no-fix-only` / `ty check` 全 0；`rumdl` 0；`tablecheck` 四文件对齐
+  （两张表加宽后由 `tablefix --write` 重排）；`eolcheck` 0（173 文件 CRLF=42 LF=128 NONE=3）；
+  35 条相对链接无断链；引擎 self_check 47/47。
+- 本包现状：`SKILL.md` 91 行 7709 B（~2135 token）、`references/docx-to-marked-text.md` 310 行 12722 B、
+  `references/md-to-pdf.md` 519 行未变、`scripts/selfcheck.py` 290 行，全部 LF。
+- 仍未决：批注（`w:commentReference`）与 OMML 公式是否也补进抽取；真实出版 docx 样本仍缺，
+  本轮全部结论建立在合成样本上；本轮与前几轮改动一并未提交。
+
+## 2026-12-11 轮续（把批注与公式也接住）
+
+- 用户回「1. 要」→ 批注与 OMML 公式两类也补进抽取。围栏新增 `math_text` / `formula_lines` / `comment_map` /
+  `comment_lines`，`cell_text` 与 `table_lines` / `nested_lines` 随之带上 `cmts` 形参。
+- 公式走**线性化**而非还原：分式 `(a+b)/(c-d)`、上下标 `x^(2)` / `a_(n)`、`sqrt(2)` 与 `root[3](8)`、
+  `∑(i=1:n)(x)`、`ln(x)`、`(a , b)` 八种形态各自断言，实测八条全中；单元格里的公式同样出得来
+  （`表内公式 | [公式] x^(2)`）。认不出的结构退化为按顺序拼 `m:t`——宁可糙，也不要整条消失。
+- 批注从 `word/comments.xml` 回填成 `[批注 n] 作者: 内容`：编号按 part 内出现顺序（与 Word 同源），
+  单条超 200 字截断加省略号（实测该行 213 字符），空段落的批注不占编号；`--peek` 计数扩为
+  `表 / 文本框 / 注 / 公式 / 批注`。
+- 反向风险同时写进文档：`[公式]` 只有结构没有排版，精确公式仍须回看原件；`[批注 n]` 是审阅者的话，
+  只能当「此处有争议」的线索，**不得写进总结冒充书中论述**。`SKILL.md` 的忠实性红线由一条拆成两条，
+  「抽取边界」改为五种已覆盖、四类仍抽不出（图片文字、嵌入对象、SmartArt、页眉页脚）。
+- `selfcheck.py` 契约 9 → 11 条（290 → 304 行）。F5 的判据串随 `nested_lines` 签名同步改成
+  `nested_lines(block, notes, cmts)`——「改围栏代码必改判据串」这条纪律第一次真的用上。
+- 复验：压测 13/13、三类边界内容 ALL CAPTURED、批注与公式 ALL CAPTURED、端到端 22/22、index 2101 条 0 错位；
+  16 包带与不带 `--run-selfchecks` 均 exit 0（129 文件）；`ruff format --check` / `ruff check --no-fix
+  --no-fix-only` / `ty check` 全 0；`rumdl` 0；`tablecheck` 四文件对齐（两张表加宽后由 `tablefix --write`
+  重排）；`eolcheck` 0（173 文件 CRLF=42 LF=128 NONE=3）；35 条相对链接无断链；引擎 self_check 47/47。
+- 本包现状：`SKILL.md` 94 行 8150 B（~2257 token）、`references/docx-to-marked-text.md` 416 行 17507 B、
+  `references/md-to-pdf.md` 519 行未变、`scripts/selfcheck.py` 304 行，全部 LF；description 仍 255 字符。
+- 仍未决：真实出版 docx 样本——本轮所有结论都出自合成样本，SmartArt 与嵌入对象只写进边界说明、未实测；
+  本轮与前几轮的改动一并仍未提交。
