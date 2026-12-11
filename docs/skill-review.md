@@ -39,3 +39,53 @@
   内容规则（extras 用 `E005` 概括结构），`find_repo_root` 的优先级差异是「装好的副本优先 vs 当前 checkout
   优先」的设计选择，`insert_summary_row` 的签名差异源自两个桶 README 的列标签不同（`Language` vs `Note`）。
   `$Scoop` / `$SCOOP` 的查找已统一，那一条已从台账删除。
+
+## 2026-12-11 轮（基线 HEAD `2f1f7d6`，15 个包）
+
+基线 `2f1f7d6` 上的复测：`verify.py <15 包>` 退出码 0（Python 49 / Markdown 58 / JSON 8）、
+`--run-selfchecks` 15 个包全部退出码 0、`parity_check` 0 失败（101 个共享定义逐字节一致）、
+`tablecheck` 0、`eolcheck` 0。本轮末尾另一会话把 `article-scrape` 提交为 `6c626b4` 之后，
+全量审计转为退出码 1（原因见「留存未决」）；排除该包的 14 个包「审计 + 包自检」仍为 0，
+`tablecheck` 0、`eolcheck` 0（168 个文件）。**仍未做**：触发实测。
+
+这一轮的重点是给 `skill-inspect` 补盲区，四条新规则各自带正反样本，
+引擎 self_check 由 27 条扩到 41 条：
+
+| 规则                     | 补掉什么                                                                                                                           |
+| :----------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| `package_selfcheck` 收紧 | 包内没有 `scripts/` 或没有注册入口时，以前静默返回「无问题」，现在直接报                                                           |
+| `no_tool_versions`       | 正文把 CLI 工具钉成某个版本（`basics.md` 结构·硬规则 5）；运行时现取与「≥ 版本」的最低要求放行，库名不管——那是上游知识不是环境钉死 |
+| `package_index`          | 索引以前只查 `references/`，`scripts/` 与 `assets/` 里的孤儿文件无人管                                                             |
+| `self_size_claim`        | 正文自述的「N 行 / N KB」与文件实际值对账（行数 ±1、KB ±10%）；token 不判，仓内没有 tokenizer                                      |
+
+修掉的内容：
+
+- 正文数字不实：`project-py` 378→387 行；`svg2drawio`「约 430 行 / 25 KB」→「315 行 / 29 KB / ~8.8k token」。
+- 版本号硬规则：`project-py/references/toolchain.md` 去掉 `ty 0.0.78`，改为 `ty --version` 现取。
+- 指针歧义：`scoop-extras-cn` 把桶内文件 `scripts/AppsUtils.psm1` 的写法改成「桶里的文件，不在本包内」。
+- 索引缺口：`article-scrape` 补脚本模块边界说明、`typ2drawio` 补 `assets/` 说明。
+- 跨包重复：`drawio2vsdx` 与 `typ2drawio` 的安装约定段改为「公共约定见 README + 本包特有约束」。
+- `README.md` 补 `png2julia`、`py2julia` 两节与目录两行（这两包 `docs/design.md` 尚无小节，设计列填 `—`，不留悬空锚点）。
+- description 超 300 软门槛：`svg2drawio` 365→253、`png2julia` 323→268、`article-scrape` 436→281，触发分支、「不适用」反例句、主题前缀与 Title Case 两条分支全部保留。
+- 8 个包内遗留的 `scripts/__pycache__` 与 `scripts/.ruff_cache`（12 个目录，`git ls-files` 确认
+  未跟踪）已删除。
+
+仍超 5000 token 软门槛的是 3 个，不是上一轮的 2 个：`project-typ` ~9.0k、`svg2drawio` ~8.8k、
+`project-py` ~6.2k——`svg2drawio` 由两个 drawio 包合并而来并已涨过门槛，上一轮那句「只剩 2 个」对它已失效。
+
+留存未决：
+
+- 本轮期间另一会话在 `article-scrape` 上连续落盘（10:41–11:00）并自行提交为 `9d3ae95` /
+  `6c626b4`：新增 Title Case 与主题抽取，含新脚本 `scripts/topic.py`。它把本节覆盖回旧版一次，
+  已重写。那批新代码自带 6 处门禁告警，属他人改动、未代改：`render.py:91` `SIM905`、
+  `selfcheck.py:276` `SIM300`、`pdf.py:240`/`render.py:166`/`selfcheck.py:203`/`topic.py:534`
+  未格式化、ty 1 条诊断、`references/output.md:23` MD038。所以全量 `verify.py <15 包>` 退出码 1，
+  排除 `article-scrape` 的 14 个包「审计 + 包自检」为退出码 0。
+- 新规则在真实数据上的正反证据：`self_size_claim` 对 HEAD 的 `svg2drawio:315` 报
+  「claims 430 行, the file has 315」与「claims 25.0 KB, the file is 29.5 KB」、对
+  `project-py:382` 报「claims 378 行, the file has 387」；`no_tool_versions` 对 HEAD 的
+  `project-py/references/toolchain.md:178` 报 pins 'ty 0.0.78'。修后 15 个包三条新规则命中 0。
+- `docs/design.md` / `design.en.md` 仍缺 `py2julia`、`png2julia` 两节，超出本轮批准范围。
+- 触发实测（该触发 / 不该触发）两轮都没做：静态自检绿灯不等于它在宿主里被触发并跑过一次。
+- 安装副本 `C:/Users/msain/DoubaoWork/skills/skill-inspect` 与仓库已不同步（本轮改了
+  `checkers.py` 与 `file-types.json`），需另行同步。

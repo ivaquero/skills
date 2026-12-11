@@ -139,7 +139,11 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 抓下来顺手打一份 PDF，我要发给同事看。
 ```
 
-第一条走 X 通道：长文正文在接口 JSON 的 `article.content.blocks` 里，直接抓页面只会拿到一层空壳。第二条加 `--no-images`，文档里的图片保留远端 URL，因此这个目录不能整目录搬走。第三条是探测模式——`000` 是连不上，不是 404；换接口比换工具管用。第四条加 `--pdf`，产物以文章标题命名（`<标题>.md` / `.html` / `.pdf`），PDF 让本机 Chrome 按同一套 CSS 再排一次，版式与阅读版一致。已有存档要补 PDF 走 `pdf` 子命令：只读 md，不重新抓，文件名取一级标题。
+```text
+存档的文件名按主题加个前缀，AI 的、旅行的分得清。
+```
+
+第一条走 X 通道：长文正文在接口 JSON 的 `article.content.blocks` 里，直接抓页面只会拿到一层空壳。第二条加 `--no-images`，文档里的图片保留远端 URL，因此这个目录不能整目录搬走。第三条是探测模式——`000` 是连不上，不是 404；换接口比换工具管用。第四条加 `--pdf`，产物按「主题 - 文章名」命名（`<主题> - <标题>.md` / `.html` / `.pdf`，标题统一 Title Case），主题取自 `AI`、`Life`、`Travel` 这十几档封闭词表，`--topic auto`（默认）按内容打分判定，判不出就不加前缀；PDF 让本机 Chrome 按同一套 CSS 再排一次，版式与阅读版一致。已有存档要补 PDF 走 `pdf` 子命令：只读 md，不重新抓，文件名取一级标题、前缀从 `metadata.json.topic` 或 md 文件名继承。
 
 ### project-py
 
@@ -299,22 +303,52 @@ vsdx 里某个形状不对，定位到规则表再修。
 
 纯 Python 生成 OPC 包，静态校验与反向渲染抽查成对出现，形状几何回归把「改一处、坏一片」挡在交付前。
 
+### png2julia
+
+触发词：*复现图片、对照原图、遗留图、无源图、png 重绘、原图风格、取色、Makie 复刻、GR 风格、图不带箭头、场线太密、按原图重画、images 里的 png。*
+
+```text
+把 images/ 里没有脚本源文件的 PNG 按原图复刻成 Julia(Makie) 脚本，出 SVG 并接进正文。
+```
+
+```text
+这张相平面图轨线太密又没有箭头，照原图的画法改进可读性。
+```
+
+先判原图怎么画的，再决定取数方式：线稿、散点、风格复刻、相平面四类走四条路，色值一律从原图取（`scripts/extract_colors.ps1`），不靠目测。交付前必看像素级差异，渲染成功不等于复刻成立。
+
+### py2julia
+
+触发词：*迁移到 Julia、python 转 julia、逐章移植、双轨仓库、julia 侧契约测试、数值基线对齐、CairoMakie 复刻。*
+
+```text
+把这本教材的 Python 章节逐章迁到 Julia，两侧结果必须对得上。
+```
+
+```text
+给 julia 侧加数值基线契约测试，让 CI 每次都跑。
+```
+
+六步一迁：搭共享包 → 移植脚本 → 数值基线契约 → 视觉 QA → 更新文档引用 → 删旧实现。基线导出脚本的骨架留在 `references/contract-testing.md`，第三方依赖只出现在文档示例里，包内 `scripts/` 仍是纯标准库。
+
 ## 目录
 
-| 分组         | Skill                                     | 一句话                                 | 设计                                     |
-| :----------- | :---------------------------------------- | :------------------------------------- | :--------------------------------------- |
-| 工具         | [`skill-inspect`](#skill-inspect)         | 构建 skill 包，并为其中每个文件设门禁  | [设计](docs/design.md#skill-inspect)     |
-| 工具         | [`docs-enhance`](#docs-enhance)           | 文档核事实、按读者分层、程序化拆分重组 | [设计](docs/design.md#docs-enhance)      |
-| 工具         | [`media-merge`](#media-merge)             | 音视频拼接：先出表再问，按组最省地合并 | [设计](docs/design.md#media-merge)       |
-| 工具         | [`article-scrape`](#article-scrape)       | 网页文章抓成本地存档，先探测再选通道   | [设计](docs/design.md#article-scrape)    |
-| 工具         | [`svg2drawio`](#svg2drawio)               | SVG 转 draw.io，并修反推图的连线与版式 | [设计](docs/design.md#svg2drawio)        |
-| 工具         | [`typ2drawio`](#typ2drawio)               | Typst 讲义批量生成 draw.io 思维导图    | [设计](docs/design.md#typ2drawio)        |
-| 工具         | [`drawio2vsdx`](#drawio2vsdx)             | draw.io 导图保真转 Visio .vsdx         | [设计](docs/design.md#drawio2vsdx)       |
-| 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty  | [设计](docs/design.md#project-py)        |
-| 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号       | [设计](docs/design.md#project-tex)       |
-| 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译           | [设计](docs/design.md#project-typ)       |
-| Scoop bucket | [`scoop-main-plus`](#scoop-main-plus)     | Main-Plus bucket 的 manifest           | [设计](docs/design.md#scoop-main-plus)   |
-| Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest         | [设计](docs/design.md#scoop-extras-plus) |
-| Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest           | [设计](docs/design.md#scoop-extras-cn)   |
+| 分组         | Skill                                     | 一句话                                     | 设计                                     |
+| :----------- | :---------------------------------------- | :----------------------------------------- | :--------------------------------------- |
+| 工具         | [`skill-inspect`](#skill-inspect)         | 构建 skill 包，并为其中每个文件设门禁      | [设计](docs/design.md#skill-inspect)     |
+| 工具         | [`docs-enhance`](#docs-enhance)           | 文档核事实、按读者分层、程序化拆分重组     | [设计](docs/design.md#docs-enhance)      |
+| 工具         | [`media-merge`](#media-merge)             | 音视频拼接：先出表再问，按组最省地合并     | [设计](docs/design.md#media-merge)       |
+| 工具         | [`article-scrape`](#article-scrape)       | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#article-scrape)    |
+| 工具         | [`svg2drawio`](#svg2drawio)               | SVG 转 draw.io，并修反推图的连线与版式     | [设计](docs/design.md#svg2drawio)        |
+| 工具         | [`typ2drawio`](#typ2drawio)               | Typst 讲义批量生成 draw.io 思维导图        | [设计](docs/design.md#typ2drawio)        |
+| 工具         | [`drawio2vsdx`](#drawio2vsdx)             | draw.io 导图保真转 Visio .vsdx             | [设计](docs/design.md#drawio2vsdx)       |
+| 工具         | [`png2julia`](#png2julia)                 | 对照原图把遗留 PNG 复刻成 Makie 脚本       | —                                        |
+| 工具         | [`py2julia`](#py2julia)                   | Python 科学计算逐章迁到 Julia 并加契约测试 | —                                        |
+| 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)        |
+| 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#project-tex)       |
+| 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译               | [设计](docs/design.md#project-typ)       |
+| Scoop bucket | [`scoop-main-plus`](#scoop-main-plus)     | Main-Plus bucket 的 manifest               | [设计](docs/design.md#scoop-main-plus)   |
+| Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest             | [设计](docs/design.md#scoop-extras-plus) |
+| Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest               | [设计](docs/design.md#scoop-extras-cn)   |
 
 上面每个 skill 的触发词与调用示例都在「调用 skill」。

@@ -149,7 +149,8 @@ flowchart TD
 
 ```bash
 python <this skill dir>/scripts/scrape.py probe https://x.com/<user>/status/<id>
-python <this skill dir>/scripts/scrape.py <url>                # 落到 articles/<标题 slug>
+python <this skill dir>/scripts/scrape.py <url>                # 落到 articles/<标题 slug>，主题自动判
+python <this skill dir>/scripts/scrape.py <url> --topic AI      # 文件名前缀 `AI - 标题.md`
 python <this skill dir>/scripts/scrape.py <url> --no-images    # 只要文字，图片留远端 URL
 python <this skill dir>/scripts/selfcheck.py                   # 离线自检
 ```
@@ -158,11 +159,11 @@ X 通道的正文在 `article.content.blocks` 里，是 Draft.js 结构。这里
 
 图片是第二条独立的通道问题：`pbs.twimg.com` 被挡时，搜索引擎的缩略图服务往往还通，于是直连失败自动改走 `https://www.bing.com/th?u=<urlencode>`。代价是可能只拿到压到 1600px 的缩略图，所以 `metadata.json` 给每张图记 `route`（`direct` / `proxy` / `failed`），交付时照实说。落盘后缀取自字节而不是 URL——代理会把 png 转成 jpeg，照 URL 命名会得到一个扩展名撒谎的文件。
 
-产物以文章标题命名：正文三件是 `<标题>.md`、`<标题>.html`、可选的 `<标题>.pdf`，`metadata.json` 与 `raw.json` 保持固定名（它们描述这次抓取，不是文章）。标题转文件名走 `render.stem()`，保留大小写与标点，只换掉文件系统不认的字符，再修 Windows 的两处硬规矩（结尾不能是句点或空格，不能是保留设备名）；目录名另走 `render.slug()`，折成连字符并截到 60 字符——目录要能当 URL 段，文件名要给人看。Markdown 与 HTML 都引用相对路径，因此整个目录能直接搬走；`--no-images` 破坏的正是这条性质。
+产物按「主题 - 文章名」命名：正文三件是 `<主题> - <标题>.md`、同名 `.html`、可选 `.pdf`，`metadata.json` 与 `raw.json` 保持固定名（它们描述这次抓取，不是文章）。标题转文件名走 `render.stem(title, topic)`：先过 `render.title_case()`——只动每个词的首个字母，词内写法（`iPhone` / `OpenAI` / `macOS`）与 ≤4 字母的全大写缩写（`AI`、`HTML`）原样保留，虚词表刻意收得短（`up` / `over` / `off` 这类常当动词小品词的词不进去），连字符复合词的第一段照常大写，整篇大写的标题不猜、退回原样；然后顶上前缀、换掉文件系统不认的字符，再修 Windows 的两处硬规矩（结尾不能是句点或空格，不能是保留设备名）。长度截到 90 字，前缀占的额度从标题里扣，所以截断也不会把 `AI - ` 截掉。主题取自 `scripts/topic.py`：词表封闭在 `CANONICAL` 十四档（`AI` `Dev` `Data` `Science` `Health` `Education` `Language` `Career` `Finance` `Business` `Culture` `Travel` `Hardware` `Life`），`pick()` 按标题 3 / 小标题 2 / 正文 1 加权命中打分（同词去重），最高分不足 4、或与次高只差 2 分以内就返回空串——少一个前缀只是朴素，错一个前缀会被当成真分类，以后按主题筛就筛不动了；命令行把那行分数打出来，就是为了让误判当场可见。目录名另走 `render.slug()`（不吃前缀），折成连字符并截到 60 字符——目录要能当 URL 段，文件名要给人看。Markdown 与 HTML 都引用相对路径，因此整个目录能直接搬走；`--no-images` 破坏的正是这条性质。
 
 `--pdf` 是可选的一步，做法值得说清：**不从 md 转**。本包的 Doc 已经能直接渲染 HTML，从 md 再转一遍等于把信息重新解析一次——pandoc 会把独占一段的图片包成 `figure` + `figcaption`（alt 是「配图」，印出来每张图下面挂一个「配图」），硬换行要再补，相对路径要再解析。所以打印版走同一个 `render.to_html()`，只追加一段 `PRINT_CSS`（A4、按 pt 的字号、图表与引用块禁止跨页、图片限高、强制浅色），再交给本机 Chrome / Edge 以 `--headless=new` 打印。版式天然与阅读版同源，代价是依赖本机有浏览器——没有就明确报错，不偷偷退回一套丑样式。PDF 里没有页码：Chrome 的 CSS 打印不支持 `@page` 计数器，它自带的页眉页脚是「标题 + 日期 + URL」，比没有更难看，于是关掉。排版约定与 `metadata.json` 的字段表在 `references/output.md`。
 
-给**已有存档**补 PDF 是另一条路：`scrape.py pdf <目录或 .md>`。这时 Doc 已经不在了，只能读 md，于是 pandoc 重新进场，但样式仍是同一套 `render.CSS` + `PRINT_CSS`，两份 PDF 的长相一致。送进 pandoc 之前有两步预处理，都是历史存档的真实毛病：`_harden_quotes` 给引用块逐行补硬换行（否则多行提示词模板挤成一段），`_tidy_emphasis` 把 `**加粗 **` 的首尾空白挪到标记外（CommonMark 要求收尾星号紧跟文字，带空格的写法不成立，星号会原样印出来）。两步只改标记位置、不动文字，代码块整段跳过；文件名取 md 的一级标题，传目录时要求里面恰好一个 `.md`，多个就报错而不是猜。
+给**已有存档**补 PDF 是另一条路：`scrape.py pdf <目录或 .md>`。这时 Doc 已经不在了，只能读 md，于是 pandoc 重新进场，但样式仍是同一套 `render.CSS` + `PRINT_CSS`，两份 PDF 的长相一致。送进 pandoc 之前有两步预处理，都是历史存档的真实毛病：`_harden_quotes` 给引用块逐行补硬换行（否则多行提示词模板挤成一段），`_tidy_emphasis` 把 `**加粗 **` 的首尾空白挪到标记外（CommonMark 要求收尾星号紧跟文字，带空格的写法不成立，星号会原样印出来）。两步只改标记位置、不动文字，代码块整段跳过；文件名取 md 的一级标题走同一个 `render.stem()`，主题前缀先从 `metadata.json.topic` 继承、没记就沿 md 文件名里已有的那段（`render.split_prefix()`），与 md 现名只差大小写时直接沿用 md，同一目录里不留两种写法；传目录时要求里面恰好一个 `.md`，多个就报错而不是猜。
 
 流程如下，降级发生在它真正发生的位置：
 

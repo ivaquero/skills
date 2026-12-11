@@ -1,6 +1,6 @@
 ---
 name: svg2drawio
-description: 把 SVG 转成 draw.io 的 .drawio 并修复反推图的几何缺陷：有真 <text> 时按单元内嵌图形、文字剥离成可编辑 cell；字形已轮廓化时反推字形、重建为全可编辑的框、连线与标签；画得出来但几何不对的图按「诊断→锚点→走向→版式→图层」修，转换与修复都附结构自检与真机渲染校验。触发词：SVG 转 draw.io、转成 drawio、.drawio 格式、drawio 文件、亿图转 drawio、eddx 转 drawio、批量转换 svg、PDF 转 svg 再转 drawio、字形反推、svg2drawio、修复 drawio、drawio 连线不对、连线不是直角、斜着穿框、节点太宽、节点过窄、文字溢出、文字出框、文字没居中、线插进框里、线压在框上、drawio 排版、svg2drawio 后遗症。
+description: 把 SVG 转成 .drawio 并修复反推图的几何缺陷：有真 <text> 时文字剥离成可编辑 cell；字形已轮廓化则反推字形、重建可编辑的框、连线与标签；画得出来但几何不对的按「诊断→锚点→走向→版式→图层」修，转换与修复都带结构自检与真机渲染校验。触发词：SVG 转 draw.io、转成 drawio、亿图转 drawio、eddx 转 drawio、批量转换 svg、字形反推、svg2drawio、修复 drawio、drawio 连线不对、斜着穿框、节点太宽、文字溢出、drawio 排版。
 agent_created: true
 ---
 
@@ -312,4 +312,4 @@ python <this skill dir>/scripts/render.py --src before.drawio --compare after.dr
 
 ## 篇幅说明
 
-本包正文约 430 行 / 25 KB，超 5000 token 软门槛，原因是不拆：转换两工序与修复七法共用同一份 `.drawio` 产物，诊断判据（`edgeStyle=none`、锚点投影、圆角采样）只有连着看转换与修复才能判「这是病还是意图」；拆成两包会让「转完怎么修」的闭环断裂，正是本次整合要消除的问题。可查表的内容（实测数字、命令阈值、逐条证据）已分别搬进五份 `references/`，正文只留流程、判据与指针。
+本包正文 315 行 / 29 KB / 估算 ~8.8k token，超 5000 token 软门槛，原因是不拆：转换两工序与修复七法共用同一份 `.drawio` 产物，诊断判据（`edgeStyle=none`、锚点投影、圆角采样）只有连着看转换与修复才能判「这是病还是意图」；拆成两包会让「转完怎么修」的闭环断裂，正是本次整合要消除的问题。可查表的内容（实测数字、命令阈值、逐条证据）已分别搬进五份 `references/`，正文只留流程、判据与指针。

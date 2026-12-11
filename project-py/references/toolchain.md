@@ -175,7 +175,7 @@ ignore 过滤只作用于**配置里的 `include`**，且默认开启。于是�
 ty 就跳过它且**不报任何提示** —— `ty check` 照旧打印 `All checks passed!`，
 那道门其实从没检查过那些文件。
 
-实测（ty 0.0.78，一个 17 + 11 个 `.py` 的项目）：`include = ["pkg", "tests"]`
+实测（一个 17 + 11 个 `.py` 的项目；`ty` 版本以 `ty --version` 现取，本条结论按当时版本记录）：`include = ["pkg", "tests"]`
 且 `tests` 被 gitignore 时，无参 `ty check` 只索引 `pkg` 的 17 个文件；
 显式传目录 `ty check pkg tests` 才覆盖；在 `[tool.ty.src]` 加
 `respect-ignore-files = false` 后，无参调用同样覆盖 28 个文件。

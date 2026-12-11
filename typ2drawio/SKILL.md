@@ -73,6 +73,8 @@ python scripts/selfcheck.py
 
 降级不减少机器校验：`verify_drawio.py` 与 `selfcheck.py` 在任何情况下都要退出码 0，不得因为预览缺失而放宽几何判据。
 
+`assets/` 是自检的输入，不是交付物：`selfcheck.py` 把整个 `assets/` 当 `--typ-dir`喂给 `typ2drawio.py`，其中 `v01-示例讲次.typ` 是固定样本讲义，它的 `#import "lib/lib.typ"` 指向同目录的 `lib/lib.typ`（touying 前置件）。改这两个文件等于改夹具，要同步核对自检的期望值。
+
 ## 踩坑点
 
 - **Typst 公式行也以 `=` 开头**。把它当一级标题并清空当前分组，会让其后的整段二级知识点丢失；必须跳过公式但保留当前分组。
@@ -90,4 +92,4 @@ python scripts/selfcheck.py
 
 ## 安装约定
 
-安装位置由宿主决定：技能包写进主源仓库后接入宿主的技能目录（本机用 junction，命令见仓库根 `README.md`），目录名、`SKILL.md` 的 `name`、接入名三者必须一致。会话中途新建的技能目录不会立即注册，需重启客户端才可见。
+见仓库根 `README.md` 的「安装 skill」：主源仓库 + 宿主技能目录接入，目录名、`SKILL.md` 的 `name`、接入名三者必须一致。本包另有两条硬约束：几何判据依赖 `assets/` 夹具（见「依赖与降级」），`references/mxgraph-rules.json` 与 XML 结构必须同步更新。

@@ -31,9 +31,12 @@
   "package_checks": [
     { "check": "no-local-paths" },
     { "check": "references-index", "only": ["SKILL.md"] },
+    { "check": "package-index", "only": ["SKILL.md"] },
     { "check": "no-empty-dirs", "only": ["SKILL.md"] },
     { "check": "script-stdlib-only", "only": ["SKILL.md"] },
-    { "check": "package-selfcheck", "only": ["SKILL.md"] }
+    { "check": "package-selfcheck", "only": ["SKILL.md"] },
+    { "check": "no-tool-versions", "only": ["SKILL.md"] },
+    { "check": "self-size-claim", "only": ["SKILL.md"] }
   ],
   "types": [
     {

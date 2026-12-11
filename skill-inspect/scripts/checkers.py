@@ -485,12 +485,31 @@ def package_selfcheck(path: Path) -> list[str]:
     """
     scripts = path.parent / "scripts"
     if not scripts.is_dir():
-        return []
+        return [
+            (
+                f"{path.parent.name}: no scripts/ directory, so there is no self-check "
+                "to run — basics (验证 #1) requires one per package"
+            )
+        ]
     problems: list[str] = []
-    for name, args in sorted(SELFCHECK_ENTRIES.items()):
+    entries = [
+        (name, args)
+        for name, args in sorted(SELFCHECK_ENTRIES.items())
+        if (scripts / name).is_file()
+    ]
+    # Silence is not compliance. Two packages once shipped no self-check at all and
+    # still came back green from this function, because an empty scan matched nothing
+    # to complain about. Absence of an entry is itself the finding.
+    if not entries:
+        return [
+            (
+                f"{path.parent.name}: scripts/ contains no registered self-check "
+                f"(entry points: {', '.join(sorted(SELFCHECK_ENTRIES))}) — a package "
+                "with nothing to run passes this check only by never being tested"
+            )
+        ]
+    for name, args in entries:
         entry = scripts / name
-        if not entry.is_file():
-            continue
         if not _failure_form(entry):
             problems.append(
                 f"{name}: registered as a self-check but holds no failure "
@@ -577,6 +596,150 @@ def _has_main_guard(entry: Path) -> bool:
     return MAIN_GUARD_RE.search(source) is not None
 
 
+# --------------------------------------------------------------------------- #
+# Rules basics states but this gate did not enforce until 2026-12
+# --------------------------------------------------------------------------- #
+
+# Tools the package shells out to at run time. Library names are deliberately
+# absent: basics (结构 #5) forbids pinning the *environment*, while a pitfall that
+# exists because a library renamed an API in one release is knowledge about that
+# upstream -- deleting the number would delete the diagnosis.
+RUNTIME_TOOLS = (
+    r"(?:ruff|rumdl|\bty\b|uv|pandoc|ffmpeg|drawio|typst|node|npm|python|julia)"
+)
+_TOOL_VERSION = re.compile(
+    rf"\b{RUNTIME_TOOLS}\s+v?(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE
+)
+# A floor or a target is a requirement, not an environment claim, so a comparison
+# operator or a requirement word before the version on the same line is a pardon.
+_REQUIREMENT = re.compile(
+    r"[≥><]=|\d\s*\+|以上|之后|以后|起\b|最低|要求|需要|支持|target|minimum|requires|since",
+    re.IGNORECASE,
+)
+
+# A self-description of length ("本文档 387 行 / 29 KB") is a claim about the file
+# it sits in, so it can be reconciled against that file. Token counts are not:
+# there is no tokenizer in the repo, and re-measuring with one invented here would
+# grade the doc against a number it cannot itself reproduce.
+_SELF_SIZE = re.compile(r"(?:本文档|本包正文|正文约)\s*约?\s*(\d{2,4})\s*行")
+_SELF_KB = re.compile(r"([\d.]+)\s*KB", re.IGNORECASE)
+
+
+def no_tool_versions(path: Path) -> list[str]:
+    """Package prose must not pin a runtime tool's version.
+
+    basics (结构 #5): 「不写工具版本号…判据：把整包复制到另一台机器，不改一个字就能跑。」
+    A recorded version is an observation about one machine; the next machine invalidates
+    it silently, and a reader trusts the sentence rather than running the tool.
+    """
+    if path.name != "SKILL.md":
+        return []
+    root = path.parent
+    found: list[str] = []
+    targets = [path]
+    if (root / "references").is_dir():
+        targets += sorted((root / "references").glob("*.md"))
+    for doc in targets:
+        for lineno, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1):
+            for match in _TOOL_VERSION.finditer(line):
+                if _REQUIREMENT.search(line[: match.start()]):
+                    continue
+                found.append(
+                    f"{doc.relative_to(root).as_posix()}:{lineno} pins {match.group(0).strip()!r}; "
+                    "resolve the version at run time (`<tool> --version`) instead of writing it down"
+                )
+    return found
+
+
+def package_index(path: Path) -> list[str]:
+    """Every script and asset must be reachable from the prose or from code that is.
+
+    `references-index` covers `references/` only, which leaves the other two
+    directories invisible: a script nobody names and nobody imports, or an asset no
+    document and no program reads, is dead weight the gate reports as clean. Reaching
+    a file through a documented parent counts (a module imported by the documented
+    entry point, an asset the entry point globs), so this catches orphans, not detail.
+    """
+    if path.name != "SKILL.md":
+        return []
+    root = path.parent
+    prose = path.read_text(encoding="utf-8")
+    references = (root / "references").glob("*.md")
+    prose += "\n" + "\n".join(p.read_text(encoding="utf-8") for p in references)
+
+    scripts_dir = root / "scripts"
+    scripts = (
+        [
+            p
+            for p in sorted(scripts_dir.rglob("*.py"))
+            if not any(part in SKIP_DIRS for part in p.parts)
+        ]
+        if scripts_dir.is_dir()
+        else []
+    )
+    sources = {p: p.read_text(encoding="utf-8", errors="replace") for p in scripts}
+    named = {p for p in scripts if p.name in prose or p.stem in prose}
+
+    found: list[str] = []
+    for script in sources:
+        if script in named:
+            continue
+        if any(
+            other in named and script.stem in text for other, text in sources.items()
+        ):
+            continue
+        found.append(
+            f"scripts/{script.name} is named by no document and imported by no named script"
+        )
+
+    assets_dir = root / "assets"
+    if assets_dir.is_dir():
+        for asset in sorted(p for p in assets_dir.rglob("*") if p.is_file()):
+            if asset.name in prose or any(
+                asset.name in text for text in sources.values()
+            ):
+                continue
+            found.append(
+                f"assets/{asset.relative_to(assets_dir).as_posix()} is named by no document "
+                "and read by no script"
+            )
+    return found
+
+
+def self_size_claim(path: Path) -> list[str]:
+    """A line that measures its own file must match that file.
+
+    Three packages each carried a stale 「本文档 N 行」 figure after unrelated edits:
+    the sentence was written once and never recomputed, which is the failure mode the
+    iron rule about recomputing numbers exists to stop. Line count is exact (off by
+    one only when a trailing newline is ambiguous); KB gets 10% because the unit is
+    not stated as binary or decimal.
+    """
+    if path.name != "SKILL.md":
+        return []
+    raw = path.read_bytes()
+    lines = raw.decode("utf-8").splitlines()
+    actual_lines = len(lines)
+    actual_kb = len(raw) / 1024
+    found: list[str] = []
+    for lineno, line in enumerate(lines, 1):
+        claims = _SELF_SIZE.findall(line)
+        if not claims:
+            continue
+        found.extend(
+            f"SKILL.md:{lineno} claims {claim} 行, the file has {actual_lines}"
+            for claim in claims
+            if abs(int(claim) - actual_lines) > 1
+        )
+        for match in _SELF_KB.finditer(line):
+            value = float(match.group(1))
+            if abs(value - actual_kb) > max(1.0, actual_kb * 0.1):
+                found.append(
+                    f"SKILL.md:{lineno} claims {value} KB, the file is {actual_kb:.1f} KB"
+                )
+    return found
+
+
 CHECKERS: dict[str, Checker] = {
     "python-syntax": python_syntax,
     "json-parse": json_parse,
@@ -589,6 +752,9 @@ CHECKERS: dict[str, Checker] = {
     "png-integrity": png_integrity,
     "no-local-paths": no_local_paths,
     "package-selfcheck": package_selfcheck,
+    "no-tool-versions": no_tool_versions,
+    "package-index": package_index,
+    "self-size-claim": self_size_claim,
 }
 
 
@@ -938,6 +1104,123 @@ def self_check() -> int:
         _check(
             not _has_main_guard(helper),
             "a script without a `__main__` guard is flagged",
+            results,
+        )
+
+        # 三条新规则各带正反两面。没有反例的检查器等于没有检查器：它会一直返回空，
+        # 看起来像「全包通过」，实际什么都没判。
+        pinned = work / "pinned-pack"
+        pinned.mkdir()
+        (pinned / "references").mkdir()
+        (pinned / "SKILL.md").write_text(
+            "---\nname: pinned-pack\ndescription: d\n---\n\n# X\n\n"
+            "本仓用 ruff 0.14.2 跑一遍。\n",
+            encoding="utf-8",
+        )
+        hits = no_tool_versions(pinned / "SKILL.md")
+        _check(
+            any("ruff 0.14.2" in item for item in hits),
+            "a pinned tool version in prose is flagged",
+            results,
+        )
+        (pinned / "SKILL.md").write_text(
+            "---\nname: pinned-pack\ndescription: d\n---\n\n# X\n\n"
+            "需要 ruff 0.14 以上，版本用 `ruff --version` 现取。\n",
+            encoding="utf-8",
+        )
+        _check(
+            no_tool_versions(pinned / "SKILL.md") == [],
+            "a version floor resolved at run time is not a pin",
+            results,
+        )
+
+        (pack / "SKILL.md").write_text(
+            (pack / "SKILL.md").read_text(encoding="utf-8")
+            + "\nNamed: `good.py`, `bad.py`, `helpers.py` and `orphan.png`.\n",
+            encoding="utf-8",
+        )
+        (pack / "scripts" / "helpers.py").write_text("x = 1\n", encoding="utf-8")
+        (pack / "assets").mkdir()
+        (pack / "assets" / "orphan.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        _check(
+            package_index(pack / "SKILL.md") == [],
+            "a named script and a named asset pass the index rule",
+            results,
+        )
+        (pack / "scripts" / "unlisted.py").write_text("x = 2\n", encoding="utf-8")
+        (pack / "assets" / "unused.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        orphans = package_index(pack / "SKILL.md")
+        _check(
+            any("unlisted.py" in item for item in orphans)
+            and any("unused.png" in item for item in orphans),
+            "an unnamed script and an unread asset are both flagged",
+            results,
+        )
+
+        claims = work / "claims-pack"
+        claims.mkdir()
+        (claims / "SKILL.md").write_text(
+            "---\nname: claims-pack\ndescription: d\n---\n\n# X\n\n本文档 999 行 / 99 KB。\n",
+            encoding="utf-8",
+        )
+        wrong = self_size_claim(claims / "SKILL.md")
+        _check(
+            any("999 行" in item for item in wrong)
+            and any("99.0 KB" in item for item in wrong),
+            "a self-measuring line that disagrees with the file is flagged",
+            results,
+        )
+        real = len((claims / "SKILL.md").read_text(encoding="utf-8").splitlines())
+        kb = round(len((claims / "SKILL.md").read_bytes()) / 1024, 1)
+        (claims / "SKILL.md").write_text(
+            "---\nname: claims-pack\ndescription: d\n---\n\n# X\n\n"
+            f"本文档 {real} 行 / {kb} KB。\n",
+            encoding="utf-8",
+        )
+        _check(
+            self_size_claim(claims / "SKILL.md") == [],
+            "a recomputed length claim passes",
+            results,
+        )
+
+        bare = work / "bare-pack"
+        bare.mkdir()
+        (bare / "SKILL.md").write_text(
+            "---\nname: bare-pack\ndescription: d\n---\n\n# X\n", encoding="utf-8"
+        )
+        _check(
+            any(
+                "no scripts/ directory" in item
+                for item in package_selfcheck(bare / "SKILL.md")
+            ),
+            "a package with no scripts/ is flagged, not skipped",
+            results,
+        )
+        (bare / "scripts").mkdir()
+        (bare / "scripts" / "tools.py").write_text("x = 1\n", encoding="utf-8")
+        _check(
+            any(
+                "no registered self-check" in item
+                for item in package_selfcheck(bare / "SKILL.md")
+            ),
+            "a scripts/ folder without a self-check entry is flagged",
+            results,
+        )
+        (bare / "scripts" / "selfcheck.py").write_text(
+            "def main():\n    fails = []\n    fails.append('x')\n"
+            "    print(f'{len(fails)} failure(s)')\n    return 1 if fails else 0\n\n\n"
+            "if __name__ == '__main__':\n    raise SystemExit(main())\n",
+            encoding="utf-8",
+        )
+        # Shape only: under --run-selfchecks this 5-line fixture would really run and
+        # exit non-zero on purpose, so hold the opt-in flag off for this assertion.
+        saved = os.environ.pop("SKILL_INSPECT_RUN_SELFCHECKS", None)
+        bare_audit = package_selfcheck(bare / "SKILL.md")
+        if saved is not None:
+            os.environ["SKILL_INSPECT_RUN_SELFCHECKS"] = saved
+        _check(
+            bare_audit == [],
+            "a registered entry with a failure primitive passes in audit mode",
             results,
         )
 
