@@ -8,7 +8,9 @@ description: 把长篇文档（docx 图书/论文/讲义，或多卷拆分文件
 **适用**：用户提供 .docx（含多卷拆分、中英混卷）要求学习/总结成按章节的 md，或要求把已有章节 md 合并导出 PDF。
 **不适用**：飞书/豆包在线文档（用 lark-doc）、纯 PDF 阅读（用 pdf 技能）、交付 Word（用 word 技能）。
 
-依赖一次装好：`python -m pip install python-docx reportlab fonttools`
+依赖一次装好：`python -m pip install python-docx reportlab fonttools`；导出 PDF 的**目录书签**另需 `python -m pip install pymupdf`，没装也能出 PDF，只是没有侧边书签（脚本会打印一行提示）。
+
+**技能类型**：流程型——六步一序、每步有产物；两个重活由模板脚本代跑，脚本源码放在 `references/`（落地成 .py 才能执行），不在 `scripts/` 里。
 
 ## 流程总览（六步，顺序执行）
 
@@ -17,19 +19,19 @@ description: 把长篇文档（docx 图书/论文/讲义，或多卷拆分文件
 ## 第 1 步 · 盘点输入，先查边界再读内容
 
 - Glob/列目录找出全部匹配文件，记下大小与修改时间；同书常有 `cn-` 前缀译本、`-2/-3` 分卷、甚至"英文名装中文内容"的卷。
-- 用 `scripts/docx_to_marked_text.py <各docx> --peek 3` 打印每卷首尾 3 段：
+- 把 `references/docx-to-marked-text.md` 里的完整脚本原样存成 `docx_to_marked_text.py`（该文档解释了为什么它不在 `scripts/`），运行 `python docx_to_marked_text.py <各docx> --peek 3` 打印每卷首尾 3 段：
   - 判断各卷覆盖的章节范围与先后顺序；
   - 相邻卷若不在同一章处衔接（如卷1止于第3章中段、卷2起于第4章中段），即存在**断档**——对应章节的总结文件必须在开头如实标注缺失范围；可据该章 Summary/前后回指**重建但注明"据小结重建"**，禁止把重建内容伪装成原文。
 - 多卷内容重复（译本与原文同范围）只选一种语言精读；输出语言默认跟随用户语言。
 
 ## 第 2 步 · 转换为带结构标记的文本
 
-```
-python scripts/docx_to_marked_text.py a.docx b.docx c.docx --out merged.txt --index
+```bash
+python docx_to_marked_text.py a.docx b.docx c.docx --out merged.txt --index
 ```
 
 - 默认跳过代码段（以 `<<CODE>>` 占位）以省上下文；需保留代码加 `--keep-code`。
-- 标记约定与参数详见脚本 docstring；表格压平为 `[TABLE] a | b [/TABLE]`。
+- 标记约定、四个开关的确切语义、表格只取前 50 行的原因、缺依赖时的行为，详见 `references/docx-to-marked-text.md`。
 - merged.txt 写到工作区临时目录，不要污染用户目录。
 
 ## 第 3 步 · 定位章节边界
@@ -46,13 +48,15 @@ python scripts/docx_to_marked_text.py a.docx b.docx c.docx --out merged.txt --in
 
 ## 第 5 步 ·（用户要求合并/导出 PDF 时）合并并渲染
 
-```
-python scripts/md_to_pdf.py "第1章*.md" "第2章*.md" ... "附录*.md" -o 总结.pdf --title "《书名》知识点总结" --author "作者（出版社，年份）" --note "覆盖与断档说明" --merged-md 合并版.md
+把 `references/md-to-pdf.md` 里的完整脚本存成 `md_to_pdf.py`，然后运行：
+
+```bash
+python md_to_pdf.py "第1章*.md" "第2章*.md" ... "附录*.md" -o 总结.pdf --title "《书名》知识点总结" --author "作者（出版社，年份）" --note "覆盖与断档说明" --merged-md 合并版.md
 ```
 
-- 按用户要求的顺序显式列出文件（或传目录，按文件名排序——**注意目录里不要混入此前生成的合并版 md，会整本重复**）；脚本负责合并、封面、静态目录（两轮构建迭代至页码收敛）、H1/H2 书签（PyMuPDF 写入）、页码、A4 排版。
+- 按用户要求的顺序显式列出文件（或传目录，按文件名排序——**注意目录里不要混入此前生成的合并版 md，会整本重复**）；脚本负责合并、封面、静态目录（两轮构建迭代至页码收敛）、H1/H2 书签（需 pymupdf）、页码、A4 排版。
 - 内置 CJK 字体探测（雅黑→SimHei→SimSun→PingFang→Noto）与缺字形替换表（▶ ² ⇒ ⚠️ 等）；运行日志出现非预期的 `缺字形已替换为 ?: ...` 时，把该字符补进脚本 `SUBS` 表重跑。
-- 改脚本时勿回退已修复的坑：读 md 用 `utf-8-sig`（PS 写出的 UTF-8 带 BOM 会毁掉首行 H1）；reportlab ≥5 的 `ParagraphStyle` 首参必须传 name；引用块多行要逐行转义后再以 `<br/>` join；表格 `repeatRows=1`；不用 multiBuild（TOC 条目跨 pass 行为不可靠，脚本已改为两轮收敛 + PyMuPDF 写书签）。
+- 改脚本前必读 `references/md-to-pdf.md` 的「改脚本时勿回退的五个坑」——那五条都是踩实了才定型的，回退任一即重新踩坑。
 
 ## 第 6 步 · 交付核对
 
@@ -64,3 +68,18 @@ python scripts/md_to_pdf.py "第1章*.md" "第2章*.md" ... "附录*.md" -o 总�
 
 - 只总结文档中实际存在的内容；缺失部分要么标注"缺失"，要么注明"据 XX 重建"。
 - 表格、公式、参数值从原文引用；不确定处保留原文术语（中英对照），不猜测、不编造。
+
+## 资源索引
+
+- `references/docx-to-marked-text.md`：docx 转换脚本的完整模板，附参数语义与标记约定。
+- `references/md-to-pdf.md`：PDF 导出脚本的完整模板，附「改脚本时勿回退的五个坑」。
+- `references/summary-structure.md`：每章 md 的结构骨架、命名规则、忠实性要求。
+- `scripts/selfcheck.py`：本包静态自检，只用标准库。
+
+## 自检
+
+```bash
+python scripts/selfcheck.py
+```
+
+零依赖、秒级、可重复，退出码非 0 即有问题。检查：frontmatter 与 description 长度、技能类型是否声明、`references/` 与 `scripts/` 是否与正文双向指向、围栏是否带语言标注、两个模板围栏能否 `compile()`、正文写到的每个命令行开关是否真存在于模板的 argparse、模板里的第三方 import 是否都在安装行声明、有无机器本地绝对路径与空目录。脚本自带一个写坏的临时副本做反证，确保自己真的会红——静态绿灯仍不等于跑通过本流程。

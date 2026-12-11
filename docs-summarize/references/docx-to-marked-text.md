@@ -1,4 +1,32 @@
-# -*- coding: utf-8 -*-
+# docx → 带结构标记文本（模板脚本）
+
+本文件放的是**完整模板脚本**，不是片段：把下面 `python` 围栏里的代码原样存成
+`docx_to_marked_text.py` 再运行。它刻意不在 `scripts/` 里——仓库硬规则要求
+`scripts/*.py` 只用标准库，而这份脚本必须依赖 `python-docx`（读 Word 对象树没有
+标准库替代），所以按模板交付、由调用方落地成文件。
+
+依赖：`python -m pip install python-docx`
+
+## 用法
+
+```bash
+python docx_to_marked_text.py a.docx b.docx c.docx --out merged.txt --index
+python docx_to_marked_text.py <各docx> --peek 3
+```
+
+四个开关：`--out` 合并输出路径；`--keep-code` 保留代码段（默认压成 `<<CODE>>` 占位以省
+上下文）；`--peek N` 只打印每卷首尾各 N 段、不落盘就返回，用来判分卷覆盖范围与**断档**；
+`--index` 打印每卷的 H1/H2 行号区间。位置参数可给多个 docx，也接受 glob 与目录（目录取其下
+`*.docx`），按给定顺序拼接。
+
+标记约定：一级/二级标题写成 `##<H1>` / `##<H2>` 前缀行（便于 Grep 定位章界），表格压平为
+`[TABLE] … [/TABLE]` 且**每张表只取前 50 行**——长表截断是为了不让一张索引表吃掉整轮上下文；
+其余样式写成 `[样式名] …` 前缀。不给 `--out` 时不合并，而是在每个 docx 旁各写一个同名 `.txt`；
+缺 `python-docx` 时脚本直接退出并打印安装命令，不留半成品。
+
+## 完整脚本（模板）
+
+```python
 """docx -> 带结构标记的纯文本，用于长篇文档的章节定位与逐章精读。
 
 用法：
@@ -16,6 +44,7 @@
   <<CODE>>          一个代码段落（Source Code 样式）被跳过；--keep-code 时输出 [CODE] 原文
   [TABLE] ... [/TABLE]  表格，行内单元格以 " | " 分隔（合并单元格已去重）
 """
+
 import argparse
 import glob
 import io
@@ -67,7 +96,9 @@ def convert(path, keep_code=False):
         style = (block.style.name or "") if block.style else ""
         low = style.strip().lower()
         if low in CODE_STYLE_HINTS:
-            lines.append(f"[CODE] {' '.join(text.split())}" if keep_code else "<<CODE>>")
+            lines.append(
+                f"[CODE] {' '.join(text.split())}" if keep_code else "<<CODE>>"
+            )
         elif style.startswith("Heading"):
             lvl = style.replace("Heading", "").strip() or "1"
             lines.append(f"\n##<H{lvl}> {text}")
@@ -144,13 +175,14 @@ def main():
 
     if args.index:
         for dst, marks in targets:
-            for f, (a, b) in marks.items():
+            for f in marks:
                 print(f"--- index {os.path.basename(f)} -> {dst} ---")
                 for i, line in enumerate(per_file[f], start=1):
                     ls = line.lstrip()
-                    if ls.startswith("##<H1>") or ls.startswith("##<H2>"):
+                    if ls.startswith(("##<H1>", "##<H2>")):
                         print(f"{i:6d}  {ls[:100]}")
 
 
 if __name__ == "__main__":
     main()
+```
