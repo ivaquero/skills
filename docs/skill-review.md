@@ -78,18 +78,28 @@
 
 留存未决：
 
-- 本轮期间另一会话在 `article-scrape` 上连续落盘（10:41–11:00）并自行提交为 `9d3ae95` /
-  `6c626b4`：新增 Title Case 与主题抽取，含新脚本 `scripts/topic.py`。它把本节覆盖回旧版一次，
-  已重写。那批新代码自带 6 处门禁告警，属他人改动、未代改：`render.py:91` `SIM905`、
-  `selfcheck.py:276` `SIM300`、`pdf.py:240`/`render.py:166`/`selfcheck.py:203`/`topic.py:534`
-  未格式化、ty 1 条诊断、`references/output.md:23` MD038。这 6 处已随上述提交进入 HEAD，
-  属他人代码，未代改；改动方式已确认是机械的（`ruff check --fix` + `ruff format` + 一处
-  代码顺序），一次提交即可清零。
+- `article-scrape` 由另一会话在本轮中途连续落盘（10:41–11:19）并自行提交为 `9d3ae95` /
+  `6c626b4` / `ee7d718` / `3897dbb` / `d8b9187`（其间把本节覆盖回旧版一次，已重写）。它带来的
+  6 处告警已清掉 5 处：`render.py` `SIM905`（改前改后用 AST 取词集比对，26 个虚词一字不差）、
+  `selfcheck.py` `SIM300`、4 个文件未格式化、`topic.py` 的 ty 诊断（`_LOOKUP` 补
+  `dict[str, str]` 标注即可，字面量元组的值类型是 Literal 并集）、`references/output.md:23`
+  与 `docs/design.md:162` 的 MD038。
 - 新规则在真实数据上的正反证据（对 `2f1f7d6` 的旧文件跑，避免自证）：`self_size_claim`
   对 `svg2drawio:315` 报「claims 430 行, the file has 315」与「claims 25.0 KB, the file is
   29.5 KB」、对 `project-py:382` 报「claims 378 行, the file has 387」；`no_tool_versions`
   对 `project-py/references/toolchain.md:178` 报 pins 'ty 0.0.78'。修后 15 个包三条新规则命中 0。
-- `docs/design.md` / `design.en.md` 仍缺 `py2julia`、`png2julia` 两节，超出本轮批准范围。
+- **仍剩一处修不掉**：`article-scrape/scripts/pdf.py:240` 写成 `except OSError, ValueError:`，
+  是无效 Python，且 **已在 HEAD 里**（`git show HEAD:article-scrape/scripts/pdf.py` 同样编译失败），
+  该包自检在 `import pdf` 处直接崩，所以全量 `verify.py --run-selfchecks <15 包>` 退出码 1。
+  修法只是加一对括号。我在 11:13 / 11:14 / 11:18 / 11:20 各写进去一次，对面有进程持续回存同一
+  文件（mtime 11:12:44 → 11:15:39 → 11:19:56，最后一次在我写入后 1 秒内被还原），故停手。
+- `docs/design.md` 与 `design.en.md` 已补 `### png2julia`、`### py2julia` 各一节（每份纯新增
+  59 行，含 bash 块与 mermaid 流程图）；README 目录两个 `—` 换成真锚点并重排表块，
+  `rumdl check` 三份文档 0 问题，README 33 个相对链接 broken=none。
+- 本轮仓库又长出一个第 16 包 `doc-summarize`（`b739c24 doc-summarize: add`），不在批准范围内，未修。只读跑一遍就 22 项告警：`scripts/` 没有注册自检入口（正是本轮收紧的 `package_selfcheck` 报出来的，以前这种包会静默全绿）、`UP009` ×2、`I001`、`E702` ×11、`BLE001`、`PIE810`、`PERF102` 与 3 处 Markdown 问题。
 - 触发实测（该触发 / 不该触发）两轮都没做：静态自检绿灯不等于它在宿主里被触发并跑过一次。
-- 安装副本 `C:/Users/msain/DoubaoWork/skills/skill-inspect` 与仓库已不同步（本轮改了
-  `checkers.py` 与 `file-types.json`），需另行同步。
+- 安装副本已同步：覆写 `checkers.py` 与 `file-types.json` 后两棵树 5 个文件 sha256 全等，
+  安装位置跑 self_check 同样 41/41。
+- 收尾门禁（11:21 实测）：排除 `article-scrape` 的 14 个包「审计 + 包自检」退出码 0
+  （Python 42 / Markdown 54 / JSON 7，共 111 个文件全过）；`parity_check` 0 失败、
+  `tablecheck` 0、`eolcheck` 0；`skill-inspect` self_check 41/41（基线 `2f1f7d6` 为 32/32）。

@@ -1,10 +1,9 @@
 ---
-name: doc-summarize
+name: docs-summarize
 description: 把长篇文档（docx 图书/论文/讲义，或多卷拆分文件）系统转化为按章节的知识点总结 markdown，并可按顺序合并、导出带封面/目录/书签的中文 PDF。核心工序：盘点分卷与断档→docx 转带标题标记文本→定位章节行区间→逐章精读即写 md（文件名=章节标题）→可选合并导出 PDF。触发词：论文总结、章节总结、知识点总结、读书笔记、按章节整理、文档精读、docx 总结、分章 md、合并 markdown、导出 PDF、总结转pdf、learning notes、summarize chapters。
-agent_created: true
 ---
 
-# doc-summarize：长文档按章总结并导出
+# docs-summarize：长文档按章总结并导出
 
 **适用**：用户提供 .docx（含多卷拆分、中英混卷）要求学习/总结成按章节的 md，或要求把已有章节 md 合并导出 PDF。
 **不适用**：飞书/豆包在线文档（用 lark-doc）、纯 PDF 阅读（用 pdf 技能）、交付 Word（用 word 技能）。
@@ -51,9 +50,9 @@ python scripts/docx_to_marked_text.py a.docx b.docx c.docx --out merged.txt --in
 python scripts/md_to_pdf.py "第1章*.md" "第2章*.md" ... "附录*.md" -o 总结.pdf --title "《书名》知识点总结" --author "作者（出版社，年份）" --note "覆盖与断档说明" --merged-md 合并版.md
 ```
 
-- 按用户要求的顺序显式列出文件（或传目录，按文件名排序）；脚本负责合并、封面、自动目录（multiBuild）、H1/H2 书签、页码、A4 排版。
+- 按用户要求的顺序显式列出文件（或传目录，按文件名排序——**注意目录里不要混入此前生成的合并版 md，会整本重复**）；脚本负责合并、封面、静态目录（两轮构建迭代至页码收敛）、H1/H2 书签（PyMuPDF 写入）、页码、A4 排版。
 - 内置 CJK 字体探测（雅黑→SimHei→SimSun→PingFang→Noto）与缺字形替换表（▶ ² ⇒ ⚠️ 等）；运行日志出现非预期的 `缺字形已替换为 ?: ...` 时，把该字符补进脚本 `SUBS` 表重跑。
-- 改脚本时勿回退已修复的坑：reportlab ≥5 的 `ParagraphStyle` 首参必须传 name；引用块多行要逐行转义后再以 `<br/>` join；表格 `repeatRows=1`。
+- 改脚本时勿回退已修复的坑：读 md 用 `utf-8-sig`（PS 写出的 UTF-8 带 BOM 会毁掉首行 H1）；reportlab ≥5 的 `ParagraphStyle` 首参必须传 name；引用块多行要逐行转义后再以 `<br/>` join；表格 `repeatRows=1`；不用 multiBuild（TOC 条目跨 pass 行为不可靠，脚本已改为两轮收敛 + PyMuPDF 写书签）。
 
 ## 第 6 步 · 交付核对
 

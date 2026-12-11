@@ -33,7 +33,6 @@ try:
     from reportlab.pdfbase.pdfmetrics import registerFontFamily
     from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Paragraph,
                                     Spacer, PageBreak, Table, TableStyle)
-    from reportlab.platypus.tableofcontents import TableOfContents
 except ImportError:
     sys.exit("缺少依赖，请先: python -m pip install reportlab fonttools")
 
@@ -176,9 +175,10 @@ def parse_markdown(text, S, usable_width):
 def build_pdf(files, out_pdf, title, author, note, paper="a4", merged_md=None):
     chunks = []
     for f in files:
-        with open(f, encoding="utf-8") as fh:
+        with open(f, encoding="utf-8-sig") as fh:  # utf-8-sig：兼容带 BOM 的文件
             chunks.append(fh.read().rstrip())
     merged = "\n\n---\n\n".join(chunks) + "\n"
+    merged = merged.replace("\ufeff", "")
     if merged_md:
         with open(merged_md, "w", encoding="utf-8") as fh:
             fh.write(merged)
@@ -211,62 +211,96 @@ def build_pdf(files, out_pdf, title, author, note, paper="a4", merged_md=None):
                                 textColor=colors.HexColor("#444444")),
     }
 
-    class BookDoc(BaseDocTemplate):
-        _seq = 0
+    pagesize = A4 if paper == "a4" else LETTER
+    usable = pagesize[0] - 3.8 * cm
 
+    class BookDoc(BaseDocTemplate):
         def afterFlowable(self, flowable):
             if isinstance(flowable, Paragraph) and flowable.style.name in ("H1", "H2"):
-                txt = flowable.getPlainText()
                 lvl = 0 if flowable.style.name == "H1" else 1
-                BookDoc._seq += 1
-                key = f"bm{BookDoc._seq}"
-                self.notify("TOCEntry", (lvl, txt, self.page))
-                self.canv.bookmarkPage(key)
-                self.canv.addOutlineEntry(txt, key, level=lvl, closed=(lvl == 0))
+                self._recs.append((lvl, flowable.getPlainText(), self.page))
 
-    pagesize = A4 if paper == "a4" else LETTER
-
-    def on_page(canv, doc):
+    def on_page(canv, doc_):
         canv.saveState()
         canv.setFont("CJK", 8.5)
         canv.setFillColor(colors.HexColor("#666666"))
         canv.drawCentredString(pagesize[0] / 2, 1.0 * cm, f"第 {canv.getPageNumber()} 页")
         canv.restoreState()
 
-    doc = BookDoc(out_pdf, pagesize=pagesize,
-                  leftMargin=1.9 * cm, rightMargin=1.9 * cm,
-                  topMargin=2.0 * cm, bottomMargin=2.0 * cm,
-                  title=title, author=author)
-    frame = Frame(doc.leftMargin, doc.bottomMargin + 0.5 * cm,
-                  doc.width, doc.height - 0.5 * cm, id="main")
-    doc.addPageTemplates([PageTemplate(id="page", frames=[frame], onPage=on_page)])
+    toc0 = ParagraphStyle("toc0", fontName="CJK-Bold", fontSize=11, leading=17, spaceBefore=5)
+    toc1 = ParagraphStyle("toc1", fontName="CJK", fontSize=9.5, leading=14, leftIndent=16)
+    tocpg = ParagraphStyle("tocpg", fontName="CJK", fontSize=9.5, leading=14, alignment=2)
 
-    cover = [Spacer(1, 4.5 * cm),
-             Paragraph(esc(title), ParagraphStyle(
-                 "ct", fontName="CJK-Bold", fontSize=21, leading=32,
-                 alignment=TA_CENTER, textColor=colors.HexColor("#1a355e")))]
-    if author:
-        cover.append(Spacer(1, 1.2 * cm))
-        cover.append(Paragraph(esc(author), ParagraphStyle(
-            "ca", fontName="CJK", fontSize=11, leading=18, alignment=TA_CENTER)))
-    if note:
-        cover.append(Spacer(1, 0.6 * cm))
-        cover.append(Paragraph(esc(note), ParagraphStyle(
-            "cn", fontName="CJK", fontSize=9, leading=15, alignment=TA_CENTER,
-            textColor=colors.HexColor("#666666"))))
-    cover.append(PageBreak())
-    cover.append(Paragraph("目录", S["H1"]))
+    def make_story(toc_entries):
+        """每轮全新构建 flowables（跨 build 复用会残留状态）。"""
+        st = [Spacer(1, 4.5 * cm),
+              Paragraph(esc(title), ParagraphStyle(
+                  "ct", fontName="CJK-Bold", fontSize=21, leading=32,
+                  alignment=TA_CENTER, textColor=colors.HexColor("#1a355e")))]
+        if author:
+            st.append(Spacer(1, 1.2 * cm))
+            st.append(Paragraph(esc(author), ParagraphStyle(
+                "ca", fontName="CJK", fontSize=11, leading=18, alignment=TA_CENTER)))
+        if note:
+            st.append(Spacer(1, 0.6 * cm))
+            st.append(Paragraph(esc(note), ParagraphStyle(
+                "cn", fontName="CJK", fontSize=9, leading=15, alignment=TA_CENTER,
+                textColor=colors.HexColor("#666666"))))
+        st.append(PageBreak())
+        st.append(Paragraph("目录", S["H1"]))
+        if toc_entries:
+            rows = [[Paragraph(esc(t), toc0 if l == 0 else toc1), Paragraph(str(p), tocpg)]
+                    for l, t, p in toc_entries]
+            tbl = Table(rows, colWidths=[usable - 1.8 * cm, 1.8 * cm], hAlign="LEFT")
+            tbl.setStyle(TableStyle([
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("TOPPADDING", (0, 0), (-1, -1), 1),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+            ]))
+            st.append(tbl)
+        st.append(PageBreak())
+        st.extend(parse_markdown(text, S, usable))
+        return st
 
-    toc = TableOfContents()
-    toc.levelStyles = [
-        ParagraphStyle("toc0", fontName="CJK-Bold", fontSize=11, leading=17, spaceBefore=6),
-        ParagraphStyle("toc1", fontName="CJK", fontSize=9.5, leading=14.5, leftIndent=18),
-    ]
-
-    story = cover + [toc, PageBreak()] + parse_markdown(
-        text, S, pagesize[0] - 3.8 * cm)
-    doc.multiBuild(story)
+    # 不用 multiBuild（reportlab 5.1.x 会跨 pass 累积页面）：
+    # 静态目录表 + 迭代重排，直到 标题→页码 序列稳定。
+    prev, final = None, []
+    for _ in range(6):
+        doc = BookDoc(out_pdf, pagesize=pagesize,
+                      leftMargin=1.9 * cm, rightMargin=1.9 * cm,
+                      topMargin=2.0 * cm, bottomMargin=2.0 * cm,
+                      title=title, author=author)
+        doc._recs = []
+        frame = Frame(doc.leftMargin, doc.bottomMargin + 0.5 * cm,
+                      doc.width, doc.height - 0.5 * cm, id="main")
+        doc.addPageTemplates([PageTemplate(id="page", frames=[frame], onPage=on_page)])
+        doc.build(make_story(prev))
+        cur = tuple(doc._recs)
+        if cur == prev:
+            final = list(cur)
+            break
+        prev = cur
+    write_outline(out_pdf, final or list(prev))
     print(f"PDF done: {out_pdf} ({os.path.getsize(out_pdf)} bytes)")
+
+
+def write_outline(pdf_path, records):
+    """用最后一轮 pass 收集的 (level, title, page) 由 PyMuPDF 一次性写入书签。"""
+    try:
+        import pymupdf
+    except ImportError:
+        print("（未安装 pymupdf，跳过书签写入；目录页不受影响）")
+        return
+    if not records:
+        return
+    d = pymupdf.open(pdf_path)
+    n = d.page_count
+    toc = [[lvl + 1, txt, min(max(int(page), 1), n)] for lvl, txt, page in records]
+    d.set_toc(toc)
+    tmp = pdf_path + ".outline.tmp"
+    d.save(tmp, garbage=4, deflate=True)
+    d.close()
+    os.replace(tmp, pdf_path)
 
 
 def main():
