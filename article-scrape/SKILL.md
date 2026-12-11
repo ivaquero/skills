@@ -1,6 +1,6 @@
 ---
 name: article-scrape
-description: 把网页文章抓到本地时使用，尤其适用于 X/Twitter 长文与推文这类直连被挡、正文藏在接口 JSON 里的站点。先探测哪些域名通、哪些不通，再选通道：X 走 fxtwitter 解析接口拿完整 Draft.js 正文，普通网页取 HTML 做正文提取；图片直连失败时自动改走图片代理，并用魔数确认拿到的真是图片。产物是一个可整目录搬走的存档：以文章标题命名的 md 与自包含 html、images/、metadata.json 与原始 raw.json，需要时再打一份同名的 A4 PDF。触发词：爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、文章转 pdf、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。
+description: 把网页文章抓到本地时使用，尤其适用于 X/Twitter 长文与推文这类直连被挡、正文藏在接口 JSON 里的站点。先探测哪些域名通、哪些不通，再选通道：X 走 fxtwitter 解析接口拿完整 Draft.js 正文，普通网页取 HTML 做正文提取；图片直连失败时自动改走图片代理，并用魔数确认拿到的真是图片。产物是一个可整目录搬走的存档：以文章标题（文件名统一 Title Case）命名的 md 与自包含 html、images/、metadata.json 与原始 raw.json，需要时再打一份同名的 A4 PDF。触发词：爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、文章转 pdf、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。
 agent_created: true
 ---
 
@@ -20,10 +20,15 @@ agent_created: true
 - **图片后缀取自字节，不取自 URL。** 代理会把 png 统一转成 jpeg，照 URL 命名会得到扩展名撒谎的文件。
 - **逐字保留原文。** 原文笔误照抄，在报告里单独指出来；擅自校对会让引用的人拿到一份对不上的文本。
 - **Markdown 与 HTML 都只放正文。** 作者、发布时间、互动数、原文地址都是页面的属性而不是文章的内容，一律不进正文 md 与 html，文末也不附「原文链接」；md 多半被拿去喂工具或模型，这些行会被当成正文读进去。元信息不丢——它们留在 `metadata.json` 的 `meta` 字段里。
-- **文件按文章名命名。** 正文三件用标题原文（只换掉文件系统不认的字符），`metadata.json` 与 `raw.json` 用固定名——它们描述的是这次抓取，不是文章。
+- **文件按文章名命名，且统一 Title Case。** 正文三件用 `render.stem()` 处理过的标题（实词首字母大写、虚词小写，只把文件系统不认的字符换成空格），`metadata.json` 与 `raw.json` 用固定名——它们描述的是这次抓取，不是文章。标题原文一个字都不改，它留在 `metadata.json.title` 与正文的一级标题里。
 - **不伪造登录态。** 需要登录才可见的内容，说清抓不到，不要拼 Cookie。
 
 ## 步骤
+
+入口只有一个：`scripts/scrape.py`。其余五个文件是它的内部模块——`net.py`（通道、
+重试与代理）、`xparse.py`（X 长文接口解析）、`webparse.py`（通用网页提取）、
+`render.py`（落 md / html / Doc）、`pdf.py`（存档补 PDF）——只被 `scrape.py`
+import，不单独调用；`selfcheck.py` 也照这条边界逐模块测。
 
 ### 1 探测
 
@@ -51,8 +56,8 @@ X 通道会依次试 `api.fxtwitter.com/<handle>/status/<id>`、`api.fxtwitter.c
 `cdn.syndication.twimg.com/tweet-result`，命中即停；长文只在前两条里齐全。
 
 产出结构与排版约定见 `references/output.md`。要点是正文三件（md、html、可选 pdf）
-都以文章标题命名，`metadata.json` 与 `raw.json` 用固定名；Markdown 与 HTML 都用
-相对路径引用图片，所以整个目录能直接搬走。
+都以文章标题命名、统一 Title Case，`metadata.json` 与 `raw.json` 用固定名；Markdown
+与 HTML 都用相对路径引用图片，所以整个目录能直接搬走。
 
 `--pdf` 依赖本机有 Chrome 或 Edge：它让浏览器按 `<标题>.html` 那套 CSS 再排一次，
 版式与阅读版同源。没有浏览器时命令会明说「找不到 Chrome / Edge」并返回非零，
@@ -65,7 +70,8 @@ python <this skill dir>/scripts/scrape.py pdf <存档目录或 .md>
 ```
 
 它只读 md，不重新抓：`pandoc` 解析 Markdown，套 `render.CSS` + `pdf.PRINT_CSS`，
-交浏览器打印，文件名取 md 的一级标题。传目录时要求里面**恰好一个** `.md`——多个就报错，
+交浏览器打印，文件名取 md 的一级标题的 Title Case 形态；与 md 现有文件名只差大小写时
+沿用 md 那一份，同一目录里不留两种写法。传目录时要求里面**恰好一个** `.md`——多个就报错，
 不替你猜哪篇是正文。
 
 ### 3 核对
@@ -125,7 +131,8 @@ python <this skill dir>/scripts/scrape.py pdf <存档目录或 .md>
 - **md 里没有封面。** 已有存档补 PDF 时，封面只存在于 `metadata.json` 的 `cover` 字段，要插回一级标题之后，否则比 `--pdf` 出的那份少一张图。
 - **Chrome 的页眉页脚比没有更难看。** 默认印「标题 + 日期 + URL」，必须带 `--no-pdf-header-footer`。顺带：无头实例要给独立 `--user-data-dir`，否则会和本机正在跑的 Chrome 抢 profile。
 - **PDF 里没有页码，是有意的。** Chrome 的 CSS 打印不支持 `@page` 计数器，要页码就得换 WeasyPrint/Typst，版式会跟着变——不值得。
-- **标题当文件名要过文件系统这一关。** 只换掉 `<>:"/\|?*`，保留大小写与标点；另修两处 Windows 硬规矩：结尾不能是句点或空格，不能叫 `CON`/`NUL`/`COM1` 这类保留名。
+- **标题当文件名要过两关：大小写与文件系统。** 大小写走 `render.title_case()`——**不能用 `str.title()`**，它会把 `iPhone` 写成 `Iphone`、`AI` 写成 `Ai`、`don't` 写成 `Don'T`；`title_case()` 只动每个词的首字母，词内的大写写法（iPhone / OpenAI / macOS）、全大写缩写（AI、HTML）与整篇大写的标题一律原样保留。文件系统那关只换掉 `<>:"/\|?*`，保留空格与标点；另修两处 Windows 硬规矩：结尾不能是句点或空格，不能叫 `CON`/`NUL`/`COM1` 这类保留名。
+- **虚词表要短。** 只压小写冠词、并列连词和 `of`/`in`/`to` 这类短介词；`up`/`over`/`off`/`after` 常当动词小品词用（`Cut Off`、`Hands Up`），进来就会写出 `cut off`。连字符复合词的第一段也照常大写：`Over-Engineered`，不是 `over-Engineered`。
 
 ## 自检
 
@@ -135,8 +142,8 @@ python <this skill dir>/scripts/selfcheck.py
 
 全程离线，八类检查：包内一致性（frontmatter 与目录名、references 指针）、
 夹具往返（`assets/sample-x.json` 解析 + 渲染 + 落盘，断言结构而不是文本长相）、
-结构陷阱（`entityMap` 的 key 与下标不一致时图片仍要对得上）、命名（标题里的非法
-字符、结尾句点、保留设备名）、PDF（打印样式与缺浏览器时的报错路径，不真打文件）、
+结构陷阱（`entityMap` 的 key 与下标不一致时图片仍要对得上）、命名（Title Case 的虚词表、
+连字符复合词首段、整篇大写的标题、标题里的非法字符、结尾句点、保留设备名）、PDF（打印样式与缺浏览器时的报错路径，不真打文件）、
 已有 md 出 PDF（强调收紧、引用块硬换行、标题取名、缺 pandoc / 多份 md 的报错）、
 通用网页提取（`article` 容器优先、标题不被站名顶掉、导航与页脚不进正文）、
 卫生（无本机绝对路径、无空目录）。退出码 0 为通过。

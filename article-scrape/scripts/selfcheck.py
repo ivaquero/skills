@@ -27,6 +27,7 @@ from typing import Any, cast
 import pdf
 import render
 import scrape
+import topic
 import webparse
 import xparse
 
@@ -195,6 +196,89 @@ def check_fixture_render():
     )
 
 
+def check_topic():
+    print("主题前缀")
+    check(
+        topic.pick(
+            "How to build an AI agent with prompts", [], "LLM inference and RAG retrieval"
+        )
+        == "AI",
+        "英文 AI 文能判出来",
+        topic.explain("How to build an AI agent with prompts", [], "LLM inference and RAG retrieval"),
+    )
+    check(
+        topic.pick("国庆从郑州出发的自驾行程", [], "机票 + 酒店 + 景点攻略") == "Travel",
+        "中文旅游攻略能判出来",
+        topic.pick("国庆从郑州出发的自驾行程", [], "机票 + 酒店 + 景点攻略"),
+    )
+    check(
+        topic.pick("Weekly update", [], "nothing that matches a bucket") == "",
+        "判不出就不加前缀",
+        topic.pick("Weekly update", [], "nothing that matches a bucket"),
+    )
+    check(
+        topic.pick("Health and Finance in the news", [], "hospital inflation") == "",
+        "两档同分太近时不硬猜",
+        topic.score("Health and Finance in the news", [], "hospital inflation"),
+    )
+    check(
+        topic.pick("Why the local model runs", [], "python code, api, git and a javascript sdk")
+        == "Dev",
+        "正文里一片开发词就判 Dev，泛词 `model` 不入库",
+        topic.score(
+            "Why the local model runs", [], "python code, api, git and a javascript sdk"
+        ),
+    )
+
+    check(topic.normalize("人工智能") == "AI", "中文别名归到词表", topic.normalize("人工智能"))
+    check(topic.normalize("ai") == "AI", "大小写不敏感")
+    check(topic.normalize("life") == "Life", "常见档原样")
+    check(topic.normalize("IoT") == "IoT", "自创档保留作者的大小写写法", topic.normalize("IoT"))
+    check(
+        topic.normalize("career advice") == "Career",
+        "带后缀的写法收回封闭词表（`--topic 旅行笔记` 也一样）",
+        topic.normalize("career advice"),
+    )
+    check(topic.normalize("design patterns") == "Design Patterns", "词表外的自创档走 Title Case")
+    check(topic.normalize("  -- ") == "", "纯符号不算前缀")
+    check(set(topic.CANONICAL) == set(topic.KEYWORDS), "词表与关键词表同一批档")
+    check(
+        all(name in topic.CANONICAL for name in topic.ALIASES.values()),
+        "别名只会落到封闭词表里的档",
+    )
+
+    travel = xparse.Doc(
+        title="旅行清单：从郑州出发的三日行程",
+        blocks=[xparse.Block("p", [xparse.Run("机票、酒店、景点攻略")])],
+    )
+    check(
+        scrape.resolve_topic(travel, "auto")[0] == "Travel",
+        "CLI 默认按内容自动判定",
+        scrape.resolve_topic(travel, "auto"),
+    )
+    check(scrape.resolve_topic(travel, "none")[0] == "", "--topic none 不加前缀")
+    check(scrape.resolve_topic(travel, "ai")[0] == "AI", "--topic 指定优先于自动判定")
+    check(
+        scrape.resolve_topic(travel, "travel tips")[0] == "Travel",
+        "--topic 的写法要归一，`travel tips` 落到 `Travel`",
+        scrape.resolve_topic(travel, "travel tips"),
+    )
+    mixed = xparse.Doc(
+        title="t",
+        blocks=[
+            xparse.Block("h2", [xparse.Run("sleep and health")]),
+            xparse.Block("p", [xparse.Run("hospital diet")]),
+            xparse.Block("img"),
+        ],
+    )
+    got = scrape.topic_signals(mixed)
+    check(
+        got[1] == ["sleep and health"] and "hospital diet" == got[2] and got[0] == "t",
+        "小标题与正文分路取词，图片块不参与",
+        repr(got),
+    )
+
+
 def check_bundle():
     print("落盘")
     doc = xparse.parse(json.loads(FIXTURE.read_text(encoding="utf-8")))
@@ -240,6 +324,39 @@ def check_bundle():
             "摘要里的图片数与 manifest 一致",
             str(summary["images"]),
         )
+        check(summary["topic"] == "", "没给主题时前缀为空")
+
+        prefixed = render.write_bundle(
+            doc, Path(tmp) / "prefixed", assets, topic="AI"
+        )
+        check(
+            prefixed["name"] == "AI - Sample Article",
+            "给了主题，md/html 一起带上前缀",
+            prefixed["name"],
+        )
+        check(
+            (Path(tmp) / "prefixed" / "AI - Sample Article.html").is_file(),
+            "三件套共用同一个带前缀的名字",
+        )
+        body = (Path(tmp) / "prefixed" / "AI - Sample Article.md").read_text(
+            encoding="utf-8"
+        )
+        check(
+            body.startswith("# Sample Article\n"),
+            "前缀只进文件名，正文一级标题还是原文",
+            body[:40],
+        )
+        meta2 = json.loads(
+            (Path(tmp) / "prefixed" / "metadata.json").read_text(encoding="utf-8")
+        )
+        check(
+            meta2.get("topic") == "AI", "metadata.json 记下前缀", str(meta2.get("topic"))
+        )
+        check(
+            meta2["title"] == "Sample Article",
+            "metadata 的 title 仍是原文，没被前缀污染",
+            meta2["title"],
+        )
 
 
 def check_slug():
@@ -258,24 +375,126 @@ def check_slug():
     check(render.slug("///") == "article", "全是标点的标题也退到 article")
 
 
+def check_title_case():
+    print("文件名大小写")
+    check(
+        render.title_case("how to build an agent for your team")
+        == "How to Build an Agent for Your Team",
+        "实词首字母大写、虚词小写",
+        render.title_case("how to build an agent for your team"),
+    )
+    check(
+        render.title_case("the quick brown fox jumps over the lazy dog")
+        == "The Quick Brown Fox Jumps Over the Lazy Dog",
+        "首尾词即使是虚词也要大写",
+    )
+    check(
+        render.title_case("architecture notes: how we ship")
+        == "Architecture Notes: How We Ship",
+        "冒号后的第一个词当作句首大写",
+        render.title_case("architecture notes: how we ship"),
+    )
+    check(
+        render.title_case("how to build an over-engineered agent")
+        == "How to Build an Over-Engineered Agent",
+        "连字符复合词的第一段照常大写（`over-Engineered` 是错的）",
+        render.title_case("how to build an over-engineered agent"),
+    )
+    check(
+        render.title_case("how to cut off a dependency")
+        == "How to Cut Off a Dependency",
+        "小品词不在虚词表里（`Cut off a` 会把动词读歪）",
+        render.title_case("how to cut off a dependency"),
+    )
+    check(
+        render.title_case("RUNNING LOCAL MODELS ON A LAPTOP")
+        == "RUNNING LOCAL MODELS ON A LAPTOP",
+        "整篇大写的标题原样保留，不猜哪词是缩写",
+        render.title_case("RUNNING LOCAL MODELS ON A LAPTOP"),
+    )
+    check(
+        render.title_case("Apple's iPhone 15 and OpenAI's macOS review")
+        == "Apple's iPhone 15 and OpenAI's macOS Review",
+        "作者自己的大小写写法不被打散（iPhone / OpenAI / macOS）",
+        render.title_case("Apple's iPhone 15 and OpenAI's macOS review"),
+    )
+    check(
+        render.title_case("the State of AI in 2026") == "The State of AI in 2026",
+        "全大写短词当作缩写留着，数字不受影响",
+        render.title_case("the State of AI in 2026"),
+    )
+    check(
+        render.title_case("state-of-the-art agents") == "State-of-the-Art Agents",
+        "连字符复合词逐段判定",
+        render.title_case("state-of-the-art agents"),
+    )
+    check(
+        render.title_case("如何写好 prompt？") == "如何写好 Prompt？",
+        "中英混排只动英文，中文与标点原样",
+        render.title_case("如何写好 prompt？"),
+    )
+    check(render.title_case("") == "", "空标题不报错")
+
+
 def check_stem():
     print("文件名")
     title = "How to get dangerously good with AI agents (Claude, Grok Bot, Gemini etc)"
     check(
-        render.stem(title) == title,
-        "标题逐字成为文件名（大小写、空格、括号都保留）",
+        render.stem(title)
+        == "How to Get Dangerously Good with AI Agents (Claude, Grok Bot, Gemini Etc)",
+        "文件名统一 Title Case，空格、括号、大小写混合词都保留",
         render.stem(title),
+    )
+    check(
+        render.stem("the art of reading") == "The Art of Reading",
+        "正文三件的名字按标题改大小写",
+        render.stem("the art of reading"),
     )
     check(
         render.stem('A/B: "C"?') == "A B C",
         "文件系统不认的字符换成空格",
         render.stem('A/B: "C"?'),
     )
-    check(render.stem("Ends with dot.") == "Ends with dot", "去掉结尾的句点")
+    check(
+        render.stem("Ends with a dot.") == "Ends with a Dot",
+        "去掉结尾的句点（末词仍要大写）",
+        render.stem("Ends with a dot."),
+    )
     check(render.stem("   ") == "article", "空白标题退到 article")
     check(render.stem("CON") == "article", "Windows 保留设备名退到 article")
     check(len(render.stem("x" * 200)) == 90, "过长标题截到 90 字")
     check(render.stem("中文标题") == "中文标题", "中文原样保留")
+    # 文件名只改大小写，标题原文另有家（metadata.json 与正文一级标题）
+    check(
+        render.stem(title).lower() == title.lower(),
+        "Title Case 不增删字符，与标题只差大小写",
+    )
+    check(
+        render.stem(title, "AI").startswith("AI - How to Get "),
+        "主题前缀顶在最前，标题部分仍是 Title Case",
+        render.stem(title, "AI"),
+    )
+    check(
+        render.stem("why small models win on a phone", "Life")
+        == "Life - Why Small Models Win on a Phone",
+        "前缀 + Title Case 一起生效（前缀由调用方归一，见 scrape.resolve_topic）",
+        render.stem("why small models win on a phone", "Life"),
+    )
+    check(
+        len(render.stem("x" * 200, "AI")) == 90,
+        "加了前缀总长仍受 90 字约束，前缀不被截掉",
+        render.stem("x" * 200, "AI"),
+    )
+    check(render.stem("x" * 200, "AI").startswith("AI - "), "截断后前缀还在")
+    check(render.stem("why agents fail", "  ") == "Why Agents Fail", "空前缀不加 ` - `")
+    check(
+        render.split_prefix("AI - Why Agents Fail") == "AI"
+        and render.split_prefix("Why Agents Fail") == ""
+        and render.split_prefix("King - Crimson - Notes") == "King"
+        and render.split_prefix("") == "",
+        "split_prefix 只认第一段 ` - `",
+        render.split_prefix("King - Crimson - Notes"),
+    )
 
 
 def check_pdf():
@@ -354,6 +573,50 @@ def check_md_pdf():
     )
     check(pdf._title_of("# 标题\n\n正文", "fallback") == "标题", "取一级标题当文件名")
     check(pdf._title_of("没有标题", "fallback") == "fallback", "没有标题时退到文件名")
+    check(pdf._name_of("how to build", "") == "How to Build", "PDF 名也走 Title Case")
+    check(
+        pdf._name_of("how to build", "", "AI") == "AI - How to Build",
+        "PDF 名带上主题前缀",
+        pdf._name_of("how to build", "", "AI"),
+    )
+    check(
+        pdf._name_of("How to Build", "AI - how to build", "AI") == "AI - how to build",
+        "旧存档补 PDF 时，只差大小写就沿用 md 现有的文件名",
+        pdf._name_of("How to Build", "AI - how to build", "AI"),
+    )
+    check(
+        pdf._name_of("how to build", "另一篇存档") == "How to Build",
+        "md 名与标题不同源时按标题取名",
+    )
+    check(
+        pdf._name_of("随笔", "Life - 随笔", "Life") == "Life - 随笔",
+        "中文标题也能与前缀对齐",
+    )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        md = Path(tmp) / "AI - how to build.md"
+        md.write_text("# How to Build\n\n正文\n", encoding="utf-8")
+        check(pdf._meta_of(md) == {}, "没有 metadata.json 时元信息为空")
+        check(
+            pdf._topic_of(md) == "AI",
+            "没记 metadata 时从 md 文件名继承前缀",
+            pdf._topic_of(md),
+        )
+        (Path(tmp) / "metadata.json").write_text(
+            '{"topic":"Travel","cover":"images/cover.jpg"}\n', encoding="utf-8"
+        )
+        check(
+            pdf._topic_of(md) == "Travel",
+            "metadata 记了 topic 就以它为准",
+            pdf._topic_of(md),
+        )
+        check(pdf._cover_of(md) == "images/cover.jpg", "同一份 metadata 也供封面")
+        (Path(tmp) / "metadata.json").write_text('{"topic":null}\n', encoding="utf-8")
+        check(pdf._topic_of(md) == "AI", "topic 为 null 时退回文件名前缀")
+        plain = Path(tmp) / "plain.md"
+        plain.write_text("# plain\n", encoding="utf-8")
+        check(pdf._cover_of(plain) == "", "封面字段缺失时为空")
+        check(pdf._topic_of(plain) == "", "文件名没有前缀时不加前缀")
     check(
         pdf._insert_cover("<h1>T</h1><p>x</p>", "images/cover.jpg")
         == '<h1>T</h1><figure><img src="images/cover.jpg" alt="cover"></figure><p>x</p>',
@@ -642,6 +905,8 @@ def main():
     check_fixture_render()
     check_bundle()
     check_slug()
+    check_topic()
+    check_title_case()
     check_stem()
     check_pdf()
     check_pdf_relative_path()

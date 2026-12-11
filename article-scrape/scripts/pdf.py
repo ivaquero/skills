@@ -89,10 +89,11 @@ def find_chrome() -> str | None:
     return None
 
 
-def build(doc, out_dir, images=None, *, exe=None, timeout=TIMEOUT):
+def build(doc, out_dir, images=None, *, topic="", exe=None, timeout=TIMEOUT):
     """渲染并打印 PDF，返回落盘路径。失败抛 PdfError。
 
     `exe` 显式给了就用它（便于换浏览器、也便于自检走失败分支）；不给则自动探测。
+    `topic` 是文件名前缀，与正文三件用同一个值，别让 PDF 单独换个档。
     """
     out = Path(out_dir)
     html_path = out / "_print.html"
@@ -101,8 +102,8 @@ def build(doc, out_dir, images=None, *, exe=None, timeout=TIMEOUT):
         encoding="utf-8",
         newline="\n",
     )
-    # 与正文三件同名，交付时一眼知道这是哪篇
-    pdf_path = out / f"{render.stem(doc.title)}.pdf"
+    # 与正文三件同名（含主题前缀），交付时一眼知道这是哪篇
+    pdf_path = out / f"{render.stem(doc.title, topic)}.pdf"
     # 先删旧 PDF：本次没打出来时，不能被上一次的文件误判成成功
     pdf_path.unlink(missing_ok=True)
     try:
@@ -217,19 +218,46 @@ def _title_of(text, fallback):
     return re.sub(r"[*_`]", "", match.group(1)).strip() or fallback
 
 
-def _cover_of(md):
-    """从同目录 metadata.json 里取封面路径。没有就返回空串。"""
+def _name_of(title, md_stem="", topic=""):
+    """PDF 名 = `<主题> - 标题` 的 Title Case 形态。
+
+    Title Case 与前缀都不改字符构成，所以新存档里它必然等于 md 的文件名。补打旧存档时，
+    若两者只差大小写就沿用 md 现有的名字——同一目录里不留两套写法。
+    """
+    name = render.stem(title, topic)
+    if md_stem and name.lower() == md_stem.lower():
+        return md_stem
+    return name
+
+
+def _meta_of(md):
+    """同目录的 `metadata.json`。读不到、不是对象就返回空 dict，不打断打印。"""
     meta_path = Path(md).parent / "metadata.json"
     if not meta_path.is_file():
-        return ""
+        return {}
     try:
         data = json.loads(meta_path.read_text(encoding="utf-8"))
-    except OSError:
-        return ""
-    except ValueError:
-        return ""
-    cover = data.get("cover")
-    return cover if isinstance(cover, str) and cover else ""
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _cover_of(md, meta=None):
+    """从同目录 metadata.json 里取封面路径。没有就返回空串。"""
+    cover = (meta if meta is not None else _meta_of(md)).get("cover")
+    return cover if isinstance(cover, str) else ""
+
+
+def _topic_of(md, meta=None):
+    """补打 PDF 时该沿用的主题前缀：先看 `metadata.json.topic`，再看文件名里已有的前缀。
+
+    前一条是准的；后一条是给旧存档兜底的——没有 metadata 时，md 叫 `AI - xxx.md`
+    就说明这篇已经归在 AI 下，PDF 不该另起一个不带前缀的名字。
+    """
+    topic = (meta if meta is not None else _meta_of(md)).get("topic")
+    if isinstance(topic, str) and topic.strip():
+        return topic.strip()
+    return render.split_prefix(Path(md).stem)
 
 
 def _insert_cover(fragment, cover):
@@ -249,7 +277,8 @@ def build_from_markdown(md_path, out_pdf=None, *, exe=None, timeout=TIMEOUT):
 
     与 `build()` 只差正文来源：那个从 Doc 渲染，这个读现成的 md。样式是同一套
     （`render.CSS` + `PRINT_CSS`），所以两份 PDF 的长相一致。传目录时找里面唯一的
-    `.md`；`_print.html` 写在 md 旁边，相对路径的图片才能解析到。
+    `.md`；`_print.html` 写在 md 旁边，相对路径的图片才能解析到。主题前缀从
+    `metadata.json.topic` 取，没记就沿 md 文件名里已有的那段，三件套不能各起一名。
     """
     md = Path(md_path)
     if md.is_dir():
@@ -262,19 +291,21 @@ def build_from_markdown(md_path, out_pdf=None, *, exe=None, timeout=TIMEOUT):
 
     text = md.read_text(encoding="utf-8")
     title = _title_of(text, md.stem)
+    meta = _meta_of(md)
     html_path = md.parent / "_print.html"
     html_path.write_text(
         '<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n'
         f"<title>{html.escape(title)}</title>\n"
         f"<style>{render.CSS}{PRINT_CSS}</style>\n</head>\n<body>\n"
         '<div class="wrap">\n'
-        f"{_insert_cover(_md_to_fragment(_tidy_emphasis(_harden_quotes(text))), _cover_of(md))}\n"
+        f"{_insert_cover(_md_to_fragment(_tidy_emphasis(_harden_quotes(text))), _cover_of(md, meta))}\n"
         "</div>\n"
         "</body>\n</html>\n",
         encoding="utf-8",
         newline="\n",
     )
-    pdf_path = Path(out_pdf) if out_pdf else md.parent / f"{render.stem(title)}.pdf"
+    name = _name_of(title, md.stem, _topic_of(md, meta))
+    pdf_path = Path(out_pdf) if out_pdf else md.parent / f"{name}.pdf"
     pdf_path.unlink(missing_ok=True)
     try:
         return _print(html_path, pdf_path, exe, timeout)

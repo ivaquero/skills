@@ -83,17 +83,139 @@ _RESERVED = frozenset(
 )
 
 
-def stem(title, fallback="article", limit=90):
-    """标题 -> 文件名（不含扩展名），与文章名逐字一致。
+#: Title Case 里压成小写的虚词：冠词、并列连词、三四个字母的介词。
+#: 表里只放「当虚词用」的词——`up` / `over` / `off` / `after` 这类常当副词小品词
+#: 用的（`Cut Off`、`Hands Up`）一律不进来，宁可多一个大写字母也别写成 `cut off`。
+#: 位于标题首尾的词、以及连字符复合词的第一段，都不看这张表。
+_MINOR_WORDS = frozenset(
+    """a an the and as at but by for in into nor of on onto or per so than
+    to upon via versus vs with yet""".split()
+)
 
-    与 `slug()` 分工不同：目录名要短、要能当 URL 段，所以折成连字符；文件名是
-    给人看的，保留原样的大小写、空格与标点，只把文件系统不认的字符换成空格，
-    再修掉 Windows 的两个硬规矩——结尾不能是句点或空格，不能是保留设备名。
+#: 这些字符后面的词当作句首，即使在标题中间——副标题以冒号分隔时，
+#: `2026: a report` 要写成 `2026: A Report`。
+_SENTENCE_BREAK = ".!?:;—–\n"
+
+#: 一个可改大小写的单位：连续的字母，允许内部的撇号与连字符
+#: （`don't`、`state-of-the-art`）。数字不算，所以 `GPT-4` 里的 `GPT` 单独成词。
+_WORD = re.compile(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*")
+
+#: 标题里还有没有别的词——用来判断当前词是不是落在标题末尾。
+_WORD_CHAR = re.compile(r"\w")
+
+
+def _first_alpha(text):
+    for index, char in enumerate(text):
+        if char.isalpha():
+            return index
+    return -1
+
+
+def _capitalize(text):
+    """只把首个字母大写，其余原样。中文与数字没有大小写，动不到。"""
+    index = _first_alpha(text)
+    if index < 0:
+        return text
+    return text[:index] + text[index].upper() + text[index + 1 :]
+
+
+def _case_unit(unit, *, keep_lower):
+    """一个词素 -> Title Case 形态。"""
+    if not unit:
+        return unit
+    start = _first_alpha(unit)
+    if start < 0:
+        return unit
+    if any(char.isupper() for char in unit[start + 1 :]):
+        return unit  # iPhone / macOS / OpenAI：作者自己的写法，不碰
+    if keep_lower and unit.lower() in _MINOR_WORDS:
+        return unit.lower()
+    cased = [char for char in unit if char.isupper() or char.islower()]
+    if len(cased) > 4 and all(char.isupper() for char in cased):
+        # 混排标题里冒出来的长全大写词多半是喊话，不是缩写（AGENTS -> Agents）
+        return _capitalize(unit.lower())
+    return _capitalize(unit)
+
+
+def title_case(text):
+    """标题 -> Title Case：实词首字母大写，虚词小写，首末词一律大写。
+
+    只改大小写，不增删字符，中文/数字/标点原样保留。不能用 `str.title()`：
+    它会把 `iPhone` 写成 `Iphone`、把 `AI` 写成 `Ai`。
+
+    整篇大写的标题原样退回。全大写里分不出缩写（`AI AGENTS`）与喊话词，
+    猜错的代价比留一份 shouting 的文件名大。
     """
+    text = text or ""
+    matches = list(_WORD.finditer(text))
+    if not matches:
+        return text
+    cased = [char for char in text if char.isupper() or char.islower()]
+    if cased and all(char.isupper() for char in cased):
+        return text
+    out = []
+    cursor = 0
+    for index, match in enumerate(matches):
+        head = text[cursor : match.start()]
+        out.append(head)
+        # 连字符两侧分开判定：state-of-the-art -> State-of-the-Art
+        parts = re.split(r"(-)", match.group())
+        compound = len(parts) > 1
+        # 首末位看的是标题的两端，不是最后一个字母词：`… in 2026` 里的 in 不在末位
+        stripped = head.rstrip()
+        first_word = index == 0 or (
+            bool(stripped) and stripped[-1] in _SENTENCE_BREAK
+        )
+        last_word = _WORD_CHAR.search(text, match.end()) is None
+        for part_index, part in enumerate(parts):
+            if part_index % 2:
+                out.append(part)
+                continue
+            # 复合词的第一段（`Over-Engineered`）与句首句末的词都不当虚词处理
+            at_edge = (part_index == 0 and (compound or first_word)) or (
+                last_word and part_index == len(parts) - 1
+            )
+            out.append(_case_unit(part, keep_lower=not at_edge))
+        cursor = match.end()
+    out.append(text[cursor:])
+    return "".join(out)
+
+
+#: 文件名里的主题前缀：`AI - 标题`。分隔符固定「空格-连字符-空格」。
+_SEP = " - "
+
+#: 从前缀过的名字里取回主题词（`AI - Title` -> `AI`）；没有前缀返回空串。
+_PREFIXED = re.compile(r"^\s*(.+?)\s*-\s+(?=\S)")
+
+
+def _prefix(topic):
+    """主题词 -> 要写进文件名的前缀段（去空白、去多余连字符）。"""
+    return re.sub(r"\s+", " ", (topic or "").strip()).strip(" -—–")
+
+
+def split_prefix(name):
+    """已有文件名 -> 主题前缀。只认第一段 ` - `，标题里再有的连字符不算。"""
+    match = _PREFIXED.match(name or "")
+    return match.group(1).strip() if match else ""
+
+
+def stem(title, topic="", fallback="article", limit=90):
+    """标题 -> 文件名（不含扩展名）：`<主题> - 标题`，且统一 Title Case。
+
+    与 `slug()` 分工不同：目录名要短、要能当 URL 段，所以折小写连字符；文件名是
+    给人看的，保留标题的空格、标点与词形，只把大小写改成 Title Case，再把文件系统
+    不认的字符换成空格，最后修掉 Windows 的两个硬规矩——结尾不能是句点或空格，
+    不能是保留设备名。`topic` 给定时顶在前面，占掉的长度从标题里扣，总长仍受
+    `limit` 约束。标题原文本身不改写，它留在 `metadata.json` 与正文一级标题里。
+    """
+    prefix = _prefix(topic)
+    room = limit - (len(prefix) + len(_SEP) if prefix else 0)
     text = unicodedata.normalize("NFKC", title or "")
     text = _ILLEGAL.sub(" ", text)
     text = re.sub(r"\s+", " ", text).strip()
-    text = text[:limit].strip(" .")
+    text = title_case(text)[: max(room, 0)].strip(" .")
+    if prefix:
+        text = f"{prefix}{_SEP}{text}" if text else prefix
     if not text or text.upper().split(".")[0] in _RESERVED:
         return fallback
     return text
@@ -287,9 +409,10 @@ def _atomic_write(path, data, *, force=False):
     return path
 
 
-def write_bundle(doc, out_dir, assets=None, *, force=False):
-    """落盘正文三件：`<标题>.md`、`<标题>.html`、`metadata.json`。
+def write_bundle(doc, out_dir, assets=None, *, topic="", force=False):
+    """落盘正文三件：`<主题> - <标题>.md`、同名 `.html`、`metadata.json`。
 
+    `topic` 只影响文件名与 `metadata.json`，正文一个字都不动。
     默认拒绝覆盖已存在的文件；显式 `force=True` 才覆盖（对应 CLI 的 --force）。
     """
     assets = assets or Assets()
@@ -297,13 +420,16 @@ def write_bundle(doc, out_dir, assets=None, *, force=False):
     (out / "images").mkdir(parents=True, exist_ok=True)
 
     paths = asset_paths(assets)
-    name = stem(doc.title)
+    prefix = _prefix(topic)
+    name = stem(doc.title, prefix)
 
     _atomic_write(out / f"{name}.md", to_markdown(doc, paths), force=force)
     _atomic_write(out / f"{name}.html", to_html(doc, paths), force=force)
 
     metadata = {
         "title": doc.title,
+        # 文件名里的那段前缀；判不出主题时为 null。标题原文在上一行，两者不是一回事。
+        "topic": prefix or None,
         "author": doc.author,
         "source_url": doc.source_url,
         # 从 article.md 里摘出来的页面元信息（作者/发布时间/互动数/原文地址）。
@@ -323,6 +449,7 @@ def write_bundle(doc, out_dir, assets=None, *, force=False):
     return {
         "out_dir": out,
         "name": name,
+        "topic": prefix,
         "files": [f"{name}.md", f"{name}.html", "metadata.json"],
         "images": len(assets.manifest),
         "words": doc.words,
