@@ -514,6 +514,54 @@ def check_core_parity(forks: list[str]) -> tuple[list[str], list[str]]:
     return failures, info
 
 
+def _package_dirs() -> list[str]:
+    """Top-level directories that carry a SKILL.md, i.e. the real package list."""
+    return sorted(p.name for p in ROOT.iterdir() if (p / "SKILL.md").is_file())
+
+
+# name -> patterns that must all appear in that file for the package to count as indexed
+_INVENTORY_DOCS = {
+    "README.md": ("### {name}", "[`{name}`](#{name})"),
+    "README.en.md": ("### {name}", "[`{name}`](#{name})"),
+    "docs/design.md": ("### {name}",),
+    "docs/design.en.md": ("### {name}",),
+}
+
+
+def check_inventory_parity() -> tuple[list[str], list[str]]:
+    """Every package on disk must be indexed by both READMEs and both design docs.
+
+    The tiers above only compare the scoop forks against each other, so a package
+    missing from the human-facing index stays green: the article-scrape ->
+    docs-scrape rename left README.en.md three packages behind and nothing noticed.
+    """
+    failures: list[str] = []
+    info: list[str] = []
+    names = _package_dirs()
+    for rel, patterns in _INVENTORY_DOCS.items():
+        text = _read(rel)
+        if not text:
+            failures.append(f"[inventory] {rel} is missing or unreadable")
+            continue
+        missing = [
+            name
+            for name in names
+            if not all(pattern.format(name=name) in text for pattern in patterns)
+        ]
+        if missing:
+            failures.append(f"[inventory] {rel} does not index: " + ", ".join(missing))
+        else:
+            info.append(f"[inventory] {rel} indexes all {len(names)} packages")
+    link_re = re.compile(r"\[`([a-z0-9][a-z0-9-]*)`\]\(#[a-z0-9-]+\)")
+    for rel in ("README.md", "README.en.md"):
+        anchored = set(link_re.findall(_read(rel)))
+        failures.extend(
+            f"[inventory] {rel} links to `{name}`: no such package"
+            for name in sorted(anchored - set(names))
+        )
+    return failures, info
+
+
 def main() -> int:
     forks = _scoop_forks()
     if not forks:
@@ -536,6 +584,9 @@ def main() -> int:
     f4, i4 = check_core_parity(forks)
     failures += f4
     info += i4
+    f5, i5 = check_inventory_parity()
+    failures += f5
+    info += i5
 
     # files present on disk but covered by no tier -> nudge (not a failure)
     uncovered = []

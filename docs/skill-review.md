@@ -7,6 +7,8 @@
 再逐份读 `SKILL.md` 比照 `docs/basics.md` 的 25 条硬规则。
 **未做**：触发实测（要起真实对话逐条试说法）。
 
+> **本节是 2026-11-29 的基线快照，下面的数字已经过期，只作历史留痕。** 现量（本轮实测）：16 个包、受审 129 个文件、`tools/verify_all.py` 26 步且自检覆盖 16/16、eolcheck 174 文件、`checkers.py` self_check 47/47。基线之后 `article-scrape` 已改名 `docs-scrape`（commit `b2d41cc`），下面各小节里的旧包名按「不改历史」原则保留，检索时按新名对应。
+
 ## 结果
 
 原有 16 条未决项：**已修 16，留存 0**；复检又记 4 条，**已修 4，留存 0**。合计 20 条全部关闭。复测结果：
@@ -256,3 +258,63 @@ pymupdf 2.2 在运行环境里本来就装着（先前记的「未安装」是�
   `references/md-to-pdf.md` 519 行未变、`scripts/selfcheck.py` 304 行，全部 LF；description 仍 255 字符。
 - 仍未决：真实出版 docx 样本——本轮所有结论都出自合成样本，SmartArt 与嵌入对象只写进边界说明、未实测；
   本轮与前几轮的改动一并仍未提交。
+
+## 2026-12-11 轮续（复审 16 包：先红的是闸门和安装副本，不是包）
+
+范围：16 个包全量重审。只读取证在前，报告批准后按 ①→⑤ 修复。基线 HEAD `83b9c57`。
+
+### 审出来的结果
+
+| 检查                                                    | 修前                                                                                 | 修后                                                     |
+| :------------------------------------------------------ | :----------------------------------------------------------------------------------- | :------------------------------------------------------- |
+| 包内 25 条硬规则                                        | 16 包 0 失败                                                                         | 同（未动包内容）                                         |
+| `checkers.py` self_check                                | 47/47                                                                                | 47/47                                                    |
+| `verify.py`（16 包 / 129 文件）只读、`--run-selfchecks` | exit 0、exit 0                                                                       | exit 0、exit 0                                           |
+| `tools/verify_all.py`                                   | 21 步，自检只覆盖 **12 包**，缺 docs-enhance / docs-summarize / png2julia / py2julia | 26 步，覆盖 **16/16**，26/26 绿                          |
+| `tools/parity_check.py`                                 | 无 README 收录比对 → README.en.md 落后 3 个包无人察觉                                | 新增 `check_inventory_parity`，首跑即判红，补齐后 0 失败 |
+| 宿主安装副本（13 个）                                   | 9 个落后 HEAD；4 个残留 `scripts\.ruff_cache\`                                       | 13/13 逐文件 sha256 一致，缓存残留 0                     |
+| 篇幅门槛（5000 token / 500 行）                         | 无口径、无工具，判定不可复核                                                         | 口径落进 `tools/tokencheck.py`，进门禁第 21 步           |
+
+包内容本身这次没挑出硬伤——问题全在「审的是不是跑的那份」这一层。
+
+### 按批准顺序做了什么
+
+1. **`tools/verify_all.py` 的名单改成扫出来的。** 包 = 带 `SKILL.md` 的顶层目录；自检入口按
+   `selfcheck.py` → `sm_selftest.py` → `check_style.py --selfcheck` → `checkers.py` 四种约定回退查找。
+   四条漏掉的自检补上后实跑均 exit 0。新增 `uncovered_packages()`、`--allow-gaps` 与汇总行的
+   「自检覆盖 N/M 包」；红灯可亮已实测：往 `PACKAGES` 里塞一个假包，闸门立刻点名。
+2. **`tools/parity_check.py` 加第四层：收录一致性。** README.md / README.en.md / docs/design.md /
+   docs/design.en.md 必须收齐 16 包，锚点不得指向不存在的包。首跑报
+   `README.en.md does not index: docs-summarize, png2julia, py2julia` → 补三节三行
+   （`+60/−15`，`tablefix` 重排后 `tablecheck` 全对齐、`rumdl check` 68 文件 0 问题）。
+3. **同步安装副本 + 清污染。** 18 个文件从仓库覆盖到 `DoubaoWork\skills`，删掉 project-py 与三个
+   scoop 安装副本里的 `scripts\.ruff_cache\`（内含 0.17.3 目录，比当前 ruff 0.17.7 还旧，
+   是手跑 ruff 没带 `--no-cache` 留下的）。复验：13/13 in sync，缺文件 0、多文件 0。
+4. **`tools/tokencheck.py`（新）把软门槛变成命令。** 口径不新造，沿用仓库唯一已有的那条：
+   `token = 字节数 ÷ 3.5`（`project-typ/scripts/selfcheck.py` 的注释即此，它用 ±5% 复核自己的声明）。
+   按它复算：project-typ 8770、svg2drawio 8476、project-py 6069——与正文自报的
+   8.5k / 8.8k / 6.2k 全在容差内，所以三处声明只补了口径出处，没改数字。
+   **于是上一轮报告里那条「docs-scrape 与 media-merge 超线且无篇幅说明」是我的估算器偏高造成的误报**：
+   按仓库口径它们分别是 4403 与 4131，在门槛内，不需要补说明。接近线只剩 scoop 两包（4621 / 4582）。
+   `docs/basics.md` 规则 3 写明口径与命令，`skill-inspect` 的 Length 人工项改为「跑这条命令」，
+   `checkers.py` 里「仓库没有 tokenizer」那段注释改为指向 `tools/tokencheck.py`。
+5. **台账加基线快照的前向说明**（本节上面那条引用），历史小节不删不改。
+
+### 本轮踩到的
+
+- **估算口径不能当判据。** 我用「CJK×1.4 + 其余/4」算出 docs-scrape 6145 判它超线，
+  按仓库既有口径（字节÷3.5）只有 4403；两套口径差 40%。教训：门槛类判据必须先固定到一个命令，
+  再谈谁超线——否则报告里整条 FAIL 是假的。
+- **门禁的汇总行会骗人。** `verify_all` 报「通过 21 · 失败 0」时，四包自检根本没进过名单。
+  所以新加的是一句「自检覆盖 16/16 包」，把覆盖面本身变成输出。
+- **改正文数字要连包内自检一起看。** 我把 project-typ 的「估算 ~8.5k」换成别的写法，
+  它的自检立刻报 `[size] ... states no 「N 行 / 估算 ~X.Xk token」figure`——
+  判据串和正文是一对，改一边就得同步另一边（与 docs-summarize 的围栏/契约同理）。
+
+### 未决
+
+- 触发实测仍未做：本轮 16 包的触发词只做了静态核对（长度 206–299、命中词齐全），没有起真实对话。
+- `docs-summarize` / `png2julia` / `py2julia` 三个包没装到宿主目录，是不是有意，等一句确认。
+- `.rumdl.toml` 只 lint `docs`、`docs-summarize`、`README.md`，其余 14 包的 md（含刚改名的 docs-scrape）
+  不在 markdown 门禁内；扩围还是记成有意范围，待定。
+- 压力测试仍全部基于合成样本，真实出版 docx 与 SmartArt / 嵌入对象未实测。

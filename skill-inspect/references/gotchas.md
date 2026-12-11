@@ -180,3 +180,15 @@ result that does not make sense; add a line as soon as a new one shows up.
   trailing-colon form and stays silent for quoted, folded, flow and
   trailing-comment values; the self-check carries all four samples, so
   `python scripts/checkers.py` reproduces both sides.
+- **An installed copy can lag the repository and every gate still reads green.**
+  The audit walks the repo; the host loads its own skill directory, and nothing
+  compares the two. A round of fixes therefore ends with a sync plus a hash
+  comparison of both trees — file sets *and* contents, because a missing file
+  and a stale file look identical from inside the repo. Until that comparison
+  passes, the numbers in the report describe files that are not the ones in use.
+- **A hand-run `ruff` drops `.ruff_cache/` inside the installed copy.** The gate
+  passes `--no-cache` precisely so nothing is written next to package files; an
+  ad-hoc `ruff check <pkg>/scripts/...` does not, and leaves
+  `.ruff_cache/{.gitignore,CACHEDIR.TAG,<version>/…}` behind in the copy the host
+  reads. Only a file-set comparison catches it — content hashes match, so a
+  content-only diff reports the package as in sync.

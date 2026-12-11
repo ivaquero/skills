@@ -93,6 +93,20 @@ Check whether the test counts in the docs match the code, then fix the drift.
 
 This is not a prose-polishing skill: its iron rules are "every number in the docs comes from a command", "never retype large bodies of text", and "three checks before you call it done". The first example asks the language direction once (keep original / full Chinese / mixed), then splits by reader — README stays user-facing, engineering detail moves down. The second uses `split_doc.py` to cut at heading boundaries, renumber sections and anchors, run a conservation check, and leave a redirect stub at the old path. The third actually runs the tests and `grep` for authoritative values; real catches include "docs said 118, actual 145" and "six suites Qt-free, but clipboard imports PySide6".
 
+### docs-summarize
+
+Triggers: *thesis summary, chapter summary, knowledge-point notes, reading notes, organise by chapter, close reading, docx summary, per-chapter markdown, merge markdown, export PDF, plus the Chinese terms for summarising a long document volume by volume.*
+
+```text
+Turn these docx volumes into per-chapter knowledge summaries and mark the gaps honestly instead of inventing them.
+```
+
+```text
+Merge the chapter markdown files in order and export a PDF with a cover, a table of contents and bookmarks.
+```
+
+Reconnaissance before reading: `--peek 3` prints the opening and closing paragraphs of every volume, which is how a break between volumes gets caught — the summary must name the missing range, and anything rebuilt has to say so. The rhythm is "read a chapter, write its markdown right away"; leaving the writing until the end loses detail. The two heavy scripts need python-docx / reportlab / fonttools, so they live as complete templates under `references/` rather than in `scripts/`, which the repo keeps standard-library-only; PDF side bookmarks additionally need pymupdf, and without it the file still builds with one line of notice.
+
 ### media-merge
 
 Triggers: *merge video, merge audio, join, concatenate, append a clip, merge music, merge in groups, merge by range, ffmpeg merge, concat, extract and merge audio tracks, mismatched frame rate, mismatched resolution, mismatched sample rate, plus the Chinese terms for merging and stitching media.*
@@ -299,22 +313,53 @@ One shape in the vsdx is wrong; find the rule, then fix it.
 
 The OPC package is generated in pure Python. Static verification and reverse-render spot checks always come as a pair, and the shape-geometry regression stops a one-line fix from breaking the rest of the batch.
 
+### png2julia
+
+Triggers: *reproduce a figure, match the original image, orphan PNG, no source script, redraw PNG, original palette, colour picking, Makie replica, GR style, field lines too dense, plus the Chinese terms for redrawing figures against a reference PNG.*
+
+```text
+Reproduce the PNGs in images/ that have no script behind them as Julia (Makie) code, emit SVG and wire it into the text.
+```
+
+```text
+This phase-plane figure is too dense and has no arrows; improve legibility while keeping how the original was drawn.
+```
+
+Decide how the original was drawn first, then choose the data path: line art, scatter, style replica and phase plane take four separate routes, and every colour value comes from the pixels (`scripts/extract_colors.ps1`) rather than from eyeballing. A pixel-level diff gates the delivery — a render that succeeds is not yet a replica that holds.
+
+### py2julia
+
+Triggers: *migrate to Julia, python to julia, chapter-by-chapter port, dual-track repository, contract tests on the Julia side, numerical baseline alignment, CairoMakie replica, plus the Chinese terms for porting Python chapters to Julia.*
+
+```text
+Port this textbook's Python chapters to Julia one at a time, and both sides must agree on the numbers.
+```
+
+```text
+Add numerical baseline contract tests on the Julia side so CI runs them every time.
+```
+
+Six steps per port: build the shared package, port the script, align on numerical baselines, run visual QA, update the document references, delete the old implementation. The baseline exporter's skeleton stays in `references/contract-testing.md`; third-party dependencies appear only inside documentation examples, so the package's `scripts/` remains standard-library-only.
+
 ## Contents
 
-| Group               | Skill                                     | One line                                                  | Design                                        |
-| :------------------ | :---------------------------------------- | :-------------------------------------------------------- | :-------------------------------------------- |
-| Tooling             | [`skill-inspect`](#skill-inspect)         | Audit an existing skill, report first, fix on approval    | [Design](docs/design.en.md#skill-inspect)     |
-| Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan | [Design](docs/design.en.md#media-merge)       |
-| Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io, then repair the reverse-engineered output | [Design](docs/design.en.md#svg2drawio)        |
-| Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                       | [Design](docs/design.en.md#typ2drawio)        |
-| Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks              | [Design](docs/design.en.md#drawio2vsdx)       |
-| Docs                | [`docs-enhance`](#docs-enhance)           | Verify facts, split docs by reader, restructure safely    | [Design](docs/design.en.md#docs-enhance)      |
-| Docs                | [`docs-scrape`](#docs-scrape)             | Web articles to a local archive: probe, then route        | [Design](docs/design.en.md#docs-scrape)       |
-| Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty           | [Design](docs/design.en.md#project-py)        |
-| Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation              | [Design](docs/design.en.md#project-tex)       |
-| Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile             | [Design](docs/design.en.md#project-typ)       |
-| Scoop buckets       | [`scoop-main-plus`](#scoop-main-plus)     | Manifests for the Main-Plus bucket                        | [Design](docs/design.en.md#scoop-main-plus)   |
-| Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                      | [Design](docs/design.en.md#scoop-extras-plus) |
-| Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                        | [Design](docs/design.en.md#scoop-extras-cn)   |
+| Group               | Skill                                     | One line                                                      | Design                                        |
+| :------------------ | :---------------------------------------- | :------------------------------------------------------------ | :-------------------------------------------- |
+| Tooling             | [`skill-inspect`](#skill-inspect)         | Audit an existing skill, report first, fix on approval        | [Design](docs/design.en.md#skill-inspect)     |
+| Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan     | [Design](docs/design.en.md#media-merge)       |
+| Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io, then repair the reverse-engineered output     | [Design](docs/design.en.md#svg2drawio)        |
+| Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                           | [Design](docs/design.en.md#typ2drawio)        |
+| Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks                  | [Design](docs/design.en.md#drawio2vsdx)       |
+| Tooling             | [`png2julia`](#png2julia)                 | Orphan PNGs reproduced as Makie scripts against the original  | [Design](docs/design.en.md#png2julia)         |
+| Tooling             | [`py2julia`](#py2julia)                   | Python chapters ported to Julia with numerical contract tests | [Design](docs/design.en.md#py2julia)          |
+| Docs                | [`docs-enhance`](#docs-enhance)           | Verify facts, split docs by reader, restructure safely        | [Design](docs/design.en.md#docs-enhance)      |
+| Docs                | [`docs-summarize`](#docs-summarize)       | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#docs-summarize)    |
+| Docs                | [`docs-scrape`](#docs-scrape)             | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#docs-scrape)       |
+| Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)        |
+| Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#project-tex)       |
+| Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile                 | [Design](docs/design.en.md#project-typ)       |
+| Scoop buckets       | [`scoop-main-plus`](#scoop-main-plus)     | Manifests for the Main-Plus bucket                            | [Design](docs/design.en.md#scoop-main-plus)   |
+| Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                          | [Design](docs/design.en.md#scoop-extras-plus) |
+| Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                            | [Design](docs/design.en.md#scoop-extras-cn)   |
 
 Trigger words and invocation examples for every skill are in "Using a skill" above.

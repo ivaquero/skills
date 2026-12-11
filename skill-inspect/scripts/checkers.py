@@ -620,9 +620,10 @@ _REQUIREMENT = re.compile(
 )
 
 # A self-description of length ("本文档 387 行 / 29 KB") is a claim about the file
-# it sits in, so it can be reconciled against that file. Token counts are not:
-# there is no tokenizer in the repo, and re-measuring with one invented here would
-# grade the doc against a number it cannot itself reproduce.
+# it sits in, so it can be reconciled against that file. Token counts are not checked
+# here: the repo's measure lives in `tools/tokencheck.py` (bytes / 3.5, soft limit
+# 5000), and duplicating that formula inside the engine would grade a document against
+# a number the document cannot reproduce. Ask the tool.
 _SELF_SIZE = re.compile(r"(?:本文档|本包正文|正文约)\s*约?\s*(\d{2,4})\s*行")
 _SELF_KB = re.compile(r"([\d.]+)\s*KB", re.IGNORECASE)
 

@@ -10,8 +10,13 @@
     python tools/verify_all.py --list       # 只列步骤，不执行
     python tools/verify_all.py -k ruff      # 只跑名字含 ruff 的步骤
     python tools/verify_all.py --fail-fast  # 第一处失败就停
+    python tools/verify_all.py --allow-gaps # 容忍某些包没有自检入口
 
-退出码：`0` 全通过；`1` 有失败；`2` 用法错。
+退出码：`0` 全通过；`1` 有失败、或有包找不到自检入口；`2` 用法错。
+
+覆盖范围是扫出来的，不是抄的：包 = 带 `SKILL.md` 的顶层目录；自检入口按
+`selfcheck.py` → `sm_selftest.py` → `check_style.py --selfcheck` → `checkers.py`
+四种约定回退查找。汇总打印「自检覆盖 N/M 包」，N 掉下来说明闸门自己漏了包。
 
 `.workbuddy/tools/` 下的 eolcheck / tablecheck 属工作区私有工具，缺席时这两步
 自动跳过而不是报错 —— 仓库克隆出去不该因为少一个本地脚本就红灯。
@@ -27,21 +32,26 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LINT_TARGETS = (
-    "tools",
-    "docs-scrape",
-    "drawio2vsdx",
-    "media-merge",
-    "project-py",
-    "project-tex",
-    "project-typ",
-    "skill-inspect",
-    "svg2drawio",
-    "typ2drawio",
-    "scoop-main-plus",
-    "scoop-extras-plus",
-    "scoop-extras-cn",
-)
+
+
+def _packages() -> tuple[str, ...]:
+    """带 `SKILL.md` 的包目录，按名字排序。闸门覆盖以这份扫出来的清单为准。
+
+    这里曾经写死过一份名单：仓库涨到 16 个包，名单只剩 12 个，四条自检连着几轮
+    没跑过、汇总照样报「全部通过」。让清单跟着文件系统走，漏跑就成了不可能。
+    """
+    return tuple(
+        sorted(
+            path.name
+            for path in ROOT.iterdir()
+            if (path / "SKILL.md").is_file() and not path.name.startswith(".")
+        )
+    )
+
+
+PACKAGES: tuple[str, ...] = _packages()
+
+LINT_TARGETS: tuple[str, ...] = ("tools", *PACKAGES)
 
 
 @dataclass(frozen=True)
@@ -53,32 +63,39 @@ class Step:
     cwd: str = "."
 
 
-SELFCHECK_STEPS: tuple[Step, ...] = (
-    Step("自检 docs-scrape", (sys.executable, "docs-scrape/scripts/selfcheck.py")),
-    Step("自检 drawio2vsdx", (sys.executable, "drawio2vsdx/scripts/selfcheck.py")),
-    Step("自检 media-merge", (sys.executable, "media-merge/scripts/selfcheck.py")),
-    Step("自检 project-py", (sys.executable, "project-py/scripts/selfcheck.py")),
-    Step(
-        "自检 project-tex",
-        (sys.executable, "project-tex/scripts/check_style.py", "--selfcheck"),
-    ),
-    Step("自检 project-typ", (sys.executable, "project-typ/scripts/selfcheck.py")),
-    Step(
-        "自检 scoop-main-plus",
-        (sys.executable, "scoop-main-plus/scripts/sm_selftest.py"),
-    ),
-    Step(
-        "自检 scoop-extras-plus",
-        (sys.executable, "scoop-extras-plus/scripts/sm_selftest.py"),
-    ),
-    Step(
-        "自检 scoop-extras-cn",
-        (sys.executable, "scoop-extras-cn/scripts/sm_selftest.py"),
-    ),
-    Step("自检 skill-inspect", (sys.executable, "skill-inspect/scripts/checkers.py")),
-    Step("自检 svg2drawio", (sys.executable, "svg2drawio/scripts/selfcheck.py")),
-    Step("自检 typ2drawio", (sys.executable, "typ2drawio/scripts/selfcheck.py")),
+# 自检入口在本仓库有四种命名约定，按顺序取第一个存在的文件。
+# 新包沿用任一种就自动进闸门，不必回来改这个文件。
+_SELF_CONVENTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("selfcheck.py", ()),
+    ("sm_selftest.py", ()),
+    ("check_style.py", ("--selfcheck",)),
+    ("checkers.py", ()),
 )
+
+
+def selfcheck_cmd(pkg: str) -> tuple[str, ...] | None:
+    """该包的自检命令；四种约定都落空时返回 `None`，由调用方亮红。"""
+    for name, extra in _SELF_CONVENTIONS:
+        if (ROOT / pkg / "scripts" / name).is_file():
+            return (sys.executable, f"{pkg}/scripts/{name}", *extra)
+    return None
+
+
+def uncovered_packages() -> list[str]:
+    """有 `SKILL.md` 却找不到自检入口的包。这类包必须让闸门失败，而不是静默少跑一步。"""
+    return [pkg for pkg in PACKAGES if selfcheck_cmd(pkg) is None]
+
+
+def _selfcheck_steps() -> tuple[Step, ...]:
+    steps: list[Step] = []
+    for pkg in PACKAGES:
+        cmd = selfcheck_cmd(pkg)
+        if cmd is not None:
+            steps.append(Step(f"自检 {pkg}", cmd))
+    return tuple(steps)
+
+
+SELFCHECK_STEPS: tuple[Step, ...] = _selfcheck_steps()
 
 
 def _table_files() -> tuple[str, ...]:
@@ -105,6 +122,7 @@ def build_steps() -> list[Step]:
         ),
         Step("ruff format", ("ruff", "format", "--check", *LINT_TARGETS)),
         Step("ty check", ("ty", "check", *LINT_TARGETS)),
+        Step("篇幅门槛", (sys.executable, "tools/tokencheck.py")),
         Step("rumdl check", ("rumdl", "check")),
         Step("rumdl fmt", ("rumdl", "fmt", "--check")),
     ]
@@ -149,9 +167,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="只列步骤")
     parser.add_argument("-k", dest="pattern", help="只跑名字含该子串的步骤")
     parser.add_argument("--fail-fast", action="store_true", help="第一处失败就停")
+    parser.add_argument(
+        "--allow-gaps",
+        action="store_true",
+        help="允许部分包没有自检入口（默认按失败处理）",
+    )
     ns = parser.parse_args(argv)
 
-    steps = build_steps()
+    all_steps = build_steps()
+    gaps = uncovered_packages()
+    selfcheck_count = sum(1 for s in all_steps if s.name.startswith("自检 "))
+    steps = all_steps
+    if gaps:
+        print(f"没有自检入口的包：{'、'.join(gaps)}", file=sys.stderr)
     if ns.pattern:
         steps = [s for s in steps if ns.pattern in s.name]
         if not steps:
@@ -183,8 +211,13 @@ def main(argv: list[str] | None = None) -> int:
         f"\n通过 {len(passed)} · 失败 {len(failed)} · 跳过 {len(skipped)}"
         f"（共 {len(results)} 步）"
     )
+    print(f"自检覆盖 {selfcheck_count}/{len(PACKAGES)} 包")
     if failed:
         print("失败：" + "、".join(s.name for s, _, _ in failed))
+        return 1
+    # 带 `-k` 时只跑了部分步骤，不拿覆盖缺口判红；全量跑才把漏包当失败。
+    if gaps and not ns.allow_gaps and not ns.pattern:
+        print("覆盖缺口：" + "、".join(gaps) + "（加 --allow-gaps 可放行）")
         return 1
     return 0
 

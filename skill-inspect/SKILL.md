@@ -68,8 +68,10 @@ decided them.
 - Writing: does every step start with a verb and carry a testable completion
   criterion?
 - Orchestration: are intermediate artifacts, paths, and pause points named?
-- Length: if the body exceeds the soft token/line threshold, does the ending
-  explain why it cannot be split?
+- Length: run `python tools/tokencheck.py` — it fixes the token formula, compares
+  against the soft 5000 token / 500 line threshold, and checks the ending carries a
+  `篇幅说明`; exit 1 means over the line with no reason given. Do not re-derive the
+  count by hand, and do not accept a number in prose that the tool did not print.
 
 Completion: every manual item has either a verdict with evidence or an explicit
 `not assessed` note with the reason.
