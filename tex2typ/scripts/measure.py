@@ -23,8 +23,7 @@ def sig(obj):
         obj = extract(obj)
     spans, vlines = [], []
     for pi, p in enumerate(obj):
-        for s in p["spans"]:
-            spans.append([pi, s["y"], s["x"], s["t"]])
+        spans.extend([pi, s["y"], s["x"], s["t"]] for s in p["spans"])
         vlines.append([v for v in p["vlines"] if v[2] - v[1] >= 30])
     return spans, vlines, len(obj)
 
@@ -88,12 +87,16 @@ def vdiff(va, vb):
 def cmp(a, b, tol=0.05, topn=8):
     A, VA, na = sig(load_any(a))
     B, VB, nb = sig(load_any(b))
-    cnt = lambda ss: [
-        sum(1 for s in ss if s[0] == pi)
-        for pi in range(max(1, (ss[-1][0] + 1) if ss else 1))
-    ]
+
+    def perpage(ss):
+        return [
+            sum(1 for s in ss if s[0] == pi)
+            for pi in range(max(1, (ss[-1][0] + 1) if ss else 1))
+        ]
+
     print(
-        f"pages a/b: {na}/{nb}   spans a/b: {len(A)}/{len(B)}  每页 a={cnt(A)} b={cnt(B)}"
+        f"pages a/b: {na}/{nb}   spans a/b: {len(A)}/{len(B)}  "
+        f"每页 a={perpage(A)} b={perpage(B)}"
     )
     pairs, mode = pair(A, B)
     dy = [round(B[j][1] - A[i][1], 2) for i, j in pairs]
@@ -109,7 +112,7 @@ def cmp(a, b, tol=0.05, topn=8):
     for k in order:
         if abs(dy[k]) <= tol and abs(dx[k]) <= tol:
             break
-        i, j = pairs[k]
+        i, _ = pairs[k]
         print(
             f"   y{dy[k]:+.2f} x{dx[k]:+.2f} p{A[i][0] + 1} y={A[i][1]:.2f} {A[i][3][:22]!r}"
         )
@@ -127,18 +130,17 @@ def main(argv):
     if argv[0] == "dump":
         spans, vlines, npages = sig(argv[1])
         if len(argv) > 3 and argv[2] == "-o":
-            pages = []
-            for pi in range(npages):
-                pages.append(
-                    {
-                        "spans": [
-                            {"p": s[0], "y": s[1], "x": s[2], "t": s[3]}
-                            for s in spans
-                            if s[0] == pi
-                        ],
-                        "vlines": vlines[pi],
-                    }
-                )
+            pages = [
+                {
+                    "spans": [
+                        {"p": s[0], "y": s[1], "x": s[2], "t": s[3]}
+                        for s in spans
+                        if s[0] == pi
+                    ],
+                    "vlines": vlines[pi],
+                }
+                for pi in range(npages)
+            ]
             with open(argv[3], "w", encoding="utf-8") as f:
                 json.dump(pages, f, ensure_ascii=False)
             print(f"dumped {len(spans)} spans -> {argv[3]}")

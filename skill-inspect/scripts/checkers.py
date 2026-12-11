@@ -946,6 +946,190 @@ def except_clause_compat(path: Path) -> list[str]:
     return found
 
 
+# --------------------------------------------------------------------------- #
+# Python packages: the installer named in a package is uv, never a bare pip call
+# --------------------------------------------------------------------------- #
+
+# Two command shapes count as candidates: the interpreter-module form, and an
+# install verb hung directly on the executable. Prose that only names the tool
+# (「绝不回退 `pip`」) carries neither, so a prohibition list can never read as a
+# violation of itself.
+_PIP_MODULE_RE = re.compile(r"\bpython[\w.]*[ \t]+-m[ \t]+pip\b")
+_PIP_VERB_RE = re.compile(
+    r"\b(?:pip|pip3)[ \t]+(?:install|uninstall|download|wheel|freeze|list|show)\b"
+)
+
+# Left context that makes the word legal. All three turned up while this rule was
+# being written and each is a different mechanism: uv keeps a pip-compatible
+# subcommand namespace, `--without-` is a venv flag that removes the tool, and the
+# Debian package name just carries the word.
+_PIP_LEGAL_BEFORE = ("uv ", "--without-", "without-")
+_PIP_PACKAGE_NAME = re.compile(r"\bpython\d*-$")
+
+# A use-verb is only ever judged against the nearest marker ahead of the command.
+# The shipped case that paragraph logic cannot separate is one line that both
+# commands the interpreter form and denies the bare executable, so 「绝不回退」 has to
+# outrank a distant 「由」 and 「需要使用」 has to outrank a trailing 「不直接调用」.
+_PIP_USE_RE = re.compile(
+    r"使用|要用|需用|请用|必须|需要|应该|一律|统一|改用|改成|换成|替换成|代替|直接调用|执行|运行|照抄|建议"
+)
+_PIP_DENY_RE = re.compile(
+    r"禁止|严禁|不许|不得|不要|不用|不能|不是|不该|绝不|没有|不出现|禁用|勿|别用"
+    r"|never|forbidden|avoid|don't|not allowed",
+    re.IGNORECASE,
+)
+# A deliberate counterexample marker is the author speaking, not the code running,
+# so it pardons even inside a fence. It has to be explicit: a generic denial elsewhere
+# in the sentence does not, because that is exactly how the old compatibility notes
+# read while they were ordering the interpreter-module form.
+_PIP_COUNTER_EXAMPLE = ("反例", "错误示范", "不得照抄", "不要这样", "❌", "bad:", "wrong:")
+
+# A script that prints an install command into its own error text is the leak this
+# rule exists for: prose gets reread, an error string gets executed by the next
+# agent verbatim. Everything a package ships is therefore in scope, not just `.md`.
+_PIP_SCAN_SUFFIXES = frozenset(
+    {
+        ".md",
+        ".txt",
+        ".py",
+        ".sh",
+        ".bash",
+        ".zsh",
+        ".ps1",
+        ".mjs",
+        ".cjs",
+        ".js",
+        ".jsx",
+        ".ts",
+        ".tsx",
+        ".json",
+        ".jsonc",
+        ".toml",
+        ".yaml",
+        ".yml",
+        ".cfg",
+        ".ini",
+        ".html",
+    }
+)
+_PIP_TEXT_SUFFIXES = frozenset({".md", ".txt"})
+_FENCE_RE = re.compile(r"^[ \t]{0,3}(?:```|~~~)")
+
+
+def _document_rows(text: str) -> list[tuple[int, str, bool, int]]:
+    """`(lineno, line, inside_code_fence, paragraph_index)` for a markdown document."""
+    rows: list[tuple[int, str, bool, int]] = []
+    in_fence = False
+    paragraph = 0
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            rows.append((lineno, line, in_fence, paragraph))
+            continue
+        if not line.strip():
+            paragraph += 1
+        rows.append((lineno, line, in_fence, paragraph))
+    return rows
+
+
+def _paragraph_texts(text: str) -> list[tuple[int, int, str]]:
+    """`(first_lineno, last_lineno, body)` per blank-line-separated block."""
+    spans: list[tuple[int, int, str]] = []
+    start = 1
+    for block in re.split(r"\n[ \t]*\n", text):
+        count = len(block.splitlines())
+        spans.append((start, start + count - 1, block))
+        start += count + 1
+    return spans
+
+
+def _pip_candidates(line: str) -> list[re.Match[str]]:
+    """Bare-pip command shapes on the line, minus the spellings uv owns."""
+    found: list[re.Match[str]] = []
+    for pattern in (_PIP_MODULE_RE, _PIP_VERB_RE):
+        for match in pattern.finditer(line):
+            head = line[: match.start()]
+            if head.endswith(_PIP_LEGAL_BEFORE) or _PIP_PACKAGE_NAME.search(head):
+                continue
+            found.append(match)
+    return found
+
+
+def _local_polarity(line: str, at: int) -> str:
+    """What the text right before the command says: `use`, `deny`, or `''`."""
+    use = _PIP_USE_RE.search(line[:at])
+    deny = None
+    for match in _PIP_DENY_RE.finditer(line[:at]):
+        deny = match
+    if use is None and deny is None:
+        return ""
+    if deny is not None and (use is None or deny.start() > use.start()):
+        return "deny"
+    return "use"
+
+
+def no_bare_pip(path: Path) -> list[str]:
+    """No file in the package tells anyone to install Python packages with pip.
+
+    `script-stdlib-only` proves a package's own scripts import nothing third-party;
+    it says nothing about the install command a document or an error string hands to
+    the next reader, which is how a bare interpreter-module call survived in six
+    shipped packages while their prose claimed the environment was managed elsewhere.
+    The installer in this repository is uv, so the rule is mechanical: a candidate
+    command either sits in a line the author marked as a counterexample, or carries a
+    local denial, or is a finding. See `references/python-packages.md` for the routes.
+
+    Inside a fence or a code file a paragraph-level denial does not count -- a table
+    of pitfalls explains a command, an executable line runs it.
+    """
+    if path.name != "SKILL.md":
+        return []
+    root = path.parent
+    found: list[str] = []
+    for doc in sorted(item for item in root.rglob("*") if item.is_file()):
+        if any(part in SKIP_DIRS for part in doc.parts):
+            continue
+        suffix = doc.suffix.lower()
+        if suffix not in _PIP_SCAN_SUFFIXES:
+            continue
+        text, problems = _read_text(doc)
+        if problems:
+            continue
+        rel = doc.relative_to(root).as_posix()
+        is_text = suffix in _PIP_TEXT_SUFFIXES
+        spans = _paragraph_texts(text) if is_text else []
+        for lineno, line, in_fence, _ in _document_rows(text):
+            candidates = _pip_candidates(line)
+            if not candidates:
+                continue
+            first = candidates[0]
+            if any(marker in line for marker in _PIP_COUNTER_EXAMPLE):
+                continue
+            if not is_text or in_fence:
+                if _local_polarity(line, first.start()) != "deny":
+                    found.append(_pip_finding(rel, lineno, first.group(0)))
+                continue
+            if _local_polarity(line, first.start()) == "use":
+                found.append(_pip_finding(rel, lineno, first.group(0)))
+                continue
+            block = next(
+                (body for start, end, body in spans if start <= lineno <= end), line
+            )
+            if _PIP_DENY_RE.search(block) is None:
+                found.append(_pip_finding(rel, lineno, first.group(0)))
+    return found
+
+
+def _pip_finding(rel: str, lineno: int, snippet: str) -> str:
+    return (
+        f"{rel}:{lineno} names `{snippet}` as the way to install; Python packages "
+        "go through uv -- project files take `uv add` / `uv sync` / `uv run --with`, "
+        "a host interpreter with no project file takes `uv pip install --system`, "
+        "and a package that can reach neither reports and stops "
+        "(references/python-packages.md)"
+    )
+
+
 CHECKERS: dict[str, Checker] = {
     "python-syntax": python_syntax,
     "json-parse": json_parse,
@@ -959,6 +1143,7 @@ CHECKERS: dict[str, Checker] = {
     "no-local-paths": no_local_paths,
     "package-selfcheck": package_selfcheck,
     "no-tool-versions": no_tool_versions,
+    "no-bare-pip": no_bare_pip,
     "package-index": package_index,
     "self-size-claim": self_size_claim,
     "except-clause-compat": except_clause_compat,

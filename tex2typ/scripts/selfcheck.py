@@ -41,20 +41,20 @@ def build_pdf(path, dy=0.0, extra=False):
 
     ops = [
         "q 1 0 0 1 10 0 cm",
-        "BT /F0 10 Tf 62 %.2f Td <00410042> Tj ET" % Y(710),
+        f"BT /F0 10 Tf 62 {Y(710):.2f} Td <00410042> Tj ET",
         "Q",
-        "BT /F1 12 Tf 72 %.2f Td (Hello) Tj ET" % Y(680),
-        "BT /F1 12 Tf 72 %.2f Td 0 -15 Td (World) Tj ET" % Y(650),
-        "BT /F1 12 Tf 1 0 0 1 72 %.2f Tm [<61> -30 <62>] TJ ET" % Y(610),
-        "BT /F1 12 Tf 72 %.2f Td (   ) Tj ET" % Y(585),
-        "BT /F0 10 Tf 1 0 0 1 72 %.2f Tm [<0043><0044>] TJ ET" % Y(560),
+        f"BT /F1 12 Tf 72 {Y(680):.2f} Td (Hello) Tj ET",
+        f"BT /F1 12 Tf 72 {Y(650):.2f} Td 0 -15 Td (World) Tj ET",
+        f"BT /F1 12 Tf 1 0 0 1 72 {Y(610):.2f} Tm [<61> -30 <62>] TJ ET",
+        f"BT /F1 12 Tf 72 {Y(585):.2f} Td (   ) Tj ET",
+        f"BT /F0 10 Tf 1 0 0 1 72 {Y(560):.2f} Tm [<0043><0044>] TJ ET",
     ]
     if extra:
-        ops.append("BT /F1 12 Tf 72 %.2f Td (Extra) Tj ET" % Y(535))
+        ops.append(f"BT /F1 12 Tf 72 {Y(535):.2f} Td (Extra) Tj ET")
     ops += [
-        "0.6 w 100 %.2f m 100 %.2f l S" % (Y(750), Y(500)),
-        "300 %.2f m 500 %.2f l S" % (Y(680), Y(680)),
-        "200 %.2f 0.6 120 re f" % Y(600),
+        f"0.6 w 100 {Y(750):.2f} m 100 {Y(500):.2f} l S",
+        f"300 {Y(680):.2f} m 500 {Y(680):.2f} l S",
+        f"200 {Y(600):.2f} 0.6 120 re f",
     ]
     content = ("\n".join(ops)).encode()
     zcontent = zlib.compress(content)
@@ -100,14 +100,13 @@ def build_pdf(path, dy=0.0, extra=False):
     offs = {}
     for n in sorted(objs):
         offs[n] = len(out)
-        out += ("%d 0 obj\n" % n).encode() + objs[n] + b"\nendobj\n"
+        out += f"{n} 0 obj\n".encode() + objs[n] + b"\nendobj\n"
     xref = len(out)
-    out += ("xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)).encode()
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
     for n in sorted(objs):
-        out += ("%010d 00000 n \n" % offs[n]).encode()
+        out += f"{offs[n]:010d} 00000 n \n".encode()
     out += (
-        "trailer\n<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n"
-        % (len(objs) + 1, xref)
+        f"trailer\n<</Size {len(objs) + 1}/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF\n"
     ).encode()
     with open(path, "wb") as f:
         f.write(bytes(out))

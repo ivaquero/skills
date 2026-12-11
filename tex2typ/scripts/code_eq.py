@@ -30,14 +30,14 @@ def main(argv):
         return 2
     a, b = codelines(argv[0]), codelines(argv[1])
     if a == b:
-        print("code-identical: %d lines" % len(a))
+        print(f"code-identical: {len(a)} lines")
         return 0
-    print("DIFF: %d vs %d code lines" % (len(a), len(b)))
+    print(f"DIFF: {len(a)} vs {len(b)} code lines")
     for i in range(max(len(a), len(b))):
         x = a[i] if i < len(a) else "<eof>"
         y = b[i] if i < len(b) else "<eof>"
         if x != y:
-            print("  @%d\n    A: %s\n    B: %s" % (i + 1, x[:100], y[:100]))
+            print(f"  @{i + 1}\n    A: {x[:100]}\n    B: {y[:100]}")
             break
     return 1
 

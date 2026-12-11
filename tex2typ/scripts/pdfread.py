@@ -92,7 +92,7 @@ class Reader:
         for kw in (b"true", b"false", b"null"):
             if d[i : i + len(kw)] == kw:
                 return i + len(kw), kw.decode() == "true" if kw != b"null" else None
-        raise ValueError("bad token @%d: %r" % (i, d[i : i + 20]))
+        raise ValueError(f"bad token @{i}: {d[i : i + 20]!r}")
 
     def dict_(self, i):
         d = self.d
@@ -303,7 +303,7 @@ class Doc:
     def run_page(self, page):
         H = float((self.get(page, "MediaBox", [0, 0, 612, 792]) or [0, 0, 612, 792])[3])
         conts = self.get(page, "Contents", [])
-        if isinstance(conts, dict) or isinstance(conts, Stream):
+        if isinstance(conts, (dict, Stream)):
             conts = [conts]
         blob = b"".join(
             decode(c)
@@ -337,10 +337,8 @@ class Doc:
         ctm = ctm0
         stack = []
         tm = [1, 0, 0, 1, 0, 0]
-        tlm = tm[:]
         tl = 0.0
         cur = []
-        start = None
         font = None
         ops = []
         i = 0

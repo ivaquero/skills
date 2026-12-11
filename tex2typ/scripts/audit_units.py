@@ -71,11 +71,8 @@ def main(argv):
             i += 1
     viol = audit(path, em, pt, keep)
     for n, lit, ln in viol:
-        print("%4d| %s  <-- %s" % (n, ln, lit))
-    print(
-        "violations: %d (em<=.%df, pt<=.%df, keep=%s)"
-        % (len(viol), em, pt, keep or "[]")
-    )
+        print(f"{n:>4}| {ln}  <-- {lit}")
+    print(f"violations: {len(viol)} (em<=.{em}f, pt<=.{pt}f, keep={keep or '[]'})")
     return 1 if viol else 0
 
 
