@@ -13,6 +13,7 @@ xelatex 产出的 PDF(经典 xref、Flate 流、Type0+ToUnicode)可靠;
     # pages: [{ "spans":[{"y":..,"x":..,"t":..,"size":..}],
     #          "vlines":[[x,y1,y2]], "hlines":[[y,x1,x2]] }, ...]
 """
+import math
 import re
 import zlib
 
@@ -37,14 +38,16 @@ class Reader:
             if d[i + 1:i + 2] == b"<":
                 return self.dict_(i + 2)
             j = d.find(b">", i)
+            if j < 0:
+                raise ValueError("unclosed hex string")
             hx = re.sub(rb"\s", b"", d[i + 1:j])
-            return i, bytes.fromhex(hx.decode("ascii", "ignore"))
+            return j + 1, bytes.fromhex(hx.decode("ascii", "ignore"))
         if c == b"(":
             return self.lit(i)
         if c == b"[":
             arr = []
             i = _skipws(d, i + 1)
-            while d[i:i + 1] != b"]":
+            while i < len(d) and d[i:i + 1] != b"]":
                 i, v = self.value(i)
                 if isinstance(v, int):
                     m = REF_RE.match(d, i)
@@ -81,7 +84,7 @@ class Reader:
         d = self.d
         out = {}
         i = _skipws(d, i)
-        while d[i:i + 2] != b">>":
+        while i < len(d) and d[i:i + 2] != b">>":
             if d[i:i + 1] != b"/":
                 i = _skipws(d, i + 1)
                 continue
@@ -98,7 +101,7 @@ class Reader:
     def lit(self, i):
         d = self.d
         depth, out, i = 1, bytearray(), i + 1
-        while depth:
+        while depth and i < len(d):
             c = d[i]
             if c == 0x5C:  # backslash
                 nx = d[i + 1:i + 2]
@@ -222,27 +225,21 @@ class Doc:
                 for s, t in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk):
                     m[int(s, 16)] = bytes.fromhex(t.decode()).decode("utf-16-be", "replace")
             for blk in re.findall(rb"beginbfrange(.*?)endbfrange", txt, re.S):
-                for s, e, t in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[(.*?)\])", blk, re.S):
-                    lo, hi = int(s, 16), int(e, 16)
-                    if t:
-                        base = bytes.fromhex(t.decode())
-                        codes = [base[k:k + 2].decode("utf-16-be") for k in range(0, len(base), 2)]
-                        if len(codes) == 1:
-                            for cp in range(lo, hi + 1):
-                                m[cp] = chr(ord(codes[0]) + cp - lo)
-                        else:
-                            for j, cp in enumerate(range(lo, hi + 1)):
-                                if j < len(codes):
-                                    m[cp] = codes[j]
+                for lo_, hi_, dst_ in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk):
+                    lo, hi = int(lo_, 16), int(hi_, 16)
+                    base = bytes.fromhex(dst_.decode())
+                    codes = [base[k:k + 2].decode("utf-16-be", "replace") for k in range(0, len(base), 2)]
+                    if len(codes) == 1:
+                        for cp in range(lo, hi + 1):
+                            m[cp] = chr(ord(codes[0]) + cp - lo)
                     else:
-                        lo2, hi2 = int(s, 16), int(e, 16)
-                        for j, cp in enumerate(range(lo2, min(hi2, lo2 + 4096) + 1)):
-                            m.setdefault(cp, chr(lo2 + j))
-            # array form fallback
-            for blk in re.findall(rb"beginbfrange(.*?)endbfrange", txt, re.S):
-                for s, e, arr in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[(.*?)\]", blk, re.S):
-                    lo = int(s, 16)
-                    for j, hx in enumerate(re.findall(rb"<([0-9A-Fa-f]+)>", arr)):
+                        for j, cp in enumerate(range(lo, hi + 1)):
+                            if j < len(codes):
+                                m[cp] = codes[j]
+                for lo_, hi_, arr_ in re.findall(
+                        rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[((?:\s*<[0-9A-Fa-f]+>\s*)+)\]", blk):
+                    lo = int(lo_, 16)
+                    for j, hx in enumerate(re.findall(rb"<([0-9A-Fa-f]+)>", arr_)):
                         m[lo + j] = bytes.fromhex(hx.decode()).decode("utf-16-be", "replace")
         self.cache[key] = m
         return m
@@ -266,10 +263,13 @@ class Doc:
         blob = b"".join(decode(c) for c in (self.deref(x) for x in conts or []) if isinstance(c, Stream))
         spans, segs = [], []
         self._exec(blob, self.fontmap(page), [1, 0, 0, 1, 0, 0], spans, segs, H, page)
-        vl = sorted({(round(x, 2), round(y1, 2), round(y2, 2))
-                     for x, y1, y2 in _norm(segs, True)})
-        hl = sorted({(round(y, 2), round(x1, 2), round(x2, 2))
-                     for y, x1, x2 in _norm(segs, False)})
+        top = [(x1, H - y1, x2, H - y2) for x1, y1, x2, y2 in segs]
+        vl = sorted({(round(x, 2), round(min(y1, y2), 2), round(max(y1, y2), 2))
+                     for x, y1, x2, y2 in top
+                     if abs(x - x2) <= 0.6 and abs(y1 - y2) >= 30})
+        hl = sorted({(round((y1 + y2) / 2, 2), round(min(x1, x2), 2), round(max(x1, x2), 2))
+                     for x1, y1, x2, y2 in top
+                     if abs(y1 - y2) <= 0.6 and abs(x1 - x2) >= 30})
         return {"spans": spans, "vlines": [list(v) for v in vl], "hlines": [list(v) for v in hl]}
 
     def _exec(self, blob, fonts, ctm0, spans, segs, H, page, depth=0):
@@ -315,6 +315,9 @@ class Doc:
                     i += 2
                     continue
                 j = blob.find(b">", i)
+                if j < 0:
+                    i += 1
+                    continue
                 ops.append(bytes.fromhex(re.sub(rb"\s", b"", blob[i + 1:j]).decode("ascii", "ignore")))
                 i = j + 1
                 continue
@@ -375,7 +378,7 @@ class Doc:
                     txt = "".join(dec(x, fonts.get(font) if font in fonts else None) for x in pieces)
                     if txt.strip():
                         x0, y0 = pt(tm[4], tm[5], ctm)
-                        em = abs(fonts.get(font, {}).get("size", 1.0) * det(tm))
+                        em = abs(fonts.get(font, {}).get("size", 1.0) * math.sqrt(abs(det(tm))))
                         spans.append({"y": round(H - y0, 2), "x": round(x0, 2), "t": txt, "size": round(em, 2)})
                 elif op == "m":
                     cur = [pt(a[-2], a[-1], ctm)]
@@ -435,14 +438,6 @@ def dec(bs, finfo):
             out.append(mp.get(cid, ""))
         return "".join(out)
     return bs.decode("latin-1")
-
-
-def _norm(segs, vert):
-    for x1, y1, x2, y2 in segs:
-        if vert and abs(x1 - x2) <= 0.6 and abs(y1 - y2) >= 30:
-            yield (round((x1 + x2) / 2, 2), round(min(y1, y2), 2), round(max(y1, y2), 2))
-        if not vert and abs(y1 - y2) <= 0.6 and abs(x1 - x2) >= 30:
-            yield (round((y1 + y2) / 2, 2), round(min(x1, x2), 2), round(max(x1, x2), 2))
 
 
 def extract(path):

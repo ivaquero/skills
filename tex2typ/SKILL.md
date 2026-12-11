@@ -1,96 +1,90 @@
 ---
 name: tex2typ
-description: "TODO: Complete and informative explanation of what the skill does and when to use it. Include WHEN to use this skill - specific scenarios, file types, or tasks that trigger it."
+description: 把 LaTeX 版式文档(.tex/.cls/.sty, 附参考 PDF)严格复刻成 Typst(.typ)时使用。核心是「编译→纯标准库提取 PDF 版面→逐 span 比对→线性修正常量」的测量校准闭环, 另有模板化(sp/m 常数表)、自适应检验与数值精度收敛。触发词: tex转typ、latex转typst、LaTeX 复刻、typst 复刻、版面还原、排版对齐、逐元素校对、严格复现、简历复刻、.cls、.typ、measure、pdfread。不用于: 只换内容不换排版的转写; 课件幻灯片规范(见 project-typ)。
+agent_created: true
 ---
 
-# Tex2typ
+# tex2typ
 
-## Overview
+**技能类型**：流程型 —— 一条六步校准闭环，每步有可判定的完成标志；交付物固定为「模板 + 文档」两个 `.typ` 文件和逐轮比对记录。本文路径均相对技能目录。
 
-[TODO: 1-2 sentences explaining what this skill enables]
+## 边界
 
-## Structuring This Skill
+- 目标是对位**复现**（每个文本块基线、每条分隔线落位），不是「看起来差不多」。
+- 复刻与再排版混做必翻车：先对位达标，再谈 em 化、自适应、精度收敛，各自单独重跑比对。
+- 暂停点：容差带需用户确认；精度收位（保留几位小数）与零位移不可兼得，实测数字摆出来让用户拍板。
 
-[TODO: Choose the structure that best fits this skill's purpose. Common patterns:
+## 输入与判据
 
-**1. Workflow-Based** (best for sequential processes)
+- 收齐 `.tex/.cls`、参考 PDF、图片资产；核对页数与字体。参考 PDF 缺失时先让用户编译出来，不要凭源码心算版面。
+- 容差带默认严格 `tol=0.05`（交付级）到 `0.5`（可用级），首轮就问清。
+- 完成标志：参考 PDF 存在，容差带已确认。
 
-- Works well when there are clear step-by-step procedures
-- Example: DOCX skill with "Workflow Decision Tree" → "Reading" → "Creating" → "Editing"
-- Structure: ## Overview → ## Workflow Decision Tree → ## Step 1 → ## Step 2...
+## 工序
 
-**2. Task-Based** (best for tool collections)
+### 1. 勘查——先量后猜
 
-- Works well when the skill offers different operations/capabilities
-- Example: PDF skill with "Quick Start" → "Merge PDFs" → "Split PDFs" → "Extract Text"
-- Structure: ## Overview → ## Quick Start → ## Task Category 1 → ## Task Category 2...
+从源码提取版式事实，逐项落成表（几何边距、字号、行高 `baselineskip×linespread`、段间距、标题前后距、列表间距、页眉页脚、表格列宽、分隔线位置）。拿不准的先 `dump` 参考 PDF 实测，不要按宏包文档推算就下笔。
 
-**3. Reference/Guidelines** (best for standards or specifications)
+- 完成标志：每个垂直方向参数都有来源标注的 pt 目标值（实测优先于算式）。
+- 包名到 Typst 旋钮的映射见 `references/latex-map.md`（勘查与起草时读）。
 
-- Works well for brand guidelines, coding standards, or requirements
-- Example: Brand styling with "Brand Guidelines" → "Colors" → "Typography" → "Features"
-- Structure: ## Overview → ## Guidelines → ## Specifications → ## Usage...
+### 2. 起草——模板与文档分离
 
-**4. Capabilities-Based** (best for integrated systems)
+拆成两个文件：模板放引擎（排版函数、`show` 规则）和常数表，文档只放内容和调用。首版常数允许全用实测 pt 字面量，先求「对」再求「简」。图标字体注意 `solid: true` 之类的显式变体参数。
 
-- Works well when the skill provides multiple interrelated features
-- Example: Product Management with "Core Capabilities" → numbered capability list
-- Structure: ## Overview → ## Core Capabilities → ### 1. Feature → ### 2. Feature...
+- 命令：`typst compile --root <目录> <文档>.typ draft.pdf`（`--root` 让相对路径的图与模板可解析）。
+- 完成标志：编译零警告，页数与参考一致。
 
-Patterns can be mixed and matched as needed. Most skills combine patterns (e.g., start with task-based, add workflow for complex operations).
+### 3. 校准闭环——本技能的主路
 
-Delete this entire "Structuring This Skill" section when done - it's just guidance.]
+```bash
+python scripts/measure.py dump <参考.pdf> -o gold.json
+python scripts/measure.py cmp gold.json draft.pdf --tol <容差>
+```
 
-## [TODO: Replace with the first main section based on chosen structure]
+- 每轮只改一个参数，或沿「一组同值位移 → 共同上游间距」做一次线性修正；改完重编译重比对，每版达标 PDF 滚动成为新基线。
+- 先判性质再动手：span 数不同或分页不同是**结构问题**（多余包装块、fallback 间距、空格被吞），数值修正救不了结构错位——结构问题先按 `references/pitfalls.md` 排雷。
+- 位移明细的 top 项就是下一轮的修改对象；竖线（vline）差异单独核对，缺线、多线都算失败。
+- 完成标志：`cmp` 退出码 0，或 `max|dy|` 落在容差带内且 vline 无缺漏。
 
-[TODO: Add content here. See examples in existing skills:
+### 4. 模板化——常数下沉
 
-- Code samples for technical skills
-- Decision trees for complex workflows
-- Concrete examples with realistic user requests
-- References to scripts/templates/references as needed]
+版面对齐后，把文档里的散落数值提进模板常数表：垂直量一律写成 em（相对正文字号），水平量与页面几何保留 pt。字典键名不要用连字符。
 
-## Resources
+- 完成标志：替换前后 `cmp` 退出码 0（零位移迁移），`code_eq.py` 确认改动只发生在常数引用。
 
-This skill includes example resource directories that demonstrate how to organize different types of bundled resources:
+### 5. 自适应检验
 
-### scripts/
+把模板里的正文字号临时改 ±10–20% 重新编译（在隔离副本上做，勿动交付文件），抽查一组行高：比值应与字号比一致，分隔线端点应随文字同步移动。
 
-Executable code (Python/Bash/etc.) that can be run directly to perform specific operations.
+- 完成标志：抽查行距比值与字号比一致到小数点后 2–3 位。残留不缩放的就是漏网的绝对值，回第 4 步。
 
-**Examples from other skills:**
+### 6. 精度收敛与护栏
 
-- PDF skill: `fill_fillable_fields.py`, `extract_form_field_info.py` - utilities for PDF manipulation
-- DOCX skill: `document.py`, `utilities.py` - Python modules for document processing
+按用户要求收位数（如 em 两位、pt 一位）后必须重跑第 3 步；收位是**有代价的**：把 `max|dy|` 从多少变到多少实测出来写进汇报，不得口头宣称无损。
 
-**Appropriate for:** Python scripts, shell scripts, or any executable code that performs automation, data processing, or specific operations.
+- 命令：`python scripts/audit_units.py <模板>.typ --em 2 --pt 1 --keep <基准字号键>`。
+- em 的换算基准（正文字号）通常必须豁免收位——它参与所有相对值的换算，收位等于整版放缩，量级实测给用户看。
+- 只改注释/格式时用 `python scripts/code_eq.py 前.typ 后.typ` 证明代码区未变，可免重测。
+- 完成标志：`audit_units` 退出码 0；收位后的 `cmp` 数字已随交付汇报。
 
-**Note:** Scripts may be executed without loading into context, but can still be read by the AI agent for patching or environment adjustments.
+## 测量脚本
 
-### references/
+- `scripts/pdfread.py`：纯标准库 PDF 版面提取。输出每页 spans（基线 y、顶原点、x、文本、字号）与 vlines/hlines。适配 typst 与 pdflatex/xelatex 的常规输出（经典 xref、Flate、Type0+ToUnicode），不处理加密与对象流。
+- `scripts/measure.py`：`dump` 导出基线 JSON；`cmp` 比对两个 PDF 或 PDF×JSON。span 数相等按 index 配对，否则退化为唯一文本锚点配对（首轮结构差异大时用锚点模式修结构）。退出码 0=达标，1=超差，2=已退化到锚点模式。
+- `scripts/audit_units.py`：审计代码区长度字面量小数位（引号感知的注释剥离；行尾注释常留实测目标值，不参与判定）。
+- `scripts/code_eq.py`：剥注释后逐行比较，判定「是否只改了注释」。
+- `scripts/selfcheck.py`：合成 PDF 全链路自检，必须跑通：`python scripts/selfcheck.py` 退出码 0。
 
-Documentation and reference material intended to be loaded into context to inform the AI agent's process and thinking.
+## 踩坑点
 
-**Examples from other skills:**
+单条格式「现象 → 原因 → 对策」，全量清单在 `references/pitfalls.md`——**每轮校准开工前读一遍**，遇到新坑当场追加，不攒。高频三条先记：
 
-- Product management: `communication.md`, `context_building.md` - detailed workflow guides
-- BigQuery: API reference documentation and query examples
-- Finance: Schema documentation, company policies
+1. em 在缩小的 `text(size:)` 作用域里二次折算 → 先算成绝对值再传入。
+2. 给表格/列表加 `block(above/below:)` 包装会引入第二份间距 → 间距只留一层，加包装前先备份基线。
+3. 页首节标题的段前距会被静默丢弃 → 用显式 nudge 补偿；fallback 间距取错会让整页级联漂移。
 
-**Appropriate for:** In-depth documentation, API references, database schemas, comprehensive guides, or any detailed information that the AI agent should reference while working.
+## 交付物与汇报
 
-### assets/
-
-Files not intended to be loaded into context, but rather used within the output the AI agent produces.
-
-**Examples from other skills:**
-
-- Brand styling: PowerPoint template files (.pptx), logo files
-- Frontend builder: HTML/React boilerplate project directories
-- Typography: Font files (.ttf, .woff2)
-
-**Appropriate for:** Templates, boilerplate code, document templates, images, icons, fonts, or any files meant to be copied or used in the final output.
-
----
-
-**Any unneeded directories can be deleted.** Not every skill requires all three types of resources.
+两个 `.typ`（模板、文档）+ 每轮 `cmp` 记录。汇报必须带实测数字：页数、每页 span 数、`max|dy|`、`max|dx|`、vline 端点差——取自脚本输出，禁止凭感觉报「基本一致」。
