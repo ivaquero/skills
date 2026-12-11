@@ -304,12 +304,12 @@ The OPC package is generated in pure Python. Static verification and reverse-ren
 | Group               | Skill                                     | One line                                                  | Design                                        |
 | :------------------ | :---------------------------------------- | :-------------------------------------------------------- | :-------------------------------------------- |
 | Tooling             | [`skill-inspect`](#skill-inspect)         | Audit an existing skill, report first, fix on approval    | [Design](docs/design.en.md#skill-inspect)     |
-| Tooling             | [`docs-enhance`](#docs-enhance)           | Verify facts, split docs by reader, restructure safely    | [Design](docs/design.en.md#docs-enhance)      |
 | Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan | [Design](docs/design.en.md#media-merge)       |
-| Tooling             | [`docs-scrape`](#docs-scrape)             | Web articles to a local archive: probe, then route        | [Design](docs/design.en.md#docs-scrape)       |
 | Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io, then repair the reverse-engineered output | [Design](docs/design.en.md#svg2drawio)        |
 | Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                       | [Design](docs/design.en.md#typ2drawio)        |
 | Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks              | [Design](docs/design.en.md#drawio2vsdx)       |
+| Docs                | [`docs-enhance`](#docs-enhance)           | Verify facts, split docs by reader, restructure safely    | [Design](docs/design.en.md#docs-enhance)      |
+| Docs                | [`docs-scrape`](#docs-scrape)             | Web articles to a local archive: probe, then route        | [Design](docs/design.en.md#docs-scrape)       |
 | Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty           | [Design](docs/design.en.md#project-py)        |
 | Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation              | [Design](docs/design.en.md#project-tex)       |
 | Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile             | [Design](docs/design.en.md#project-typ)       |

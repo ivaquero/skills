@@ -113,47 +113,6 @@ flowchart TD
     J -->|无| K["5 接缝确认后交付"]
 ```
 
-### docs-scrape
-
-把网页文章抓成本地存档。难点不在解析，在**先搞清哪条路通**。
-
-抓取失败几乎都不是站点挂了。真实原因分三类，处置完全不同：宿主没给抓取工具配远端后端（报 `local fallback disabled`）、域名被网络策略挡住（连接失败，curl 给 `000`）、正文压根不在 HTML 里。把 `000` 当 404 处理，就会开始重试、换 UA、装无头浏览器——三者全都无效。所以第一步是十秒探测，一条命令列出每个域名的真实状态，再按状态选通道。
-
-```bash
-python <this skill dir>/scripts/scrape.py probe https://x.com/<user>/status/<id>
-python <this skill dir>/scripts/scrape.py <url>                # 落到 articles/<标题 slug>，主题自动判
-python <this skill dir>/scripts/scrape.py <url> --topic AI      # 文件名前缀 `AI - 标题.md`
-python <this skill dir>/scripts/scrape.py <url> --no-images    # 只要文字，图片留远端 URL
-python <this skill dir>/scripts/selfcheck.py                   # 离线自检
-```
-
-X 通道的正文在 `article.content.blocks` 里，是 Draft.js 结构。这里有一处**不报错但会静默丢图**的坑：`entityMap` 被给成数组，而块里 `entityRanges[].key` 指向的是条目自带的 `key` 字段，不是数组下标。真实数据里 18 个图片块的 key 是 `0,2,3,4,…,20`，而 `key=0` 的条目排在第 15 位——按下标取，会拿一个 `LINK` 实体当图片，那张图就消失了。`assets/sample-x.json` 照这个陷阱造夹具，自检里有一条专门盯它。同类的小坑还有两个：标题自带 `Bold`（照抄会渲染成 `## **标题**`），封面常常不在 `media_entities` 里（只查表会让封面永久丢失）。
-
-图片是第二条独立的通道问题：`pbs.twimg.com` 被挡时，搜索引擎的缩略图服务往往还通，于是直连失败自动改走 `https://www.bing.com/th?u=<urlencode>`。代价是可能只拿到压到 1600px 的缩略图，所以 `metadata.json` 给每张图记 `route`（`direct` / `proxy` / `failed`），交付时照实说。落盘后缀取自字节而不是 URL——代理会把 png 转成 jpeg，照 URL 命名会得到一个扩展名撒谎的文件。
-
-产物按「主题 - 文章名」命名：正文三件是 `<主题> - <标题>.md`、同名 `.html`、可选 `.pdf`，`metadata.json` 与 `raw.json` 保持固定名（它们描述这次抓取，不是文章）。标题转文件名走 `render.stem(title, topic)`：先过 `render.title_case()`——只动每个词的首个字母，词内写法（`iPhone` / `OpenAI` / `macOS`）与 ≤4 字母的全大写缩写（`AI`、`HTML`）原样保留，虚词表刻意收得短（`up` / `over` / `off` 这类常当动词小品词的词不进去），连字符复合词的第一段照常大写，整篇大写的标题不猜、退回原样；然后顶上前缀、换掉文件系统不认的字符，再修 Windows 的两处硬规矩（结尾不能是句点或空格，不能是保留设备名）。长度截到 90 字，前缀占的额度从标题里扣，所以截断也不会把 `AI -` 这段前缀截掉（尾随空格跟着前缀一起留）。主题取自 `scripts/topic.py`：词表封闭在 `CANONICAL` 十四档（`AI` `Dev` `Data` `Science` `Health` `Education` `Language` `Career` `Finance` `Business` `Culture` `Travel` `Hardware` `Life`），`pick()` 按标题 3 / 小标题 2 / 正文 1 加权命中打分（同词去重），最高分不足 4、或与次高只差 2 分以内就返回空串——少一个前缀只是朴素，错一个前缀会被当成真分类，以后按主题筛就筛不动了；命令行把那行分数打出来，就是为了让误判当场可见。目录名另走 `render.slug()`（不吃前缀），折成连字符并截到 60 字符——目录要能当 URL 段，文件名要给人看。Markdown 与 HTML 都引用相对路径，因此整个目录能直接搬走；`--no-images` 破坏的正是这条性质。
-
-`--pdf` 是可选的一步，做法值得说清：**不从 md 转**。本包的 Doc 已经能直接渲染 HTML，从 md 再转一遍等于把信息重新解析一次——pandoc 会把独占一段的图片包成 `figure` + `figcaption`（alt 是「配图」，印出来每张图下面挂一个「配图」），硬换行要再补，相对路径要再解析。所以打印版走同一个 `render.to_html()`，只追加一段 `PRINT_CSS`（A4、按 pt 的字号、图表与引用块禁止跨页、图片限高、强制浅色），再交给本机 Chrome / Edge 以 `--headless=new` 打印。版式天然与阅读版同源，代价是依赖本机有浏览器——没有就明确报错，不偷偷退回一套丑样式。PDF 里没有页码：Chrome 的 CSS 打印不支持 `@page` 计数器，它自带的页眉页脚是「标题 + 日期 + URL」，比没有更难看，于是关掉。排版约定与 `metadata.json` 的字段表在 `references/output.md`。
-
-给**已有存档**补 PDF 是另一条路：`scrape.py pdf <目录或 .md>`。这时 Doc 已经不在了，只能读 md，于是 pandoc 重新进场，但样式仍是同一套 `render.CSS` + `PRINT_CSS`，两份 PDF 的长相一致。送进 pandoc 之前有两步预处理，都是历史存档的真实毛病：`_harden_quotes` 给引用块逐行补硬换行（否则多行提示词模板挤成一段），`_tidy_emphasis` 把 `**加粗 **` 的首尾空白挪到标记外（CommonMark 要求收尾星号紧跟文字，带空格的写法不成立，星号会原样印出来）。两步只改标记位置、不动文字，代码块整段跳过；文件名取 md 的一级标题走同一个 `render.stem()`，主题前缀先从 `metadata.json.topic` 继承、没记就沿 md 文件名里已有的那段（`render.split_prefix()`），与 md 现名只差大小写时直接沿用 md，同一目录里不留两种写法；传目录时要求里面恰好一个 `.md`，多个就报错而不是猜。
-
-流程如下，降级发生在它真正发生的位置：
-
-```mermaid
-flowchart TD
-    A["1 探测：每个域名的真实状态"] --> B{"正文在哪"}
-    B -->|X 长文| C["fxtwitter 接口，退路 syndication"]
-    B -->|普通网页| D["取 HTML：有 article 用它，否则整页去导航"]
-    C --> E["2 解析成 Doc：块 / run / 媒体"]
-    D --> E
-    E --> F{"图片直连通吗"}
-    F -->|通| G["direct"]
-    F -->|不通| H["图片代理，魔数校验后落盘"]
-    G --> I["3 落盘：md + html + metadata + raw.json"]
-    H --> I
-    I --> J["4 核对块数 / 词数 / 图片数，报告降级情况"]
-```
-
 ### svg2drawio
 
 把 SVG 转成 draw.io，分两条工序；先判该走哪条，再谈保真与可编辑。
@@ -383,6 +342,47 @@ flowchart TD
 模板与正文之间最容易漂移的是接口：正文写了某个开关而 argparse 里没有，照抄命令就失败。`selfcheck.py` 因此从 `references/` 的 python 围栏抽出 `add_argument(...)` 集合，与正文出现的每个长开关逐一比对；反向再查模板 import 的第三方库是否都在安装行声明过（首跑就抓出 `pymupdf` 未声明）。脚本自己还会造一个写坏的临时副本，确认这些规则真的会红。
 
 两个模板的真实行为靠实跑校准，而不是靠读代码。首轮落地跑了 52 项断言，暴露三处缺陷：`--index` 打的是列表下标而非写出文件的物理行、输入不存在时抛裸 `PackageNotFoundError`、有序列表编号在 PDF 里整列消失。图书规模压测又逐类确认了**静默丢失**：文本框里的边栏、单元格里的嵌套表、独立 part 里的脚注尾注，再加上 `m:t` 里的公式与 `comments.xml` 里的批注——`Paragraph.text` 与 `Cell.text` 都够不到这五类，模板现在按 `[公式]` / `[框]` / `[嵌套表: …]` / `[脚注 n]` / `[批注 n]` 五种前缀补出；公式只做线性化不求排版还原，批注明确标成别人的话，两者都不许当成原文照抄。这些结论连同旧写法的反证一起进了 `selfcheck.py` 的契约表：每条既验当前写法成立，又验改回旧写法必被抓，所以围栏代码与判据串必须同步修改。
+
+### docs-scrape
+
+把网页文章抓成本地存档。难点不在解析，在**先搞清哪条路通**。
+
+抓取失败几乎都不是站点挂了。真实原因分三类，处置完全不同：宿主没给抓取工具配远端后端（报 `local fallback disabled`）、域名被网络策略挡住（连接失败，curl 给 `000`）、正文压根不在 HTML 里。把 `000` 当 404 处理，就会开始重试、换 UA、装无头浏览器——三者全都无效。所以第一步是十秒探测，一条命令列出每个域名的真实状态，再按状态选通道。
+
+```bash
+python <this skill dir>/scripts/scrape.py probe https://x.com/<user>/status/<id>
+python <this skill dir>/scripts/scrape.py <url>                # 落到 articles/<标题 slug>，主题自动判
+python <this skill dir>/scripts/scrape.py <url> --topic AI      # 文件名前缀 `AI - 标题.md`
+python <this skill dir>/scripts/scrape.py <url> --no-images    # 只要文字，图片留远端 URL
+python <this skill dir>/scripts/selfcheck.py                   # 离线自检
+```
+
+X 通道的正文在 `article.content.blocks` 里，是 Draft.js 结构。这里有一处**不报错但会静默丢图**的坑：`entityMap` 被给成数组，而块里 `entityRanges[].key` 指向的是条目自带的 `key` 字段，不是数组下标。真实数据里 18 个图片块的 key 是 `0,2,3,4,…,20`，而 `key=0` 的条目排在第 15 位——按下标取，会拿一个 `LINK` 实体当图片，那张图就消失了。`assets/sample-x.json` 照这个陷阱造夹具，自检里有一条专门盯它。同类的小坑还有两个：标题自带 `Bold`（照抄会渲染成 `## **标题**`），封面常常不在 `media_entities` 里（只查表会让封面永久丢失）。
+
+图片是第二条独立的通道问题：`pbs.twimg.com` 被挡时，搜索引擎的缩略图服务往往还通，于是直连失败自动改走 `https://www.bing.com/th?u=<urlencode>`。代价是可能只拿到压到 1600px 的缩略图，所以 `metadata.json` 给每张图记 `route`（`direct` / `proxy` / `failed`），交付时照实说。落盘后缀取自字节而不是 URL——代理会把 png 转成 jpeg，照 URL 命名会得到一个扩展名撒谎的文件。
+
+产物按「主题 - 文章名」命名：正文三件是 `<主题> - <标题>.md`、同名 `.html`、可选 `.pdf`，`metadata.json` 与 `raw.json` 保持固定名（它们描述这次抓取，不是文章）。标题转文件名走 `render.stem(title, topic)`：先过 `render.title_case()`——只动每个词的首个字母，词内写法（`iPhone` / `OpenAI` / `macOS`）与 ≤4 字母的全大写缩写（`AI`、`HTML`）原样保留，虚词表刻意收得短（`up` / `over` / `off` 这类常当动词小品词的词不进去），连字符复合词的第一段照常大写，整篇大写的标题不猜、退回原样；然后顶上前缀、换掉文件系统不认的字符，再修 Windows 的两处硬规矩（结尾不能是句点或空格，不能是保留设备名）。长度截到 90 字，前缀占的额度从标题里扣，所以截断也不会把 `AI -` 这段前缀截掉（尾随空格跟着前缀一起留）。主题取自 `scripts/topic.py`：词表封闭在 `CANONICAL` 十四档（`AI` `Dev` `Data` `Science` `Health` `Education` `Language` `Career` `Finance` `Business` `Culture` `Travel` `Hardware` `Life`），`pick()` 按标题 3 / 小标题 2 / 正文 1 加权命中打分（同词去重），最高分不足 4、或与次高只差 2 分以内就返回空串——少一个前缀只是朴素，错一个前缀会被当成真分类，以后按主题筛就筛不动了；命令行把那行分数打出来，就是为了让误判当场可见。目录名另走 `render.slug()`（不吃前缀），折成连字符并截到 60 字符——目录要能当 URL 段，文件名要给人看。Markdown 与 HTML 都引用相对路径，因此整个目录能直接搬走；`--no-images` 破坏的正是这条性质。
+
+`--pdf` 是可选的一步，做法值得说清：**不从 md 转**。本包的 Doc 已经能直接渲染 HTML，从 md 再转一遍等于把信息重新解析一次——pandoc 会把独占一段的图片包成 `figure` + `figcaption`（alt 是「配图」，印出来每张图下面挂一个「配图」），硬换行要再补，相对路径要再解析。所以打印版走同一个 `render.to_html()`，只追加一段 `PRINT_CSS`（A4、按 pt 的字号、图表与引用块禁止跨页、图片限高、强制浅色），再交给本机 Chrome / Edge 以 `--headless=new` 打印。版式天然与阅读版同源，代价是依赖本机有浏览器——没有就明确报错，不偷偷退回一套丑样式。PDF 里没有页码：Chrome 的 CSS 打印不支持 `@page` 计数器，它自带的页眉页脚是「标题 + 日期 + URL」，比没有更难看，于是关掉。排版约定与 `metadata.json` 的字段表在 `references/output.md`。
+
+给**已有存档**补 PDF 是另一条路：`scrape.py pdf <目录或 .md>`。这时 Doc 已经不在了，只能读 md，于是 pandoc 重新进场，但样式仍是同一套 `render.CSS` + `PRINT_CSS`，两份 PDF 的长相一致。送进 pandoc 之前有两步预处理，都是历史存档的真实毛病：`_harden_quotes` 给引用块逐行补硬换行（否则多行提示词模板挤成一段），`_tidy_emphasis` 把 `**加粗 **` 的首尾空白挪到标记外（CommonMark 要求收尾星号紧跟文字，带空格的写法不成立，星号会原样印出来）。两步只改标记位置、不动文字，代码块整段跳过；文件名取 md 的一级标题走同一个 `render.stem()`，主题前缀先从 `metadata.json.topic` 继承、没记就沿 md 文件名里已有的那段（`render.split_prefix()`），与 md 现名只差大小写时直接沿用 md，同一目录里不留两种写法；传目录时要求里面恰好一个 `.md`，多个就报错而不是猜。
+
+流程如下，降级发生在它真正发生的位置：
+
+```mermaid
+flowchart TD
+    A["1 探测：每个域名的真实状态"] --> B{"正文在哪"}
+    B -->|X 长文| C["fxtwitter 接口，退路 syndication"]
+    B -->|普通网页| D["取 HTML：有 article 用它，否则整页去导航"]
+    C --> E["2 解析成 Doc：块 / run / 媒体"]
+    D --> E
+    E --> F{"图片直连通吗"}
+    F -->|通| G["direct"]
+    F -->|不通| H["图片代理，魔数校验后落盘"]
+    G --> I["3 落盘：md + html + metadata + raw.json"]
+    H --> I
+    I --> J["4 核对块数 / 词数 / 图片数，报告降级情况"]
+```
 
 ## 项目规范
 

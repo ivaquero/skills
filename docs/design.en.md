@@ -111,46 +111,6 @@ flowchart TD
     J -->|No| K["5 Check the seam, then deliver"]
 ```
 
-### docs-scrape
-
-Saves a web article as a local archive. The hard part is not parsing; it is **finding out which route is open**.
-
-A failed fetch is almost never a dead site. There are three distinct causes, and each needs a different response: the host gave the fetch tool no remote backend (`local fallback disabled`), the domain is blocked by network policy (connection refused — curl reports `000`), or the body is not in the HTML at all. Treating `000` as a 404 sends you into retries, user-agent swaps and headless browsers, none of which help. So the first step is a ten-second probe that prints the real status of every host, and the channel is chosen from that.
-
-```bash
-python <this skill dir>/scripts/scrape.py probe https://x.com/<user>/status/<id>
-python <this skill dir>/scripts/scrape.py <url>                # writes articles/<title slug>
-python <this skill dir>/scripts/scrape.py <url> --no-images    # text only, remote image URLs kept
-python <this skill dir>/scripts/selfcheck.py                   # offline self-check
-```
-
-The X channel reads the body from `article.content.blocks`, a Draft.js structure. It hides a trap that **loses images without raising anything**: `entityMap` arrives as an array, but `entityRanges[].key` points at each entry's own `key` field, not at its array index. In real data the 18 image blocks carry keys `0,2,3,4,…,20` while the entry with `key=0` sits at position 15 — index into the array and a `LINK` entity is taken for an image, and that image silently disappears. `assets/sample-x.json` is built around this trap, and one self-check guards it. Two smaller ones: headings carry a full-length `Bold` range (copied verbatim it renders as `## **Heading**`), and the cover is usually absent from `media_entities` (looking only there loses it for good).
-
-Images are a second, independent channel problem: when `pbs.twimg.com` is blocked, an image search thumbnail service often still answers, so a failed direct fetch falls back to `https://www.bing.com/th?u=<urlencode>`. The cost is that the result may be a thumbnail capped at 1600px, so `metadata.json` records a `route` per image (`direct` / `proxy` / `failed`) and the report has to say which. The file extension comes from the bytes rather than the URL — the proxy transcodes png to jpeg, so naming by URL produces a file whose extension lies.
-
-Outputs are named after the article title: the three body files are `<title>.md`, `<title>.html` and optionally `<title>.pdf`, while `metadata.json` and `raw.json` keep fixed names (they describe the fetch, not the article). Title-to-filename goes through `render.stem()`, which keeps case and punctuation and only replaces characters the filesystem rejects, plus the two Windows rules (no trailing dot or space, no reserved device names); the folder name goes through `render.slug()` instead — lowercased, hyphenated, cut at 60 characters — because a folder has to work as a URL segment while a filename is read by a person. Both documents reference relative paths, so the folder moves as a unit; `--no-images` is exactly what breaks that property.
-
-`--pdf` is an optional step and worth spelling out: **it does not go through markdown**. The Doc can already render HTML, so converting md again would mean re-parsing everything — pandoc wraps a standalone image in `figure` + `figcaption` (alt text is 配图, so every figure gets a stray caption), hard line breaks need re-adding, relative paths need re-resolving. The print version therefore calls the same `render.to_html()` and appends a `PRINT_CSS` block (A4, pt-based sizes, no page breaks inside figures or quotes, capped image height, forced light theme), then hands it to the local Chrome / Edge with `--headless=new`. Layout matches the reading view by construction; the price is a browser dependency — and when there is none, the command says so instead of falling back to something ugly. There are no page numbers: Chrome's CSS printing has no `@page` counters, and its built-in header is "title + date + URL", which looks worse than nothing. Layout conventions and the `metadata.json` field table live in `references/output.md`.
-
-Retrofitting a PDF onto an **existing archive** is the other path: `scrape.py pdf <dir-or-md>`. The Doc is gone by then, so the md is all that is left and pandoc comes back in — but the stylesheet is still `render.CSS` + `PRINT_CSS`, so both PDFs look the same. Two preprocessing steps run before pandoc, both aimed at real defects in older archives: `_harden_quotes` adds hard line breaks inside blockquotes (otherwise a multi-line prompt template collapses into one paragraph), and `_tidy_emphasis` moves the whitespace out of `**bold **` (CommonMark requires the closing asterisk to touch the text, so the spaced form is not emphasis and the asterisks print literally). Both touch marker positions only, never the words, and fenced code blocks are skipped; the filename comes from the md's H1, and passing a directory requires exactly one `.md` — several is an error, not a guess.
-
-The flow, with degradation drawn where it actually happens:
-
-```mermaid
-flowchart TD
-    A["1 Probe: real status of each host"] --> B{"Where is the body"}
-    B -->|X long-form| C["fxtwitter endpoint, syndication as fallback"]
-    B -->|Ordinary page| D["Fetch HTML: use article, else whole page minus chrome"]
-    C --> E["2 Parse into Doc: blocks / runs / media"]
-    D --> E
-    E --> F{"Direct image fetch works"}
-    F -->|Yes| G["direct"]
-    F -->|No| H["Image proxy, magic-byte check, then write"]
-    G --> I["3 Write md + html + metadata + raw.json"]
-    H --> I
-    I --> J["4 Check block / word / image counts, report degradation"]
-```
-
 ### svg2drawio
 
 Converts SVG to draw.io along two pipelines, and decides which one applies before discussing fidelity or editability.
@@ -378,6 +338,46 @@ flowchart TD
 Interfaces drift most easily between template and prose: a flag documented in the body that argparse never declares makes a copied command fail. `selfcheck.py` therefore extracts the `add_argument(...)` set from the python fences in `references/` and compares it against every long flag in the body; in the other direction it verifies that third-party imports inside the templates are all listed in an install line (the first run caught `pymupdf` missing). The script also builds a deliberately broken copy of itself to prove the rules can go red.
 
 Both templates were calibrated by actually running them rather than by reading them. The first landing run of 52 assertions exposed three defects: `--index` printed list offsets instead of physical line numbers in the written file, a missing input died as a bare `PackageNotFoundError`, and ordered-list numbers vanished from the PDF. The book-scale stress pass then surfaced five shapes that disappear silently — sidebars inside floating text boxes, tables nested inside a cell, footnotes and endnotes parked in their own part, inline OMML maths under `m:t`, and review comments in `word/comments.xml` — none of which `Paragraph.text` or `Cell.text` can reach, so the template now extracts all five behind `[公式]`, `[框]`, `[嵌套表: …]`, `[脚注 n]` and `[批注 n]` markers: maths is only linearised rather than re-typeset, and comments are labelled as somebody else's words, so neither may be copied back out as if it were the source text. `selfcheck.py` carries a contract for each of these fixes: an entry proves the current shape holds and that reverting to the old one is caught, which means fence code and guard strings have to move together.
+
+### docs-scrape
+
+Saves a web article as a local archive. The hard part is not parsing; it is **finding out which route is open**.
+
+A failed fetch is almost never a dead site. There are three distinct causes, and each needs a different response: the host gave the fetch tool no remote backend (`local fallback disabled`), the domain is blocked by network policy (connection refused — curl reports `000`), or the body is not in the HTML at all. Treating `000` as a 404 sends you into retries, user-agent swaps and headless browsers, none of which help. So the first step is a ten-second probe that prints the real status of every host, and the channel is chosen from that.
+
+```bash
+python <this skill dir>/scripts/scrape.py probe https://x.com/<user>/status/<id>
+python <this skill dir>/scripts/scrape.py <url>                # writes articles/<title slug>
+python <this skill dir>/scripts/scrape.py <url> --no-images    # text only, remote image URLs kept
+python <this skill dir>/scripts/selfcheck.py                   # offline self-check
+```
+
+The X channel reads the body from `article.content.blocks`, a Draft.js structure. It hides a trap that **loses images without raising anything**: `entityMap` arrives as an array, but `entityRanges[].key` points at each entry's own `key` field, not at its array index. In real data the 18 image blocks carry keys `0,2,3,4,…,20` while the entry with `key=0` sits at position 15 — index into the array and a `LINK` entity is taken for an image, and that image silently disappears. `assets/sample-x.json` is built around this trap, and one self-check guards it. Two smaller ones: headings carry a full-length `Bold` range (copied verbatim it renders as `## **Heading**`), and the cover is usually absent from `media_entities` (looking only there loses it for good).
+
+Images are a second, independent channel problem: when `pbs.twimg.com` is blocked, an image search thumbnail service often still answers, so a failed direct fetch falls back to `https://www.bing.com/th?u=<urlencode>`. The cost is that the result may be a thumbnail capped at 1600px, so `metadata.json` records a `route` per image (`direct` / `proxy` / `failed`) and the report has to say which. The file extension comes from the bytes rather than the URL — the proxy transcodes png to jpeg, so naming by URL produces a file whose extension lies.
+
+Outputs are named after the article title: the three body files are `<title>.md`, `<title>.html` and optionally `<title>.pdf`, while `metadata.json` and `raw.json` keep fixed names (they describe the fetch, not the article). Title-to-filename goes through `render.stem()`, which keeps case and punctuation and only replaces characters the filesystem rejects, plus the two Windows rules (no trailing dot or space, no reserved device names); the folder name goes through `render.slug()` instead — lowercased, hyphenated, cut at 60 characters — because a folder has to work as a URL segment while a filename is read by a person. Both documents reference relative paths, so the folder moves as a unit; `--no-images` is exactly what breaks that property.
+
+`--pdf` is an optional step and worth spelling out: **it does not go through markdown**. The Doc can already render HTML, so converting md again would mean re-parsing everything — pandoc wraps a standalone image in `figure` + `figcaption` (alt text is 配图, so every figure gets a stray caption), hard line breaks need re-adding, relative paths need re-resolving. The print version therefore calls the same `render.to_html()` and appends a `PRINT_CSS` block (A4, pt-based sizes, no page breaks inside figures or quotes, capped image height, forced light theme), then hands it to the local Chrome / Edge with `--headless=new`. Layout matches the reading view by construction; the price is a browser dependency — and when there is none, the command says so instead of falling back to something ugly. There are no page numbers: Chrome's CSS printing has no `@page` counters, and its built-in header is "title + date + URL", which looks worse than nothing. Layout conventions and the `metadata.json` field table live in `references/output.md`.
+
+Retrofitting a PDF onto an **existing archive** is the other path: `scrape.py pdf <dir-or-md>`. The Doc is gone by then, so the md is all that is left and pandoc comes back in — but the stylesheet is still `render.CSS` + `PRINT_CSS`, so both PDFs look the same. Two preprocessing steps run before pandoc, both aimed at real defects in older archives: `_harden_quotes` adds hard line breaks inside blockquotes (otherwise a multi-line prompt template collapses into one paragraph), and `_tidy_emphasis` moves the whitespace out of `**bold **` (CommonMark requires the closing asterisk to touch the text, so the spaced form is not emphasis and the asterisks print literally). Both touch marker positions only, never the words, and fenced code blocks are skipped; the filename comes from the md's H1, and passing a directory requires exactly one `.md` — several is an error, not a guess.
+
+The flow, with degradation drawn where it actually happens:
+
+```mermaid
+flowchart TD
+    A["1 Probe: real status of each host"] --> B{"Where is the body"}
+    B -->|X long-form| C["fxtwitter endpoint, syndication as fallback"]
+    B -->|Ordinary page| D["Fetch HTML: use article, else whole page minus chrome"]
+    C --> E["2 Parse into Doc: blocks / runs / media"]
+    D --> E
+    E --> F{"Direct image fetch works"}
+    F -->|Yes| G["direct"]
+    F -->|No| H["Image proxy, magic-byte check, then write"]
+    G --> I["3 Write md + html + metadata + raw.json"]
+    H --> I
+    I --> J["4 Check block / word / image counts, report degradation"]
+```
 
 ## Project conventions
 
