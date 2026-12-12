@@ -263,6 +263,8 @@ flowchart TD
 
 对齐靠基线而不是目测：`tests/export_baselines.py` 按章导出少量代表数（特征值、积分末态、RHS 取值），序列化成 Julia 字面量写进 `julia/<Pkg>/test/baselines/`；断言容差按性质分级——纯线代 1e-9、RHS 1e-12、长时积分在不稳定流形上放大后 1e-5。基线缺失时 `runtests.jl` 优雅跳过，所以逐章推进不必一次做完。一个反直觉的前提：`solve_ivp` 默认 `rtol=1e-3`，导出基线必须收紧到 `rtol=1e-10, atol=1e-12`，否则 Julia 的定步长 RK4 反而「更精确」，断言会以正确的一方失败。
 
+源模块位于另一仓库且无正文/图片引用时走分支流程（见 `py2julia/references/cross-repo-orphan-port.md`）：先一次性确认复现落点与删除范围，再把算法下沉为包 API、章节脚本只出图；随机种子显式化，stdlib 依赖同步 Project 与两个 Manifest；源不可运行则用 Julia 固定 seed 生成单轨回归基线（不冒充双轨证据）；复现结果与正文符号约定冲突时只列入 companion、不插正文；删除前审计引用并隔离外部进程的并发改动。
+
 ```bash
 python tests/export_baselines.py
 julia --project=julia/<Pkg> -e 'using Pkg; Pkg.test()'

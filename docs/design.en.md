@@ -259,6 +259,8 @@ Migrates Python scientific-computing and plotting scripts to Julia + CairoMakie 
 
 Alignment runs on baselines, not on looking at plots. `tests/export_baselines.py` exports a few representative numbers per chapter (eigenvalues, final integrated states, RHS evaluations) and serialises them as Julia literals into `julia/<Pkg>/test/baselines/`; assertion tolerances are graded by nature — 1e-9 for plain linear algebra, 1e-12 for the RHS, 1e-5 for long integrations amplified along an unstable manifold. A missing baseline makes `runtests.jl` skip politely, so chapters can advance one at a time. The counter-intuitive prerequisite: `solve_ivp` defaults to `rtol=1e-3`, so baselines must be regenerated at `rtol=1e-10, atol=1e-12` — otherwise Julia's fixed-step RK4 is "more accurate" and the assertion fails on the correct side.
 
+For a source module in another repo with no chapter or figure references, take the separate branch documented in `py2julia/references/cross-repo-orphan-port.md`: confirm reproduction target and deletion scope up front, sink algorithms into the package API with thin chapter scripts, make RNG seeds explicit, sync stdlib dependencies across Project and both Manifests, use fixed-seed single-track baselines when Python cannot run (never presented as dual-track proof), keep figures out of the body when their sign convention conflicts with the text, and isolate concurrent external edits during cleanup.
+
 ```bash
 python tests/export_baselines.py
 julia --project=julia/<Pkg> -e 'using Pkg; Pkg.test()'

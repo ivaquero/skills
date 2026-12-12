@@ -339,7 +339,7 @@ Port this textbook's Python chapters to Julia one at a time, and both sides must
 Add numerical baseline contract tests on the Julia side so CI runs them every time.
 ```
 
-Six steps per port: build the shared package, port the script, align on numerical baselines, run visual QA, update the document references, delete the old implementation. The baseline exporter's skeleton stays in `references/contract-testing.md`; third-party dependencies appear only inside documentation examples, so the package's `scripts/` remains standard-library-only.
+Six steps per port: build the shared package, port the script, align on numerical baselines, run visual QA, update the document references, delete the old implementation. The baseline exporter's skeleton stays in `references/contract-testing.md`; third-party dependencies appear only inside documentation examples, so the package's `scripts/` remains standard-library-only. Cross-repo orphan modules (no chapter references, no figure outputs) take a separate branch: algorithms sink into the package API, baselines are fixed-seed single-track, and deletion scope is confirmed up front. See `references/cross-repo-orphan-port.md`.
 
 ## Contents
 

@@ -1,6 +1,6 @@
 ---
 name: py2julia
-description: 将 Python 科学计算/绘图脚本逐章（或逐模块）迁移到 Julia + CairoMakie 的双轨工作流：搭建共享包、移植脚本、用数值基线契约测试对齐两侧结果、视觉 QA、更新文档引用、删除旧实现。当用户要求"迁移到 Julia""python 转 julia""逐章移植""给 julia 侧加契约测试"，或在 book-dynamics 类 Typst+Python+Julia 混合仓库中工作时使用。
+description: 将 Python 科学计算/绘图脚本逐章（或逐模块）复现/迁移到 Julia + CairoMakie 的双轨工作流：搭建共享包、移植脚本、用数值基线契约测试对齐两侧结果、视觉 QA、更新文档引用、删除旧实现。当用户要求"迁移到 Julia""复现到 Julia""python 转 julia""逐章移植""跨仓库复现""给 julia 侧加契约测试"，或在 Typst+Python+Julia 混合仓库中工作时使用。
 ---
 
 # Python → Julia 渐进式迁移
@@ -12,6 +12,11 @@ description: 将 Python 科学计算/绘图脚本逐章（或逐模块）迁移�
 按"一章一迁"的节奏把 Python 绘图/数值脚本改为 Julia 实现，迁移期间用
 **契约测试**（Python 导出数值基线 → Julia 侧断言）保证双轨数值一致，
 全部验证通过后才删除对应 Python 代码。禁止一次性大爆炸重写。
+
+**两条入口**：源脚本在本仓库内且被章节引用 → 走下方主线六步；源在另一仓库、
+无章节引用与图片产物的「孤儿模块」→ 走
+[跨仓库孤儿复现分支](references/cross-repo-orphan-port.md)（判定条件见其第 1 节）：
+算法下沉为包 API + 薄章节脚本、固定 seed 单轨基线、删除范围先确认、并发改动隔离。
 
 ## 迁移流程（每章一轮）
 
@@ -75,9 +80,15 @@ description: 将 Python 科学计算/绘图脚本逐章（或逐模块）迁移�
 | `Pkg.test` 契约失败但图正确 | 基线容差太松 → 收紧 `solve_ivp` 的 `rtol/atol` 重新生成                                      |
 | Makie API 报错（参数名/函数名不存在） | CairoMakie 0.15/Makie 0.24 改名 → 见 references/makie-pitfalls.md                  |
 | 编译出的 PDF 里图丢失/黑块 | Typst 解析含内嵌位图的 SVG 失败 → 改导纯矢量或降分辨率 PNG                                    |
+| 预编译报 `UndefVarError: Random not defined` | stdlib 未在 Project.toml 声明 → 同时同步两个 Manifest 的 `deps` 数组，勿跑 `Pkg.update` |
+| `searchsortedfirst` 报方法不存在 | `cumsum` 对元组返回元组 → `collect(cumsum(...))` 转成向量 |
+| 新 API 测了最终结果但覆盖率门禁仍红 | 元测试要求每个导出函数被直接调用 → 底层初始化/单步函数也要进测试 |
+| 忠实复现的图与正文符号约定冲突 | 只列入 `companion(...)` 不插正文，并在报告中说明；溯源 WARN 可接受但 FAIL 必须为零 |
 
 ## Resources
 
+- [references/cross-repo-orphan-port.md](references/cross-repo-orphan-port.md)：跨仓库孤儿
+  模块的判据、包 API 下沉、seed/stdlib 依赖三处同步、单轨基线、符号冲突处置、并发改动隔离与终验清单。
 - [references/contract-testing.md](references/contract-testing.md)：基线导出、序列化、
   `contract_eq` 递归比较、CI 接入的完整代码模式，末尾附可直接复制改写的导出脚本骨架。
 - [references/makie-pitfalls.md](references/makie-pitfalls.md)：matplotlib → CairoMakie

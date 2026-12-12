@@ -343,7 +343,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 给 julia 侧加数值基线契约测试，让 CI 每次都跑。
 ```
 
-六步一迁：搭共享包 → 移植脚本 → 数值基线契约 → 视觉 QA → 更新文档引用 → 删旧实现。基线导出脚本的骨架留在 `references/contract-testing.md`，第三方依赖只出现在文档示例里，包内 `scripts/` 仍是纯标准库。
+六步一迁：搭共享包 → 移植脚本 → 数值基线契约 → 视觉 QA → 更新文档引用 → 删旧实现。基线导出脚本的骨架留在 `references/contract-testing.md`，第三方依赖只出现在文档示例里，包内 `scripts/` 仍是纯标准库。跨仓库且无正文引用的孤儿模块另走一条分支：算法下沉为包 API、固定 seed 单轨基线、删除前先确认范围，详见技能内 `references/cross-repo-orphan-port.md`。
 
 ## 目录
 
