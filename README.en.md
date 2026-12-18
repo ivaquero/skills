@@ -289,22 +289,20 @@ Six steps per port: build the shared package, port the script, align on numerica
 
 ## Contents
 
-| Group               | Skill                                     | One line                                                      | Design                                        |
-| :------------------ | :---------------------------------------- | :------------------------------------------------------------ | :-------------------------------------------- |
-| Tooling             | [`skill-inspect`](#skill-inspect)         | Audit an existing skill, report first, fix on approval        | [Design](docs/design.en.md#skill-inspect)     |
-| Tooling             | [`media-merge`](#media-merge)             | Audio/video stitching: probe, then pick the cheapest plan     | [Design](docs/design.en.md#media-merge)       |
-| Tooling             | [`svg2drawio`](#svg2drawio)               | SVG to draw.io, then repair the reverse-engineered output     | [Design](docs/design.en.md#svg2drawio)        |
-| Tooling             | [`typ2drawio`](#typ2drawio)               | Typst lectures to draw.io mind maps                           | [Design](docs/design.en.md#typ2drawio)        |
-| Tooling             | [`drawio2vsdx`](#drawio2vsdx)             | draw.io to Visio .vsdx, with fidelity checks                  | [Design](docs/design.en.md#drawio2vsdx)       |
-| Tooling             | [`png2julia`](#png2julia)                 | Orphan PNGs reproduced as Makie scripts against the original  | [Design](docs/design.en.md#png2julia)         |
-| Tooling             | [`py2julia`](#py2julia)                   | Python chapters ported to Julia with numerical contract tests | [Design](docs/design.en.md#py2julia)          |
-| Docs                | [`docs-enhance`](#docs-enhance)           | Verify facts, split docs by reader, restructure safely        | [Design](docs/design.en.md#docs-enhance)      |
-| Docs                | [`docs-summarize`](#docs-summarize)       | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#docs-summarize)    |
-| Docs                | [`docs-scrape`](#docs-scrape)             | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#docs-scrape)       |
-| Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)        |
-| Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#project-tex)       |
-| Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile                 | [Design](docs/design.en.md#project-typ)       |
+| Group               | Skill                               | One line                                                      | Design                                     |
+| :------------------ | :---------------------------------- | :------------------------------------------------------------ | :----------------------------------------- |
+| Tooling             | [`skill-inspect`](#skill-inspect)   | Audit an existing skill, report first, fix on approval        | [Design](docs/design.en.md#skill-inspect)  |
+| Tooling             | [`media-merge`](#media-merge)       | Audio/video stitching: probe, then pick the cheapest plan     | [Design](docs/design.en.md#media-merge)    |
+| Tooling             | [`svg2drawio`](#svg2drawio)         | SVG to draw.io, then repair the reverse-engineered output     | [Design](docs/design.en.md#svg2drawio)     |
+| Tooling             | [`typ2drawio`](#typ2drawio)         | Typst lectures to draw.io mind maps                           | [Design](docs/design.en.md#typ2drawio)     |
+| Tooling             | [`drawio2vsdx`](#drawio2vsdx)       | draw.io to Visio .vsdx, with fidelity checks                  | [Design](docs/design.en.md#drawio2vsdx)    |
+| Tooling             | [`png2julia`](#png2julia)           | Orphan PNGs reproduced as Makie scripts against the original  | [Design](docs/design.en.md#png2julia)      |
+| Tooling             | [`py2julia`](#py2julia)             | Python chapters ported to Julia with numerical contract tests | [Design](docs/design.en.md#py2julia)       |
+| Docs                | [`docs-enhance`](#docs-enhance)     | Verify facts, split docs by reader, restructure safely        | [Design](docs/design.en.md#docs-enhance)   |
+| Docs                | [`docs-summarize`](#docs-summarize) | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#docs-summarize) |
+| Docs                | [`docs-scrape`](#docs-scrape)       | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#docs-scrape)    |
+| Project conventions | [`project-py`](#project-py)         | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)     |
+| Project conventions | [`project-tex`](#project-tex)       | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#project-tex)    |
+| Project conventions | [`project-typ`](#project-typ)       | Typst lecture slides: assets, layout, compile                 | [Design](docs/design.en.md#project-typ)    |
 
 Trigger words and invocation examples for every skill are in "Using a skill" above.
-
-The three Scoop bucket skills (`scoop-main-plus`, `scoop-extras-plus`, `scoop-extras-cn`), together with their fork-parity gate, now live in the separate `scoop-skills` repository.
