@@ -144,10 +144,14 @@ agent_created: true
 ```
 
 - 数据一律放 `data/`，**优先 CSV**。
+- **所有表格一律用 `#figure(table(...))` 包住，不裸写 `table(...)`** —— figure 把表格当作 body 并居中，
+  裸 table 靠左。CSV 的 `tableq()`、手写 `table()`、xlsx 的 `xlsx-parser()` 三种都是 figure 的 body，
+  写法见 `references/syntax.md`「表格」；qooklet 书稿里 figure 被模板改成左对齐，居中另按
+  `references/phonokit.md`「落位与校验」在 figure 内部处理。
 - CSV **第一行是表头**，`csv()` 读回来即可直接喂给 `tableq(data, 列数)`。
 - 需要表格编号/引用时用 `figure(tableq(...), caption: "标题", supplement: "Table", kind: table)`；
   课件里更常见的是 `figure(tableq(...), caption: "...")`。
-- 手写表格（少量、无外部数据）直接 `table(columns: (auto,) * n, stroke: table-three-line(rgb("000")), ...)`。
+- 手写表格（少量、无外部数据）写 `#figure(table(columns: (auto,) * n, stroke: table-three-line(rgb("000")), ...), caption: none)`。
   **列宽一律 `(auto,) * n`，n 取实际列数**（五列表写 `* 5`）。不写简写 `columns: n`，也不用 `(1fr,) * n`
   或从 Excel 换算来的 `pt` 定宽 —— `1fr` 把表拉满正文宽、`pt` 是魔数，而 `auto` 让表按内容收缩居中，
   与仍留在 xlsx 的表视觉一致。代价是表间同名列宽不齐，接受。
@@ -377,7 +381,8 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
 - [ ] 新增函数前已检索 qooklet / touying-quick；重复实现的已删除，改用包的版本
 - [ ] 图片放在 `images/`，用 `figure(image(...), caption: none)` 包裹，`height` / `width` 只用百分数
       且以 **5 的倍数**为准（40%~100%），没有 `pt` / `em` / `auto`
-- [ ] 数据放在 `data/`，是 CSV；表格用 `tableq(data, 列数)`；手写表一律 `table(columns: (auto,) * n, …)`
+- [ ] 数据放在 `data/`，是 CSV；**所有表格（含 `tableq()`、手写表、xlsx）都包在 `#figure(table(...))` 里居中**，
+      没有裸写的 `table(...)`（`tableq(data, 列数)`，手写表列宽一律 `(auto,) * n`）
 - [ ] 中文长句保持完整，未被切分成短句
 - [ ] 分栏块二选一：**摘壳的**用裸 `columns()`（不套 `block(height:)`）且**每栏之间都有 `#colbreak()`**（n 栏块 n−1 个）；**块内有有序列表的**保留 `#block(height: ..., …)` 且**一个 `#colbreak()` 都不加**。两种都每栏用 `#[ … ]` 包住
 - [ ] 分栏块里图片的 `height` / `width` 只用百分数（无绝对 `pt` / `em`）；摘过外壳的块，数值已按新基准重新标定
@@ -505,4 +510,4 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
 
 ## 篇幅说明
 
-本文档 508 行 / 估算 ~10.4k token（口径见 `tools/tokencheck.py`），已同时越过「5000 token / 500 行」的软门槛。**不拆的理由：剩下的每一节都在写 `.typ` 的当下被读到，拆出去等于每次多开一个文件。**七条硬规则是动笔前的分流依据；「deck 骨架」与「分栏块」模板每页都要套；「编译与校验」的命令与「检查清单」是「做完」的判据；「踩坑点」的 15 条动版面时几乎必然命中。查表与一次性的部分已经下沉（「自定义函数」的包清单、「代码」的两栏示例、「数据」的 xlsx 示例、「分栏块」的迁移脚本，以及幻灯片字形、密表、整页图、复核档位的全部实测细节 —— 见 `references/deck-layout.md`），各节留了指针。**再增内容时优先下沉到 `references/`，不要抬高这一节记下的水位。**
+本文档 513 行 / 估算 ~10.6k token（口径见 `tools/tokencheck.py`），已同时越过「5000 token / 500 行」的软门槛。**不拆的理由：剩下的每一节都在写 `.typ` 的当下被读到，拆出去等于每次多开一个文件。**七条硬规则是动笔前的分流依据；「deck 骨架」与「分栏块」模板每页都要套；「编译与校验」的命令与「检查清单」是「做完」的判据；「踩坑点」的 15 条动版面时几乎必然命中。查表与一次性的部分已经下沉（「自定义函数」的包清单、「代码」的两栏示例、「数据」的 xlsx 示例、「分栏块」的迁移脚本，以及幻灯片字形、密表、整页图、复核档位的全部实测细节 —— 见 `references/deck-layout.md`），各节留了指针。**再增内容时优先下沉到 `references/`，不要抬高这一节记下的水位。**

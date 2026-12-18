@@ -164,7 +164,7 @@ typst compile --features html x.typ x.html   # 剥掉标签即是排出来的字
 并列的短文本（诗歌两个版本、术语中英对照）用**无框表**比 columns() 好对齐，天然行对行（deck3 实测）：
 
 ```typst
-table(columns: (1fr, 1fr), align: (left, left), inset: (x: 14pt, y: 3pt), stroke: none, …)
+#figure(table(columns: (auto,)*2, align: (left, left), inset: (x: 14pt, y: 3pt), stroke: none, …), caption: none)
 ```
 
 ## 中文版式会撑出空隙的两处

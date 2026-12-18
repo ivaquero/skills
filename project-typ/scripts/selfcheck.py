@@ -6,19 +6,20 @@ Standard library only, offline, one command:
     python selfcheck.py
     python selfcheck.py --list
 
-Five groups, each one an invariant that would otherwise only be caught by a
+Six groups, each one an invariant that would otherwise only be caught by a
 human rereading the files:
 
     identity    frontmatter keys, `name` against the directory, the type line
     docs        every `references/` pointer resolves, and nothing is orphaned
     symbols     the symbol list under the 自定义函数 rule against references/packages.md
+    tables      every fenced bare table() is figure-wrapped, and the rule is stated
     sections    the rule count the text claims, against the `###` subsections it has
     size        whether the body is over the soft limit, and the closing note
 
 The `code/*.py` tools quoted in the body belong to the lectures repo, not to
 this package, so nothing here runs them. What this package can round-trip
-offline is `symbols` (body against the reference doc) and `sections` (the claimed
-rule count against the subsections it has).
+offline is `symbols` (body against the reference doc), `tables` (fenced examples
+against the stated rule) and `sections` (the claimed count against the subsections).
 
 Exit code 0 when clean, 1 when a check reported something, 2 when the package
 itself cannot be read. Report-only -- nothing is ever rewritten.
@@ -63,6 +64,10 @@ RULE_HEADING_RE = re.compile(
 RULE_COUNT_RE = re.compile(r"([一二三四五六七八九十]+)条硬规则")
 H3_RE = re.compile(r"^### ", re.MULTILINE)
 CHECKLIST_ITEM_RE = re.compile(r"^- \[ \]", re.MULTILINE)
+FENCE_RE = re.compile(r"```[a-zA-Z]*\n(.*?)```", re.DOTALL)
+BARE_TABLE_RE = re.compile(r"(?<![\w.-])table\(")
+FIGURE_WRAP_RE = re.compile(r"figure\(\s*$")
+TYST_COMMENT_RE = re.compile(r"//[^\n]*")
 SIZE_CLAIM_RE = re.compile(r"(\d+)\s*行\s*/\s*估算\s*~([\d.]+)k token")
 ANY_H2_RE = re.compile(r"^## ", re.MULTILINE)
 CN_NUMERALS = dict(zip("一二三四五六七八九十", range(1, 11), strict=True))
@@ -317,11 +322,65 @@ def check_size(source: str) -> list[str]:
     return found
 
 
+def _bare_tables_in(text: str) -> list[str]:
+    """Bare table() calls in fenced examples that lack a figure() wrapper."""
+    found: list[str] = []
+    for block in FENCE_RE.findall(text):
+        code = TYST_COMMENT_RE.sub("", block)
+        found.extend(
+            f"bare table() at offset {match.start()}"
+            for match in BARE_TABLE_RE.finditer(code)
+            if not FIGURE_WRAP_RE.search(code[: match.start()])
+        )
+    return found
+
+
+def check_tables(source: str) -> list[str]:
+    """The figure-wrap rule is stated and every fenced table() example obeys it."""
+    found: list[str] = []
+    body = _section(source, "### 数据")
+    if "#figure(table(" not in body or "居中" not in body:
+        found.append("SKILL.md 数据节缺少「#figure(table(...)) 包裹居中」的约定")
+    checklist = _h2_section(source, CHECKLIST_SECTION)
+    if "figure(table(" not in checklist:
+        found.append("SKILL.md 检查清单缺少 figure 包裹表格的勾选项")
+    docs = [SKILL_MD]
+    if REFERENCES.is_dir():
+        docs.extend(sorted(REFERENCES.glob("*.md")))
+    for doc in docs:
+        text = _read(doc)
+        if text is None:
+            found.append(f"{doc.name}: cannot be read as UTF-8")
+            continue
+        found += [f"{doc.name}: {msg}" for msg in _bare_tables_in(text)]
+    return found
+
+
+def check_tables_negative_samples(source: str) -> list[str]:
+    """``check_tables`` must flag a bare table() and pass a figure-wrapped one."""
+    del source  # fixtures are self-contained
+    found: list[str] = []
+    bare = "```typst\n#table(columns: 2, [a], [b])\n```\n"
+    wrapped = (
+        "```typst\n#figure(\n  table(columns: 2, [a], [b]),\n  caption: none,\n)\n```\n"
+    )
+    if not _bare_tables_in(bare):
+        found.append("selfcheck: a bare table() in a fence was not flagged")
+    if _bare_tables_in(wrapped):
+        found.append("selfcheck: a figure-wrapped table() was wrongly flagged")
+    commented = "```typst\n// 手写 table() 的说明，不是调用\n```\n"
+    if _bare_tables_in(commented):
+        found.append("selfcheck: table() in a Typst comment was wrongly flagged")
+    return found
+
+
 CHECKS: tuple[tuple[str, Callable[[str], list[str]]], ...] = (
     ("identity", check_identity),
     ("docs", check_docs),
     ("symbols", check_symbols),
     ("negative-samples", check_negative_samples),
+    ("tables", check_tables),
+    ("tables-negative-samples", check_tables_negative_samples),
     ("sections", check_sections),
     ("size", check_size),
 )

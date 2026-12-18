@@ -148,6 +148,11 @@ python code/unwrap_columns_block.py --splits .tmp/columns-split.json --apply # �
 
 ## 表格
 
+**所有表格一律用 `#figure(table(...))` 包住，不裸写 `table(...)`** —— touying deck 里 figure 默认把 body 居中，
+裸 table 靠左。下面三种写法（CSV→`tableq()`、手写 `table()`、xlsx→`xlsx-parser()`）都是 figure 的 body；
+qooklet 书稿的 figure 被模板改成左对齐，那里要让表居中得在 figure 内部套 block
+（见 `phonokit.md`「落位与校验」）。
+
 ```typst
 // 1) 外部 CSV + 三线表（首选）
 #let data = csv("data/algo-expr.csv")
