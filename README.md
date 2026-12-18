@@ -217,60 +217,6 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 这里最要紧的两条提示正好对应两条规则：任何"新定义一个 helper"的请求都应该先走一遍查包；第三个例子必须落成一个 `python/` 下的真实文件、通过 `read()` 引入，绝不能内联进 `.typ`。
 
-### scoop-main-plus
-
-触发词：*scoop manifest、generate / update / lint manifest、checkver、autoupdate、hash、version bump、Excavator、main-plus、scoop-main-plus。*
-
-```text
-给 main-plus 加上新版 ripgrep 的 manifest。
-```
-
-```text
-把 main-plus 里所有包都升一遍版本并重算 hash。
-```
-
-```text
-检查一下 main-plus bucket。
-```
-
-底层对应的是 `gen --name <app> --recipe <recipe>`、`upd --all --checkver --apply --rehash` 和 `lint`；不传 `--repo` 时 bucket 从 `$Scoop` 解析。
-
-### scoop-extras-plus
-
-触发词：与 main-plus 同一组，把 *main-plus* 换成 *scoop-extras-plus*。
-
-```text
-给新版 IsoBuster 加一个 manifest。
-```
-
-```text
-extras-plus 里哪些包的版本和 URL 已经对不上了？
-```
-
-```text
-把我刚加的那几个包同步进 README 总结表。
-```
-
-第二条是 lint 规则能直接回答的只读问题（`W104`），比跑一次版本升格审计更省事。
-
-### scoop-extras-cn
-
-触发词：与上面同一组，再加 *extras-cn* 与 *scoop-extras-cn*，以及中文形式 *生成 / 更新 / 检查 manifest。*
-
-```text
-给 extras-cn 加一个新包，中文名是「飞书」。
-```
-
-```text
-检查一下 extras-cn 的 README 总结表，哪些包没列进去？
-```
-
-```text
-把 extras-cn 里所有包检查一遍，并把格式问题修掉。
-```
-
-第一条会用到这个 bucket 独有的四列 README 与 `中文名称` 单元格；第二条会命中 `W105`，它的提示会报出实际找到的拼写，这正是让"展示名与 manifest 名不一致"这类问题无需手工翻 README 就能定位的原因。
-
 ### svg2drawio
 
 触发词：*SVG 转 draw.io、转成 drawio、.drawio 格式、drawio 文件、亿图转 drawio、eddx 转 drawio、批量转换 svg、PDF 转 svg 再转 drawio、字形反推、svg2drawio、修复 drawio、drawio 连线不对、连线不是直角、斜着穿框、节点太宽、文字没居中、文字出框、线插进框里、drawio 排版、svg2drawio 后遗症。*
@@ -362,8 +308,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 项目规范     | [`project-py`](#project-py)               | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)        |
 | 项目规范     | [`project-tex`](#project-tex)             | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#project-tex)       |
 | 项目规范     | [`project-typ`](#project-typ)             | Typst 课件：资源、版式、编译               | [设计](docs/design.md#project-typ)       |
-| Scoop bucket | [`scoop-main-plus`](#scoop-main-plus)     | Main-Plus bucket 的 manifest               | [设计](docs/design.md#scoop-main-plus)   |
-| Scoop bucket | [`scoop-extras-plus`](#scoop-extras-plus) | Extras-Plus bucket 的 manifest             | [设计](docs/design.md#scoop-extras-plus) |
-| Scoop bucket | [`scoop-extras-cn`](#scoop-extras-cn)     | Extras-CN bucket 的 manifest               | [设计](docs/design.md#scoop-extras-cn)   |
 
 上面每个 skill 的触发词与调用示例都在「调用 skill」。
+
+三个 Scoop bucket 的姊妹 skill（`scoop-main-plus`、`scoop-extras-plus`、`scoop-extras-cn`）连同它们的 fork 一致性闸门已迁出到独立的 `scoop-skills` 仓库。

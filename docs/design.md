@@ -6,7 +6,7 @@
 
 同一套架构移植多次的分组，共有部分只画一次流程图，各成员的图只画它自己多出来的那一段。
 
-章节：[工具](#工具) · [项目规范](#项目规范) · [Scoop bucket](#scoop-bucket) · [维护一个 skill](#维护一个-skill)
+章节：[工具](#工具) · [项目规范](#项目规范) · [维护一个 skill](#维护一个-skill)
 
 ## 工具
 
@@ -493,148 +493,23 @@ flowchart TD
     L --> M["只汇报结论：是否构建成功、哪一行失败、哪几页被标记"]
 ```
 
-## Scoop bucket
-
-三个姊妹 skill，把「上游发了新包」或「上游发了新版本」变成一条命令。它们共用一套架构：配方目录、共享库、三命令 CLI、自检，以及一个在写入前校验结果的规则引擎。
-
-它们只在各自目标仓库的强制要求下才产生差异。两个 extras 构建是同一个 skill 移植到两个 bucket，README 约定不同、主要包形态也不同；`scoop-extras-cn` 还额外地在自己 `references/lint-rules.md` 的 divergence 节与 `references/coverage.md` 开头记录了它与 `scoop-extras-plus` 的分歧。
-
-|             | `scoop-main-plus`          | `scoop-extras-plus`          | `scoop-extras-cn`          |
-| :---------- | :------------------------- | :--------------------------- | :------------------------- |
-| 目标 bucket | `$Scoop/buckets/main-plus` | `$Scoop/buckets/extras-plus` | `$Scoop/buckets/extras-cn` |
-| 配方数      | 18                         | 16                           | 16                         |
-| 规则数      | 23                         | 23                           | 23                         |
-| README 语言 | 英文                       | 英文                         | 中文                       |
-
-**共同形态。** 三者都对外暴露同样三条触发命令：
-
-| 命令       | 别名    | 职责                               |
-| :--------- | :------ | :--------------------------------- |
-| `generate` | `gen`   | 按配方构建 manifest 并填好字段     |
-| `update`   | `upd`   | 改字段、升版本、重算哈希、探测上游 |
-| `lint`     | `check` | 跑规则目录并修复格式               |
-
-除 `--checkver`、`--fetch-hash` 与 `--rehash` 外全部离线。只用 Python 标准库，且仓库的 Python 目标版本为 3.14；脚本未使用任何受版本限制的语法，因此更早的 3.x 也能解析。脚本自行推导包根目录，可从任意工作目录执行。
-
-三条命令背后是同一条管线：
-
-```mermaid
-flowchart TD
-    S["解析 bucket 根目录：--repo，否则从 cwd 向上找，再否则 $Scoop/buckets/name"] --> G
-    G["上游发了新包"] --> GEN["generate，别名 gen"]
-    U["上游发了新版本"] --> UPD["update，别名 upd"]
-    A["审计现有内容"] --> LIN["lint，别名 check"]
-    GEN --> RC["配方目录 assets/recipes.jsonc"]
-    RC --> RE["规则引擎，23 条规则"]
-    UPD --> RE
-    LIN --> RE
-    RE --> D{"有错误级发现吗"}
-    D -->|有| X["拦住写入，force 可覆盖"]
-    D -->|无| W["写入 bucket/app.json 与 README 汇总行"]
-```
-
-### 共同保证
-
-- **bucket 根目录在运行时解析**，绝不写死。展开顺序为 `--repo <path>`、再向上遍历当前目录、最后落到 `$Scoop` 下该 bucket 自身的安装副本。任何包里的任何文件都不存展开后的 Scoop 路径，一旦出现字面量自检就会失败。
-- **规则引擎先于写入运行。** 错误级发现会拦住写入，`--force` 可覆盖。`--dry-run` 预览，`--print-json` 输出结果。
-- **已有键序保持不变。** `update` 只把*新增*字段插到其规范位置；要整体重排需显式 `--reorder`。
-- **哈希从不凭空捏造。** 要么 `--fetch-hash` 流式下载并计算，要么 `--hash-from-file` 用磁盘上已有的包，要么运行结束打印提示，让你后续用 `bin/checkhashes.ps1` 处理。
-- **README 是受控的。** 同步只碰它认得的那几张汇总表，其余列保持逐字节不变。缺少小节时会跳过同步并给出说明，而不是把文件改坏。
-- **行尾全局为 CRLF。** `.editorconfig` 对 `[*]` 设了 `end_of_line = crlf`，`.gitattributes` 让工作区与之保持一致。完整的 `lint` 会遍历目录树，报出每一个不是 CRLF 的文本文件（`W112`）；这一遍是只读的，`--fix-format` 只重写 skill 自己拥有的两样东西：`bucket/*.json` 与 `README.md`。
-- **不支持 32bit。** `arch` 只接受 `64bit` 与 `arm64`，因此 `url32` / `hash32` 既不接受也不产出。
-
-写入目标永远是 `<repo>/bucket/<app>.json` 加上 README 那一行；`bin/`、`scripts/` 与 `.github/` 属于 Scoop 及各仓库 CI，绝不写入——`W112` 那一遍会读取并报告它们，但不动它们。
-
-### scoop-main-plus
-
-**Main-Plus** bucket 的 manifest，以 bin 为主：40 个包里 39 个通过 `bin` 安装，且完全没有声明 `shortcuts`。出现快捷方式是例外，说明该包并非真正的 CLI 工具。未给 `--repo` 时，该 bucket 从任意工作目录都能解析到 `$Scoop/buckets/main-plus`。
-
-`generate` 会先敲定六个问题——上游、交付内容、版本、什么进 PATH、是否真要快捷方式、README 用什么语言实现——并且是问而不是猜。这个 bucket 输出规范键序，用 `--flat-url` 折叠单架构的 `architecture` 块，并在 `references/coverage.md` 里为它的 18 个配方逐一记录入选依据。
-
-`generate` 先问再建，哈希有三个正当来源：
-
-```mermaid
-flowchart TD
-    A["generate：上游发了新包"] --> Q["六个问题先问清，绝不猜"]
-    Q --> Q1["上游是谁、交付什么、版本号"]
-    Q1 --> Q2["什么进 PATH、是否真要快捷方式、README 用什么语言"]
-    Q2 --> R["列出配方，对照 references/recipes.md 复核"]
-    R --> AR["arch 只接受 64bit 与 arm64，或用 flat-url 折叠单架构块"]
-    AR --> HS{"哈希从哪来"}
-    HS -->|fetch-hash| B["构建，写 bucket/app.json，同步 README 行"]
-    HS -->|hash-from-file| B
-    HS -->|两者都没给| HINT["命令打印 bin/checkhashes.ps1 提示"]
-    HINT --> B
-    B --> L["对该 app 跑一次 lint 复核"]
-```
-
-### scoop-extras-plus
-
-**Extras-Plus** bucket 的 manifest（56 个 manifest，面向英文）。十六个配方；README 有一张 `## ⭐️ Summary` 表横跨五个 `###` 小节，三列为 `App / Auto-Update ? / Note`。
-
-`lint` 的目标基线是**整个 bucket 零错误级发现**，包内自检却不把它当硬断言：外部 bucket 随时会因上游提交新增错误级发现，自检照常打印明细、只记警告，失败留给包自身能修的问题。`lint` 打印实时计数而非冻结数字，因为该 bucket 会随每次 autoupdate 提交而增长。`SKILL.md` 列出了迄今发现的真实问题，每条都标出是哪个规则抓到的——URL 里钉的版本已与 `version` 不符、Scoop 不接受的 `md5:` 哈希前缀，以及若干处与 manifest 名漂移了的 README 拼写。
-
-关于这个 bucket 的多数问题，`lint` 一个命令就能答：
-
-```mermaid
-flowchart TD
-    A["关于 extras-plus 的一个问题"] --> Q{"问的是什么"}
-    Q -->|哪些包漂移了| L["lint，只读，W104 直接作答，不必跑升版本"]
-    Q -->|加一个新包| G["gen，16 个配方，README 行写进唯一那张 Summary 表"]
-    Q -->|升一个版本| U["upd，checkver、apply、rehash"]
-    L --> R["规则引擎，23 条规则"]
-    G --> R
-    U --> R
-    R --> C["汇报；基线是零错误，所以计数是实时打印的"]
-```
-
-### scoop-extras-cn
-
-**Extras-CN** bucket 的 manifest（88 个 manifest，面向中文）。配方目录、构建器、规范键序都与 Extras-Plus 构建相同；差异只来自这个 bucket 实际施加的约束，`references/lint-rules.md` 的 divergence 节把它们全部列成表；命令行旗标与调用示例另放在 `references/cli.md`。
-
-让它与众不同的几点：
-
-- **双语描述。** 88 个 manifest 里有 57 个用中文，因此强制英文措辞的规则会对任何含 CJK 的字符串让位——句末句号检查也一并让位，因为中文句子以 `。` 结尾是正当的。
-- **四列 README**（`中文名称` 在 `App` 之前），CJK 单元格按显示宽度补齐，分布在 `跨平台` / `Win 专属` / `开源镜像` 之下，另有一张两列的纯文本镜像表。
-- **一条在别处是死代码的规则。** README 检查原先以英文字面标题 `## ⭐️ Summary` 为门，而本仓库写作 `## ⭐️ 总结`，于是它从未触发过。改成以「README 里有汇总表」为门之后，它翻出 35 处发现，干净地分成 17 条稳定约定与 18 处真实的 README 缺失——这很好地说明了为什么「谁也过不了的检查」比没有检查更糟。
-
-两个上游规则修复被带进了这个构建，因为它们是潜在 bug 而非仓库特有选择：`jsonpath` / `xpath` 的正则要求，以及一个过度转义、永远匹配不上的递归删除模式。
-
-差异最集中的地方是 README 那条路：
-
-```mermaid
-flowchart TD
-    A["给 extras-cn 添加或同步一个包"] --> B{"描述是中文吗"}
-    B -->|是，88 个里有 57 个| C["强制英文措辞的规则让位，句末句号检查一并让位"]
-    B -->|不是| D["英文规则照常生效"]
-    C --> E["同步 README 汇总行"]
-    D --> E
-    E --> F["四列，中文名称排在 App 之前，CJK 单元格按显示宽度补齐"]
-    F --> G{"拼写与 manifest 名一致吗"}
-    G -->|不一致| H["W105 触发，并报出它找到的那个拼写"]
-    G -->|一致| I["行已写入，其余列逐字节不变"]
-```
-
 ## 维护一个 skill
 
 每个 skill 都能离线自检：
 
 ```bash
 python scripts/selfcheck.py                # 多数包：身份、文档指针、样例往返
-python scripts/sm_selftest.py              # Scoop 系：完整自检
 python scripts/check_style.py --selfcheck  # project-tex：脚本与规则表双向核对
 python skill-inspect/scripts/verify.py .   # skill-inspect：只读审核，默认不写盘
 ```
 
-这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`project-tex` 的规则表必须与代码逐字相符，`project-py` / `project-typ` 的清单与规则对账）、针对真实 bucket 的往返序列化、README 同步幂等，以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
+这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`project-tex` 的规则表必须与代码逐字相符，`project-py` / `project-typ` 的清单与规则对账），以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
 
-`package-selfcheck` 在只读审核里只查这些脚本的形态；加 `--run-selfchecks` 才真正执行，且指向整包或整个仓库时才触发。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排——Scoop 三包的自检要求 README 汇总表逐字节往返，盲目统一列宽会把它改坏。
+`package-selfcheck` 在只读审核里只查这些脚本的形态；加 `--run-selfchecks` 才真正执行，且指向整包或整个仓库时才触发。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排。
 
-想只读核对：`python skill-inspect/scripts/verify.py --list` 列审核规则表，`python tools/parity_check.py` 核对外发 fork（Scoop 三个桶）的同源脚本有没有漂移，外加一层文档层比对：同一族 `SKILL.md` 的节骨架与 `references/` 索引必须一致，只差措辞不算漂移，少一节或漏索引一段就算。审核默认只读；`--fix` 会写盘，`--run-selfchecks` 也可能写盘，两者都要用户先批准。
+想只读核对：`python skill-inspect/scripts/verify.py --list` 列审核规则表。审核默认只读；`--fix` 会写盘，`--run-selfchecks` 也可能写盘，两者都要用户先批准。
 
-### 动手编辑前值得知道的三条约定
-
-**绝不要给 Scoop 系 skill 添加 `.json` 数据文件。** bucket CI 会把仓库里每个*变更过的* `.json` 都拿去按 Scoop 的 manifest schema 校验——而且是全仓库范围的，因为变更文件列表忽略了它的路径过滤。skill 里一个非 manifest 的 `.json` 就会让 CI 变红。这就是配方目录以 `assets/recipes.jsonc` 交付的原因：`.jsonc` 后缀是刻意的规避，而其内容保持严格 JSON，不使用注释。
+### 动手编辑前值得知道的约定
 
 **绝不要把机器本地绝对路径写进 skill。** 包会被复制和移植，硬编码路径在复制的那一刻就变错。引用 skill 自身用 `<this skill dir>` 占位符，引用家目录用 `~`，工具与环境位置一律运行时解析。`skill-inspect` 的 `no-local-paths` 检查为此兜底。
 

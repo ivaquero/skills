@@ -213,60 +213,6 @@ Turn this code sample into a two-column slide with the output image beside it.
 
 The two prompts that matter most here are the ones that trip the rules: any request to define a new helper should first get a package search, and the third example must come back as a real file under `python/` reached through `read()`, never inlined into the `.typ`.
 
-### scoop-main-plus
-
-Triggers: *scoop manifest, generate / update / lint manifest, checkver, autoupdate, hash, version bump, Excavator, main-plus, scoop-main-plus.*
-
-```text
-Add a manifest for the new ripgrep release to main-plus.
-```
-
-```text
-Bump every package in main-plus and recompute the hashes.
-```
-
-```text
-Lint the main-plus bucket.
-```
-
-Under the hood those become `gen --name <app> --recipe <recipe>`, `upd --all --checkver --apply --rehash`, and `lint`, with the bucket resolved from `$Scoop` when you do not pass `--repo`.
-
-### scoop-extras-plus
-
-Triggers: the same set as main-plus, with *scoop-extras-plus* in place of *main-plus*.
-
-```text
-Add a manifest for the new IsoBuster release.
-```
-
-```text
-Which packages in extras-plus have a version that no longer matches their URL?
-```
-
-```text
-Sync the README summary table for the packages I just added.
-```
-
-The second is a read-only question the lint rules answer directly (`W104`), which is a cheaper way to audit than running a bump.
-
-### scoop-extras-cn
-
-Triggers: the same set plus *extras-cn* and *scoop-extras-cn*; the generate, update and lint manifest commands are also matched in Chinese.
-
-```text
-Add a new package to extras-cn and put its Chinese display name in the README.
-```
-
-```text
-Check extras-cn's README summary table — which packages are missing from it?
-```
-
-```text
-Lint every package in extras-cn and fix the formatting problems.
-```
-
-The first exercises the four-column README and the Chinese display-name column that this bucket alone has; the second reaches `W105`, whose hint names the exact spelling it found, which is what makes the display-name-versus-manifest-name mismatch diagnosable without reading the README by hand.
-
 ### svg2drawio
 
 Triggers: *SVG to draw.io, convert to drawio, .drawio file, Edraw to drawio, eddx to drawio, batch SVG conversion, PDF to SVG to drawio, glyph reconstruction, repair drawio, drawio edges wrong, edges not orthogonal, line cuts across a box, nodes too wide, text not centred, text overflow, svg2drawio leftovers, plus the Chinese terms for converting diagrams and inferring glyphs.*
@@ -358,8 +304,7 @@ Six steps per port: build the shared package, port the script, align on numerica
 | Project conventions | [`project-py`](#project-py)               | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)        |
 | Project conventions | [`project-tex`](#project-tex)             | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#project-tex)       |
 | Project conventions | [`project-typ`](#project-typ)             | Typst lecture slides: assets, layout, compile                 | [Design](docs/design.en.md#project-typ)       |
-| Scoop buckets       | [`scoop-main-plus`](#scoop-main-plus)     | Manifests for the Main-Plus bucket                            | [Design](docs/design.en.md#scoop-main-plus)   |
-| Scoop buckets       | [`scoop-extras-plus`](#scoop-extras-plus) | Manifests for the Extras-Plus bucket                          | [Design](docs/design.en.md#scoop-extras-plus) |
-| Scoop buckets       | [`scoop-extras-cn`](#scoop-extras-cn)     | Manifests for the Extras-CN bucket                            | [Design](docs/design.en.md#scoop-extras-cn)   |
 
 Trigger words and invocation examples for every skill are in "Using a skill" above.
+
+The three Scoop bucket skills (`scoop-main-plus`, `scoop-extras-plus`, `scoop-extras-cn`), together with their fork-parity gate, now live in the separate `scoop-skills` repository.

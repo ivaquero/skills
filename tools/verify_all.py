@@ -15,8 +15,8 @@
 退出码：`0` 全通过；`1` 有失败、或有包找不到自检入口；`2` 用法错。
 
 覆盖范围是扫出来的，不是抄的：包 = 带 `SKILL.md` 的顶层目录；自检入口按
-`selfcheck.py` → `sm_selftest.py` → `check_style.py --selfcheck` → `checkers.py`
-四种约定回退查找。汇总打印「自检覆盖 N/M 包」，N 掉下来说明闸门自己漏了包。
+`selfcheck.py` → `check_style.py --selfcheck` → `checkers.py` 三种约定回退查找。
+汇总打印「自检覆盖 N/M 包」，N 掉下来说明闸门自己漏了包。
 
 `.workbuddy/tools/` 下的 eolcheck / tablecheck 属工作区私有工具，缺席时这两步
 自动跳过而不是报错 —— 仓库克隆出去不该因为少一个本地脚本就红灯。
@@ -63,18 +63,17 @@ class Step:
     cwd: str = "."
 
 
-# 自检入口在本仓库有四种命名约定，按顺序取第一个存在的文件。
+# 自检入口在本仓库有三种命名约定，按顺序取第一个存在的文件。
 # 新包沿用任一种就自动进闸门，不必回来改这个文件。
 _SELF_CONVENTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("selfcheck.py", ()),
-    ("sm_selftest.py", ()),
     ("check_style.py", ("--selfcheck",)),
     ("checkers.py", ()),
 )
 
 
 def selfcheck_cmd(pkg: str) -> tuple[str, ...] | None:
-    """该包的自检命令；四种约定都落空时返回 `None`，由调用方亮红。"""
+    """该包的自检命令；三种约定都落空时返回 `None`，由调用方亮红。"""
     for name, extra in _SELF_CONVENTIONS:
         if (ROOT / pkg / "scripts" / name).is_file():
             return (sys.executable, f"{pkg}/scripts/{name}", *extra)
@@ -112,7 +111,6 @@ def _table_files() -> tuple[str, ...]:
 
 def build_steps() -> list[Step]:
     out = [
-        Step("双生包一致性", (sys.executable, "tools/parity_check.py")),
         *SELFCHECK_STEPS,
         # `ruff check` 必须带 --no-fix-only：根 pyproject 同时设了 fix 与 fix-only，
         # 只写 --no-fix 仍会静默改文件（见 memory 里的踩坑记录）。
