@@ -415,7 +415,7 @@ flowchart TD
 
 ## 项目规范
 
-这三个 skill 为另一个独立仓库（lectures）编码内部约定。前两个只描述约定：动手前先问，但从不检查你写下的文件。`project-tex` 是其中的例外——它自带检查脚本，因此也有机械执行的一半。
+这三个 skill 为另一个独立仓库（lectures）编码内部约定。前两个只描述约定：动手前先问，但从不检查你写下的文件。`tex-doc` 是其中的例外——它自带检查脚本，因此也有机械执行的一半。
 
 ### project-py
 
@@ -459,7 +459,7 @@ flowchart TD
     V -->|暂停，我自己装| Z["报告探测结论后停下"]
 ```
 
-### project-tex
+### tex-doc
 
 LaTeX 数学公式的内部风格。每条规则都是「不写 X，改写 Y」的形式，所以这个 skill 存在的意义就是拦住那几个反复回潮的坏习惯：
 
@@ -550,11 +550,11 @@ flowchart TD
 
 ```bash
 python scripts/selfcheck.py                # 多数包：身份、文档指针、样例往返
-python scripts/check_style.py --selfcheck  # project-tex：脚本与规则表双向核对
+python scripts/check_style.py --selfcheck  # tex-doc：脚本与规则表双向核对
 python skill-inspect/scripts/verify.py .   # skill-inspect：只读审核，默认不写盘
 ```
 
-这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`project-tex` 的规则表必须与代码逐字相符，`project-py` / `typ-book` 的清单与规则对账），以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
+这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`tex-doc` 的规则表必须与代码逐字相符，`project-py` / `typ-book` 的清单与规则对账），以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
 
 `package-selfcheck` 在只读审核里只查这些脚本的形态；加 `--run-selfchecks` 才真正执行，且指向整包或整个仓库时才触发。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排。
 

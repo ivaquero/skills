@@ -177,7 +177,7 @@ Run code/fit_model.py.
 
 The second is worth noting: this skill will not install anything until it has asked which of `micromamba` / `uv` you want, and which environment by name — `pip install` is refused outright, and a package that exists in no environment at all is a reason to stop and report, not a licence to reach for pip. The fourth shows the same gate on the running side: a script whose imports reach past the standard library does not run until the environments on the machine have been probed and you have picked one in a prompt — and that prompt always offers a pause-and-install-it-yourself way out, which returns the install to you rather than opening the pip door.
 
-### project-tex
+### tex-doc
 
 Triggers: *LaTeX, latex, tex, begin, aligned, bmatrix, vmatrix, mathrm, atop, plus the Chinese terms for formula, matrix, determinant, equation system and piecewise function.*
 
@@ -339,7 +339,7 @@ Six steps per port: build the shared package, port the script, align on numerica
 | Docs                | [`doc-summarize`](#doc-summarize)   | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#doc-summarize)  |
 | Docs                | [`doc-scrape`](#doc-scrape)         | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#doc-scrape)     |
 | Project conventions | [`project-py`](#project-py)         | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)     |
-| Project conventions | [`project-tex`](#project-tex)       | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#project-tex)    |
+| Project conventions | [`tex-doc`](#tex-doc)               | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#tex-doc)        |
 | Project conventions | [`typ-book`](#typ-book)             | Typst shared: assets, sentence integrity, typstyle            | [Design](docs/design.en.md#typ-book)       |
 | Project conventions | [`typ-slide`](#typ-slide)           | touying decks: skeleton, columns, glyphs, review              | [Design](docs/design.en.md#typ-slide)      |
 

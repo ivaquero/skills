@@ -181,7 +181,7 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 第二条值得单独说明：这个 skill 在问清楚你要 `micromamba` 还是 `uv`、以及具体环境名之前，不会安装任何东西——`pip install` 会被直接拒绝，而且「这个包哪个环境都没有」是停下汇报的理由，不是动用 pip 的许可。第四条是同一道门禁的运行侧：只要脚本的 import 越出标准库就不会直接跑，而是先探测本机环境、再由你在交互提示里选定；那个提示永远留一个「暂停，我自己装」的出口，选它是把装包交回给你，而不是打开 pip 这道门。
 
-### project-tex
+### tex-doc
 
 触发词：*LaTeX、latex、tex、公式、数学公式、矩阵、行列式、方程组、分段函数、begin、aligned、bmatrix、vmatrix、mathrm、atop。*
 
@@ -343,7 +343,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 文档     | [`doc-summarize`](#doc-summarize)   | 长文档按章总结成 md，合并导出中文 PDF      | [设计](docs/design.md#doc-summarize)  |
 | 文档     | [`doc-scrape`](#doc-scrape)         | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#doc-scrape)     |
 | 项目规范 | [`project-py`](#project-py)         | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)     |
-| 项目规范 | [`project-tex`](#project-tex)       | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#project-tex)    |
+| 项目规范 | [`tex-doc`](#tex-doc)               | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#tex-doc)        |
 | 项目规范 | [`typ-book`](#typ-book)             | Typst 通用：资源、长句、typstyle           | [设计](docs/design.md#typ-book)       |
 | 项目规范 | [`typ-slide`](#typ-slide)           | touying 幻灯片：骨架、分栏、字形、复核     | [设计](docs/design.md#typ-slide)      |
 

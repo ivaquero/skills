@@ -410,7 +410,7 @@ flowchart TD
 
 ## Project conventions
 
-These three encode house rules for a separate lectures repository. The first two only describe conventions: they ask before acting, but never inspect the files you write. `project-tex` is the exception among them — it ships a checker, so it has a mechanical half as well.
+These three encode house rules for a separate lectures repository. The first two only describe conventions: they ask before acting, but never inspect the files you write. `tex-doc` is the exception among them — it ships a checker, so it has a mechanical half as well.
 
 ### project-py
 
@@ -454,7 +454,7 @@ flowchart TD
     V -->|pause and install it myself| Z["Report what was probed and stop"]
 ```
 
-### project-tex
+### tex-doc
 
 House style for LaTeX math. Every rule is a "don't write X, write Y" pair, so the skill exists to stop the same handful of habits from creeping back into lecture notes:
 
@@ -545,11 +545,11 @@ Each skill validates itself offline:
 
 ```bash
 python scripts/selfcheck.py                # most packages: identity, doc pointers, round trip
-python scripts/check_style.py --selfcheck  # project-tex: script ↔ rule table, both ways
+python scripts/check_style.py --selfcheck  # tex-doc: script ↔ rule table, both ways
 python skill-inspect/scripts/verify.py .   # skill-inspect: read-only audit, no writes by default
 ```
 
-The self-checks are not decoration. They enforce recipe ↔ builder coverage both ways, docs ↔ code consistency (`project-tex`'s rule table must match the code word for word, and `project-py` / `typ-book` reconcile their own checklists against the rules), and, in every package, the rules that `SKILL.md`'s `name` equals the directory name and that every file it references really exists.
+The self-checks are not decoration. They enforce recipe ↔ builder coverage both ways, docs ↔ code consistency (`tex-doc`'s rule table must match the code word for word, and `project-py` / `typ-book` reconcile their own checklists against the rules), and, in every package, the rules that `SKILL.md`'s `name` equals the directory name and that every file it references really exists.
 
 In a read-only audit `package-selfcheck` inspects the shape of those scripts only; `--run-selfchecks` actually executes them, and only when the target is a whole package or the whole repo. Column widths in `docs/*.md` are the only hard rule for tables; those in a package's `references/` are diagnosed but never reflowed.
 
