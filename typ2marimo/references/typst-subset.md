@@ -2,19 +2,19 @@
 
 ## 映射表
 
-| Typst | marimo / Markdown | 说明 |
-|---|---|---|
-| `#import "lib/lib.typ": *` / `#show: chapter-style...` | 丢弃 | 书籍样式由 `book.yml` 与主题承担 |
-| `= 标题` / `== 标题` | `# 标题` / `## 标题` | 最多三级 |
-| `<label>` 独立行 | 丢弃 | 章节内锚点由markdown标题生成 |
-| 正文中的 `*强调*` | `**强调**` | Typst 星号即加粗 |
-| `@引用` | 纯文本 | 跨页引用需在书籍侧另行配置 |
-| `#definition[...]` / `#example[...]` | `!!! note "定义"` / `!!! example "例"` | Material admonition，正文缩进四格 |
-| `#definition(title: [...])[...]` | admonition 标题带 `：...` | 支持 `ctext("...")` 形式 |
-| `$...$` 行内 | `$...$` | 数学转 LaTeX |
-| 单独的 `$` 包裹的多行公式 | `$$ ... $$` | KaTeX 块级公式 |
-| `#figure(image(...), caption: [...])` | `![caption][img-n]` + `[img-n]: ../images/...` | 引用式链接，避免路径重写 |
-| `#code("...")` / `#code(```python ... ```)` | `@app.cell` 代码单元 | 需处理尾逗号、`\"` 转义、嵌套括号 |
+| Typst                                                  | marimo / Markdown                              | 说明                              |
+| ------------------------------------------------------ | ---------------------------------------------- | --------------------------------- |
+| `#import "lib/lib.typ": *` / `#show: chapter-style...` | 丢弃                                           | 书籍样式由 `book.yml` 与主题承担  |
+| `= 标题` / `== 标题`                                   | `# 标题` / `## 标题`                           | 最多三级                          |
+| `<label>` 独立行                                       | 丢弃                                           | 章节内锚点由markdown标题生成      |
+| 正文中的 `*强调*`                                      | `**强调**`                                     | Typst 星号即加粗                  |
+| `@引用`                                                | 纯文本                                         | 跨页引用需在书籍侧另行配置        |
+| `#definition[...]` / `#example[...]`                   | `!!! note "定义"` / `!!! example "例"`         | Material admonition，正文缩进四格 |
+| `#definition(title: [...])[...]`                       | admonition 标题带 `：...`                      | 支持 `ctext("...")` 形式          |
+| `$...$` 行内                                           | `$...$`                                        | 数学转 LaTeX                      |
+| 单独的 `$` 包裹的多行公式                              | `$$ ... $$`                                    | KaTeX 块级公式                    |
+| `#figure(image(...), caption: [...])`                  | `![caption][img-n]` + `[img-n]: ../images/...` | 引用式链接，避免路径重写          |
+| `#code("...")` / `#code(```python ... ```)`            | `@app.cell` 代码单元                           | 需处理尾逗号、`\"` 转义、嵌套括号 |
 
 ## 数学转换要点
 

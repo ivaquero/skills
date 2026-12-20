@@ -249,6 +249,24 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 四向放射式版式、几何与配色一律照 `references/layout.md`；校验只读，挡住公式噪声、节点重叠和编号不对齐。
 
+### typ2marimo
+
+触发词：*typ 转 marimo、Typst 章节转 .py notebook、把若干 .typ 合并为一个 notebook、把章节接入 marimo-book 目录、修复转换后的 multiple-definitions 或图片路径失效。*
+
+```text
+把 11-随机图.typ 和 14-全网分析.typ 合成一个 marimo notebook，标题叫"随机图与全网分析"。
+```
+
+```text
+转换后的 notebook 报 multiple-definitions，图片也 404，帮我修掉。
+```
+
+```text
+把这三个 .typ 转成 notebook 接进 marimo-book 的目录，先确认图片前缀对不对。
+```
+
+它处理的是文本型章节，不是通用 Typst 编译器：Typst 数学转 LaTeX，`#definition`/`#example` 转 admonition，`#code` 合并为每章一个代码单元并把单元格级变量改成 `_` 前缀，图片写为引用式链接以避开书籍构建时的路径重写。默认共享导入是 `import networkx as nx`，可覆盖或关闭。完成标志是三关全过：`marimo check` 零 issue、导出 ipynb 无 error 输出、`marimo-book build` 无图片缺失警告；只有转换产物全部验证通过后才删源 `.typ`。
+
 ### drawio2vsdx
 
 触发词：*drawio 转 vsdx、drawio2vsdx、批量转 vsdx、思维导图转 Visio、vsdx 形状不对、document 节点形状不对、vsdx 校验、形状保真回归、vsdx 产物过期。*
@@ -299,6 +317,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 工具     | [`media-merge`](#media-merge)       | 音视频拼接：先出表再问，按组最省地合并     | [设计](docs/design.md#media-merge)    |
 | 工具     | [`svg2drawio`](#svg2drawio)         | SVG 转 draw.io，并修反推图的连线与版式     | [设计](docs/design.md#svg2drawio)     |
 | 工具     | [`typ2drawio`](#typ2drawio)         | Typst 讲义批量生成 draw.io 思维导图        | [设计](docs/design.md#typ2drawio)     |
+| 工具     | [`typ2marimo`](#typ2marimo)         | Typst 章节转 marimo notebook 并逐层校验    | [设计](docs/design.md#typ2marimo)     |
 | 工具     | [`drawio2vsdx`](#drawio2vsdx)       | draw.io 导图保真转 Visio .vsdx             | [设计](docs/design.md#drawio2vsdx)    |
 | 工具     | [`png2julia`](#png2julia)           | 对照原图把遗留 PNG 复刻成 Makie 脚本       | [设计](docs/design.md#png2julia)      |
 | 工具     | [`py2julia`](#py2julia)             | Python 科学计算逐章迁到 Julia 并加契约测试 | [设计](docs/design.md#py2julia)       |

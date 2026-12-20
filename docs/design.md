@@ -203,6 +203,33 @@ flowchart TD
     E -->|通过| F["交付"]
 ```
 
+### typ2marimo
+
+把一组文本型 Typst 章节转成可直接被 `marimo edit` 打开、可被 `marimo-book` 构建的 `.py` notebook；它不是通用 Typst 编译器，正文、标题、定义/例子、公式、图片、代码块之外的内容不在范围内。工序固定为规划分组 → 脚本转换 → 静态校验 → 运行校验 → 接入构建五步，前一步的产物是后一步的输入，验证没过就不删源 `.typ`。
+
+```bash
+python <this skill dir>/scripts/typ2marimo.py \
+  --chapter 11-随机图.typ --chapter 14-全网分析.typ \
+  --output python/04a-random-graphs-and-global-metrics.py \
+  --title "随机图与全网分析" --subtitle "两章整合说明" --image-prefix ../
+uv run marimo check --fix <output.py>
+uv run marimo check <output.py>
+uv run marimo export ipynb <output.py> --include-outputs -o /tmp/check.ipynb
+MPLBACKEND=Agg uv run marimo-book build --clean
+```
+
+四项转换各自对应一条设计理由：`#code` 按章合并成一个单元，因为章内片段常依赖前面的变量，而 marimo 不允许同一变量在多个单元重复绑定；单元格级变量改 `_` 前缀以避开全局定义冲突；导入提到共享单元以避免 `private-import-alias`；图片写引用式链接，因为 `marimo-book` 会重写 `](../images/` 而引用定义不会被重写。`selfcheck.py` 用内置 fixture 验证八项映射，负样本能让自检退出 1。
+
+```mermaid
+flowchart TD
+    A["1 按主题规划分组与 TOC 顺序"] --> B["2 typ2marimo.py 转换"]
+    B --> C["3 marimo check 静态校验"]
+    C --> D["4 marimo export 运行校验"]
+    D --> E["5 接入 book.yml 并构建"]
+    E -->|任一关不过| B
+    E -->|全过| F["删除源 .typ，交付"]
+```
+
 ### drawio2vsdx
 
 把 draw.io 的 `mxCell` 图保真转成 Visio .vsdx：纯 Python 直接生成 OPC 包，不需要装 Visio；`<br>` 归一化为真换行，页面尺寸按 96 PPI 换算。形状几何、颜色写法与端点约定集中在外部规则表里，改动先过反向测试。

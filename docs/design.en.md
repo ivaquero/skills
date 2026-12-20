@@ -199,6 +199,33 @@ flowchart TD
     E -->|passed| F["Deliver"]
 ```
 
+### typ2marimo
+
+Turns a set of text-oriented Typst chapters into `.py` notebooks that open directly in `marimo edit` and build under `marimo-book`. It is not a general Typst compiler: anything beyond body text, headings, definitions/examples, maths, figures and code blocks is out of scope. The pipeline is fixed — plan the grouping, convert, check statically, check by running, wire into the book — each stage consumes the previous one's output, and source `.typ` files are removed only after every gate passes.
+
+```bash
+python <this skill dir>/scripts/typ2marimo.py \
+  --chapter 11-random-graphs.typ --chapter 14-global-metrics.typ \
+  --output python/04a-random-graphs-and-global-metrics.py \
+  --title "Random graphs and global metrics" --subtitle "Two chapters" --image-prefix ../
+uv run marimo check --fix <output.py>
+uv run marimo check <output.py>
+uv run marimo export ipynb <output.py> --include-outputs -o /tmp/check.ipynb
+MPLBACKEND=Agg uv run marimo-book build --clean
+```
+
+Four conversions each answer a concrete constraint: `#code` fragments merge into one cell per chapter because fragments depend on earlier variables while marimo forbids duplicate bindings across cells; cell-level variables gain a `_` prefix to avoid global-definition clashes; imports are hoisted into a shared cell to avoid `private-import-alias`; images use reference-style links because `marimo-book` rewrites `](../images/` but leaves reference definitions alone. `selfcheck.py` verifies eight mappings against a built-in fixture, and a negative sample makes it exit 1.
+
+```mermaid
+flowchart TD
+    A["1 Plan chapter groups and TOC order"] --> B["2 Convert with typ2marimo.py"]
+    B --> C["3 Static marimo check"]
+    C --> D["4 Runtime marimo export check"]
+    D --> E["5 Wire into book.yml and build"]
+    E -->|any gate fails| B
+    E -->|all pass| F["Delete source .typ, deliver"]
+```
+
 ### drawio2vsdx
 
 Converts draw.io `mxCell` diagrams to Visio .vsdx with fidelity: the OPC package is generated in pure Python, so Visio is not required. `<br>` becomes a real line break and page sizes are converted at 96 PPI. Shape geometry, colour syntax and endpoint rules live in an external rules table, and any change goes through the reverse test first.
