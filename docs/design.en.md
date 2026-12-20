@@ -483,17 +483,17 @@ The checker is worth a note on its own: it reads Markdown as well as `.tex`, ext
 
 ### typ-book
 
-Rules for writing and editing Typst lecture decks.
+Rules for writing and editing Typst handouts and books.
 
 - **Check the packages before writing a helper.** Before defining any custom function, search `qooklet` for an existing implementation — most layout needs (tables, code blocks, callouts, equation numbering, figure references) are already solved, and re-implementing them produces inconsistent typography. touying-quick and theorion symbols live in `typ-slide`.
 - **All external content lives in files, never inlined.** Code goes to `python/`, `blender/` or `exercises/` and comes back through `read()`; images go to `images/` and are wrapped in `figure(image(...), caption: none)`; data goes to `data/`, preferably as CSV, and feeds `tableq(data, k)`. Paths are always relative to the repository root.
 - **Layout.** The two column forms and the deck tiers for glyphs and dense tables moved to `typ-slide`; this package keeps only book-specific differences (body size comes from `styles.sizes.context`, so no `#set text` at the block start).
 - **Prose is not to be chopped up.** Long Chinese sentences stay intact; clause breaks use commas and semicolons, not periods.
-- **Don't show the PDF.** Compiling is for verification only. Report the conclusion — whether it built, which line failed, which pages `slide_qa.py` flagged — instead of pushing a PDF into the user's editor. Deck-side review lives in `typ-slide`.
+- **Don't show the PDF.** Compiling is for verification only. Report the conclusion — whether it built, which line failed — instead of pushing a PDF into the user's editor. Deck-side `slide_qa.py` review lives in `typ-slide`.
 
 `references/packages.md` documents the exported symbols of qooklet and other preview packages; `references/syntax.md` collects high-frequency shared Typst patterns and pitfalls.
 
-The deck is the last thing touched, everything external is a file first:
+The `.typ` file is the last thing touched, everything external is a file first:
 
 ```mermaid
 flowchart TD
@@ -511,8 +511,8 @@ flowchart TD
     H --> K["typstyle; restore CRLF when the file was CRLF"]
     I --> K
     J --> K
-    K --> L["Compile with the font path, then slide_qa.py"]
-    L --> M["Report the conclusion: did it build, which line failed, which pages were flagged"]
+    K --> L["Compile with the font path to verify glyphs"]
+    L --> M["Report the conclusion: did it build, which line failed"]
 ```
 
 ### typ-slide

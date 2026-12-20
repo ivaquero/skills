@@ -200,18 +200,18 @@ The third is the mechanical half: it runs `python <this skill dir>/scripts/check
 Triggers: *Typst, typ, qooklet, .typ, figure, tableq, read(), plus the Chinese terms for lecture notes and book chapters. Slides: use typ-slide instead.*
 
 ```text
-Add a section on histogram equalisation to the image processing deck.
+Add a section on histogram equalisation to the image processing handout.
 ```
 
 ```text
-This page overflows — check the layout and fix it.
+This section needs a bordered callout — write a helper for it.
 ```
 
 ```text
-Turn this code sample into a two-column slide with the output image beside it.
+Turn this code sample into a worked example in the handout, with the output image beside it.
 ```
 
-The two prompts that matter most here are the ones that trip the rules: any request to define a new helper should first get a package search, and the third example must come back as a real file under `python/` reached through `read()`, never inlined into the `.typ`. Slide layout belongs to `typ-slide`.
+The two prompts that matter most here are the ones that trip the rules: the second example asks for a new helper, which must first get a package search; the third example's code must come back as a real file under `python/` reached through `read()`, never inlined into the `.typ`. Slide layout belongs to `typ-slide`.
 
 ### typ-slide
 

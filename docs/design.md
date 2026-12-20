@@ -488,7 +488,7 @@ flowchart TD
 
 ### typ-book
 
-编写与修改 Typst 课件的规则。
+编写与修改 Typst 讲义与书稿的通用规则。
 
 - **写辅助函数之前先查包。** 在定义任何自定义函数之前，先去 `qooklet` 里找现成实现——多数版式需求（表格、代码块、提示框、公式编号、图表引用）都已被解决，重造一遍只会带来不一致的排版。touying-quick 与 theorion 的导出符号见 `typ-slide`。
 - **所有外部内容都落在文件里，绝不内联。** 代码放到 `python/`、`blender/` 或 `exercises/`，再通过 `read()` 引入；图片放到 `images/`，并用 `figure(image(...), caption: none)` 包起来；数据放到 `data/`，尽量用 CSV，供 `tableq(data, k)` 使用。路径一律相对于仓库根目录。
@@ -498,7 +498,7 @@ flowchart TD
 
 `references/packages.md` 记录 qooklet 与其它 preview 包导出的符号；`references/syntax.md` 收集通用 Typst 写法与坑。
 
-课件是最后才碰的东西，一切外部内容先落成文件：
+讲义与书稿是最后才碰的东西，一切外部内容先落成文件：
 
 ```mermaid
 flowchart TD
@@ -516,8 +516,8 @@ flowchart TD
     H --> K["跑 typstyle；原本是 CRLF 的要还原换行"]
     I --> K
     J --> K
-    K --> L["带字体路径编译，再跑 slide_qa.py"]
-    L --> M["只汇报结论：是否构建成功、哪一行失败、哪几页被标记"]
+    K --> L["带字体路径编译复核字形"]
+    L --> M["只汇报结论：是否构建成功、哪一行失败"]
 ```
 
 ### typ-slide
