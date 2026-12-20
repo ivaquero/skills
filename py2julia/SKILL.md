@@ -74,16 +74,16 @@ description: 将 Python 科学计算/绘图脚本逐章（或逐模块）复现/
 
 ## 常见坑速查
 
-| 症状 | 原因 → 修法                                                                                                         |
-|---|---                                                                                                                     |
-| 特征向量颜色/顺序与 Python 图相反 | scipy `linalg.eig` 先给 λ=+1，Julia `eigen` 升序 → `vecs[:, sortperm(vals; rev=true)]` |
-| `Pkg.test` 契约失败但图正确 | 基线容差太松 → 收紧 `solve_ivp` 的 `rtol/atol` 重新生成                                      |
-| Makie API 报错（参数名/函数名不存在） | CairoMakie 0.15/Makie 0.24 改名 → 见 references/makie-pitfalls.md                  |
-| 编译出的 PDF 里图丢失/黑块 | Typst 解析含内嵌位图的 SVG 失败 → 改导纯矢量或降分辨率 PNG                                    |
+| 症状                                         | 原因 → 修法                                                                             |
+| -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 特征向量颜色/顺序与 Python 图相反            | scipy `linalg.eig` 先给 λ=+1，Julia `eigen` 升序 → `vecs[:, sortperm(vals; rev=true)]`  |
+| `Pkg.test` 契约失败但图正确                  | 基线容差太松 → 收紧 `solve_ivp` 的 `rtol/atol` 重新生成                                 |
+| Makie API 报错（参数名/函数名不存在）        | CairoMakie 0.15/Makie 0.24 改名 → 见 references/makie-pitfalls.md                       |
+| 编译出的 PDF 里图丢失/黑块                   | Typst 解析含内嵌位图的 SVG 失败 → 改导纯矢量或降分辨率 PNG                              |
 | 预编译报 `UndefVarError: Random not defined` | stdlib 未在 Project.toml 声明 → 同时同步两个 Manifest 的 `deps` 数组，勿跑 `Pkg.update` |
-| `searchsortedfirst` 报方法不存在 | `cumsum` 对元组返回元组 → `collect(cumsum(...))` 转成向量 |
-| 新 API 测了最终结果但覆盖率门禁仍红 | 元测试要求每个导出函数被直接调用 → 底层初始化/单步函数也要进测试 |
-| 忠实复现的图与正文符号约定冲突 | 只列入 `companion(...)` 不插正文，并在报告中说明；溯源 WARN 可接受但 FAIL 必须为零 |
+| `searchsortedfirst` 报方法不存在             | `cumsum` 对元组返回元组 → `collect(cumsum(...))` 转成向量                               |
+| 新 API 测了最终结果但覆盖率门禁仍红          | 元测试要求每个导出函数被直接调用 → 底层初始化/单步函数也要进测试                        |
+| 忠实复现的图与正文符号约定冲突               | 只列入 `companion(...)` 不插正文，并在报告中说明；溯源 WARN 可接受但 FAIL 必须为零      |
 
 ## Resources
 
