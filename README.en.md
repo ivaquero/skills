@@ -195,9 +195,9 @@ Check the LaTeX in this formula.
 
 The third is the mechanical half: it runs `python <this skill dir>/scripts/check_style.py <file>`, which is report-only and exits 0 when clean. The script knows Markdown as well as `.tex` — it finds math inside `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and `latex`-fenced blocks, so a lecture note gets the same audit as a source file.
 
-### project-typ
+### typ-book
 
-Triggers: *Typst, typ, touying, qooklet, .typ, figure, tableq, read(), plus the Chinese terms for lecture notes and slides.*
+Triggers: *Typst, typ, qooklet, .typ, figure, tableq, read(), plus the Chinese terms for lecture notes and book chapters. Slides: use typ-slides instead.*
 
 ```text
 Add a section on histogram equalisation to the image processing deck.
@@ -211,7 +211,25 @@ This page overflows — check the layout and fix it.
 Turn this code sample into a two-column slide with the output image beside it.
 ```
 
-The two prompts that matter most here are the ones that trip the rules: any request to define a new helper should first get a package search, and the third example must come back as a real file under `python/` reached through `read()`, never inlined into the `.typ`.
+The two prompts that matter most here are the ones that trip the rules: any request to define a new helper should first get a package search, and the third example must come back as a real file under `python/` reached through `read()`, never inlined into the `.typ`. Slide layout belongs to `typ-slides`.
+
+### typ-slides
+
+Triggers: *touying, touying-quick, slides, deck, slide, Typst presentation, skeleton, columns, colbreak, dense tables, glyphs, projection.*
+
+```text
+Turn this .typ file into a touying deck with a chapter title page and outline.
+```
+
+```text
+The right column is empty after splitting — check why #colbreak() did not take effect.
+```
+
+```text
+This xlsx-derived table was shrunk to 9pt; fix it to the projection minimum and recheck glyphs.
+```
+
+This package covers touying decks only: skeleton and subfolder variant, the two column-block forms, CJK glyph show rules, dense-table projection floor, full-page figures and per-page review. Shared asset rules, sentence integrity and typstyle stay in `typ-book`; load both when writing a deck. Done means a clean compile, no overflow from `slide_qa.py`, and no PDF pushed to the user.
 
 ### svg2drawio
 
@@ -322,6 +340,7 @@ Six steps per port: build the shared package, port the script, align on numerica
 | Docs                | [`docs-scrape`](#docs-scrape)       | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#docs-scrape)    |
 | Project conventions | [`project-py`](#project-py)         | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)     |
 | Project conventions | [`project-tex`](#project-tex)       | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#project-tex)    |
-| Project conventions | [`project-typ`](#project-typ)       | Typst lecture slides: assets, layout, compile                 | [Design](docs/design.en.md#project-typ)    |
+| Project conventions | [`typ-book`](#typ-book)             | Typst shared: assets, sentence integrity, typstyle            | [Design](docs/design.en.md#typ-book)       |
+| Project conventions | [`typ-slides`](#typ-slides)         | touying decks: skeleton, columns, glyphs, review              | [Design](docs/design.en.md#typ-slides)     |
 
 Trigger words and invocation examples for every skill are in "Using a skill" above.

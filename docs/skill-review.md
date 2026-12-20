@@ -26,12 +26,12 @@
 上面的数字核对于本轮改动。原先尚未跟踪的 `fix_zorder.py` 已落定并记进所属包的 `SKILL.md`，
 该例外随之消失；两个 drawio 包现已合并为 `svg2drawio`，自检入口随之改为单一一个。
 
-仍超 5000 token 软门槛的只剩 2 个，且各自写了篇幅说明：`project-typ` 8.8k、`project-py` 5.8k。
+仍超 5000 token 软门槛的只剩 2 个，且各自写了篇幅说明：`typ-book` 8.8k、`project-py` 5.8k。
 `skill-inspect`（原 `skill-draft`，3.2k）与三个 scoop 包（3.7k–4.2k）已回到门槛内。
 
 已验证、别改坏的部分：
 
-- `project-typ` 的篇幅说明是「不拆」的范文：逐节说清这一节为什么必须留在正文。
+- `typ-book` 的篇幅说明是「不拆」的范文：逐节说清这一节为什么必须留在正文。
 - `drawio2vsdx` 的八步工序每条带可判定的完成标准，`rsvg-convert` / `magick` 缺失有回退。
 - `media-merge` 的「第一轮只出表、等用户点头」是真闸口，脚本层把 `--run` 与预览分开。
 - `skill-inspect` 的规则表与 `checkers.py` 双源结构（`file-types.json` 加数据即可扩类型）不要改回硬编码；它现在是只读审核引擎，`--fix` 才走修复阶段。
@@ -75,7 +75,7 @@
 - 8 个包内遗留的 `scripts/__pycache__` 与 `scripts/.ruff_cache`（12 个目录，`git ls-files` 确认
   未跟踪）已删除。
 
-仍超 5000 token 软门槛的是 3 个，不是上一轮的 2 个：`project-typ` ~9.0k、`svg2drawio` ~8.8k、
+仍超 5000 token 软门槛的是 3 个，不是上一轮的 2 个：`typ-book` ~9.0k、`svg2drawio` ~8.8k、
 `project-py` ~6.2k——`svg2drawio` 由两个 drawio 包合并而来并已涨过门槛，上一轮那句「只剩 2 个」对它已失效。
 
 留存未决：
@@ -291,8 +291,8 @@ pymupdf 2.2 在运行环境里本来就装着（先前记的「未安装」是�
    scoop 安装副本里的 `scripts\.ruff_cache\`（内含 0.17.3 目录，比当前 ruff 0.17.7 还旧，
    是手跑 ruff 没带 `--no-cache` 留下的）。复验：13/13 in sync，缺文件 0、多文件 0。
 4. **`tools/tokencheck.py`（新）把软门槛变成命令。** 口径不新造，沿用仓库唯一已有的那条：
-   `token = 字节数 ÷ 3.5`（`project-typ/scripts/selfcheck.py` 的注释即此，它用 ±5% 复核自己的声明）。
-   按它复算：project-typ 8770、svg2drawio 8476、project-py 6069——与正文自报的
+   `token = 字节数 ÷ 3.5`（`typ-book/scripts/selfcheck.py` 的注释即此，它用 ±5% 复核自己的声明）。
+   按它复算：typ-book 8770、svg2drawio 8476、project-py 6069——与正文自报的
    8.5k / 8.8k / 6.2k 全在容差内，所以三处声明只补了口径出处，没改数字。
    **于是上一轮报告里那条「docs-scrape 与 media-merge 超线且无篇幅说明」是我的估算器偏高造成的误报**：
    按仓库口径它们分别是 4403 与 4131，在门槛内，不需要补说明。接近线只剩 scoop 两包（4621 / 4582）。
@@ -307,7 +307,7 @@ pymupdf 2.2 在运行环境里本来就装着（先前记的「未安装」是�
   再谈谁超线——否则报告里整条 FAIL 是假的。
 - **门禁的汇总行会骗人。** `verify_all` 报「通过 21 · 失败 0」时，四包自检根本没进过名单。
   所以新加的是一句「自检覆盖 16/16 包」，把覆盖面本身变成输出。
-- **改正文数字要连包内自检一起看。** 我把 project-typ 的「估算 ~8.5k」换成别的写法，
+- **改正文数字要连包内自检一起看。** 我把 typ-book 的「估算 ~8.5k」换成别的写法，
   它的自检立刻报 `[size] ... states no 「N 行 / 估算 ~X.Xk token」figure`——
   判据串和正文是一对，改一边就得同步另一边（与 docs-summarize 的围栏/契约同理）。
 

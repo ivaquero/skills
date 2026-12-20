@@ -1,6 +1,6 @@
 ---
 name: typ2marimo
-description: "把 Typst 章节文件(.typ)转换成 marimo notebook(.py)，支持多章整合、公式/定义/插图/代码块迁移、变量冲突修复，并适配 marimo-book 成书。触发词：typ 转 marimo、Typst 章节转 .py notebook、把若干 .typ 合并为一个 notebook、把章节接入 marimo-book 目录、修复转换后的 multiple-definitions 或图片路径失效。不用于 Typst 整书排版(见 project-typ)或 LaTeX 版面复刻(见 tex2typ)。"
+description: "把 Typst 章节文件(.typ)转换成 marimo notebook(.py)，支持多章整合、公式/定义/插图/代码块迁移、变量冲突修复，并适配 marimo-book 成书。触发词：typ 转 marimo、Typst 章节转 .py notebook、把若干 .typ 合并为一个 notebook、把章节接入 marimo-book 目录、修复转换后的 multiple-definitions 或图片路径失效。不用于 Typst 整书排版(见 typ-book)或 LaTeX 版面复刻(见 tex2typ)。"
 agent_created: true
 ---
 

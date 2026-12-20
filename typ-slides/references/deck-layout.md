@@ -1,7 +1,7 @@
 # touying 幻灯片：字形、密表、整页图与逐页复核
 
 来源是 `D:\GitHub\langs\slides\slide-en-*.typ`（8 份 deck，24–58 页，含 IPA / 希腊字母 / 古文字与大量
-Excel 转来的词表）的施工与评审记录，环境 typst 0.15.1 + touying-quick 0.5.0。
+Excel 转来的词表）的施工与评审记录，环境为当时实测版本；版本以 `typst --version` 与已装包为准。
 标「实测」的条目要么在本仓库复现过报错，要么在真 deck 的渲染图上看过。
 
 ## deck 收在子目录里（langs 形态）
@@ -142,9 +142,9 @@ typst compile --features html x.typ x.html   # 剥掉标签即是排出来的字
 
 ## 不等宽分栏
 
-`#columns(columns: (1fr, 2fr))` **写法不存在**：Typst 0.15.1 报
+`#columns(columns: (1fr, 2fr))` **写法不存在**：实测 Typst 报
 `error: unexpected argument: columns`（实测，裸文档与 touying deck 里同样报错）。
- touying-quick 0.5.0 没有遮蔽这个内建函数，`columns()` 只有等宽栏数与 `gutter`。
+ touying-quick 没有遮蔽这个内建函数，`columns()` 只有等宽栏数与 `gutter`。
 
 要不等宽只能走 `grid`：
 

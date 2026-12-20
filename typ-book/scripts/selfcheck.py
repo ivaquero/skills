@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-check for the project-typ skill package.
+"""Self-check for the typ-book skill package.
 
 Standard library only, offline, one command:
 
@@ -42,7 +42,7 @@ ALLOWED_KEYS = frozenset(
     {"name", "description", "agent_created", "disable-model-invocation"}
 )
 TYPE_WORDS = ("约束型", "流程型", "混合型")
-PACKAGE_NAMES = ("qooklet", "touying-quick", "theorion")
+PACKAGE_NAMES = ("qooklet",)
 
 # 软门槛：5000 token / 500 行。估算口径与 docs/skill-review.md 一致（bytes / 3.5）。
 TOKEN_BYTES_PER_TOKEN = 3.5
@@ -219,7 +219,7 @@ def check_negative_samples(source: str) -> list[str]:
     found: list[str] = []
     heading = "### 自定义函数"
     packages = " ".join(PACKAGE_NAMES)
-    prefix = "---\nname: project-typ\ndescription: fixture\n---\n\n" + heading + "\n\n"
+    prefix = "---\nname: typ-book\ndescription: fixture\n---\n\n" + heading + "\n\n"
     bad = prefix + packages + " `zzz_missing_symbol_zzz()`\n"
     good = prefix + packages + " `tableq()`\n"
     if not any("zzz_missing_symbol_zzz" in row for row in check_symbols(bad)):

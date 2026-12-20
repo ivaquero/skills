@@ -199,9 +199,9 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 第三条是它的机械那一半：会执行 `python <this skill dir>/scripts/check_style.py <文件>`，该脚本只报告不改写，干净时退出码为 0。它既认 Markdown 也认 `.tex`——能从 `$…$`、`$$…$$`、`\(…\)`、`\[…\]` 以及 `latex` 围栏代码块里取出公式，所以讲义笔记和源文件受到的审查是同一套。
 
-### project-typ
+### typ-book
 
-触发词：*Typst、typ、讲义、课件、幻灯片、touying、qooklet、.typ、figure、tableq、read()。*
+触发词：*Typst、typ、讲义、课件、书稿、qooklet、.typ、figure、tableq、read()。幻灯片请改用 typ-slides。*
 
 ```text
 给图像处理那份课件加一节直方图均衡化。
@@ -215,7 +215,25 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 把这段代码做成两栏幻灯片，右边配输出图。
 ```
 
-这里最要紧的两条提示正好对应两条规则：任何"新定义一个 helper"的请求都应该先走一遍查包；第三个例子必须落成一个 `python/` 下的真实文件、通过 `read()` 引入，绝不能内联进 `.typ`。
+这里最要紧的两条提示正好对应两条规则：任何"新定义一个 helper"的请求都应该先走一遍查包；第三个例子必须落成一个 `python/` 下的真实文件、通过 `read()` 引入，绝不能内联进 `.typ`。幻灯片版式交给 `typ-slides`。
+
+### typ-slides
+
+触发词：*touying、touying-quick、幻灯片、deck、slide、Typst 课件、骨架、分栏、colbreak、密表、字形、投影。*
+
+```text
+帮我把这份 .typ 改成 touying 幻灯片，套章节扉页和目录页。
+```
+
+```text
+这一页分栏后右栏空着，帮我查 #colbreak() 为什么没生效。
+```
+
+```text
+xlsx 转来的词表压到 9pt 了，按投影下限修好并复核字形。
+```
+
+它只管 touying deck：骨架照抄与子目录变体、分栏块的两种形态、CJK 字形 show 规则、密表投影下限、整页图与逐页复核。三类资源文件、长句与 typstyle 仍由 `typ-book` 负责，写 deck 时两包配合。完成标志是编译通过、`slide_qa.py` 无超容告警，且没有把 PDF 推给用户。
 
 ### svg2drawio
 
@@ -326,6 +344,7 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 文档     | [`docs-scrape`](#docs-scrape)       | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#docs-scrape)    |
 | 项目规范 | [`project-py`](#project-py)         | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)     |
 | 项目规范 | [`project-tex`](#project-tex)       | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#project-tex)    |
-| 项目规范 | [`project-typ`](#project-typ)       | Typst 课件：资源、版式、编译               | [设计](docs/design.md#project-typ)    |
+| 项目规范 | [`typ-book`](#typ-book)             | Typst 通用：资源、长句、typstyle           | [设计](docs/design.md#typ-book)       |
+| 项目规范 | [`typ-slides`](#typ-slides)         | touying 幻灯片：骨架、分栏、字形、复核     | [设计](docs/design.md#typ-slides)     |
 
 上面每个 skill 的触发词与调用示例都在「调用 skill」。

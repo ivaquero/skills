@@ -486,17 +486,17 @@ flowchart TD
 
 这个检查脚本本身值得单说一句：它既读 Markdown 也读 `.tex`，从 `$…$`、`$$…$$`、`\(…\)`、`\[…\]` 以及 `latex` 代码块里抽取公式，其余部分以不破坏字符偏移的方式置空，因此报出的位置仍能对上正确的行列。`--selfcheck`（旧名 `--list-rules`）兼作一致性审计：如果某个 id 只存在于脚本中而没写进 `SKILL.md`，它会失败。
 
-### project-typ
+### typ-book
 
 编写与修改 Typst 课件的规则。
 
-- **写辅助函数之前先查包。** 在定义任何自定义函数之前，先去 `qooklet`、`touying-quick` 和 `theorion` 里找现成实现——多数版式需求（表格、代码块、提示框、公式编号、图表引用）都已被解决，重造一遍只会带来不一致的排版。
+- **写辅助函数之前先查包。** 在定义任何自定义函数之前，先去 `qooklet` 里找现成实现——多数版式需求（表格、代码块、提示框、公式编号、图表引用）都已被解决，重造一遍只会带来不一致的排版。touying-quick 与 theorion 的导出符号见 `typ-slides`。
 - **所有外部内容都落在文件里，绝不内联。** 代码放到 `python/`、`blender/` 或 `exercises/`，再通过 `read()` 引入；图片放到 `images/`，并用 `figure(image(...), caption: none)` 包起来；数据放到 `data/`，尽量用 CSV，供 `tableq(data, k)` 使用。路径一律相对于仓库根目录。
-- **版式。** 定高两栏用 `columns()` 并在两栏之间显式写 `#colbreak()`，每栏各自包在 `#[ … ]` 里——漏掉 `#colbreak()` 会静默改变版式，因为 `columns()` 是流式的而非定位式的。
+- **版式。** 分栏块的两种形态、字形与密表的 deck 档位已迁至 `typ-slides`；本包只保留书稿差异（正文字号由 `styles.sizes.context` 统一下发，块首不写 `#set text`）。
 - **散文不许切碎。** 中文长句保持完整，断句用逗号和分号，不用句号。
-- **不要展示 PDF。** 编译只用于验证。报告结论——是否构建成功、哪一行失败、`slide_qa.py` 标记了哪几页——而不是把 PDF 推到用户编辑器里。
+- **不要展示 PDF。** 编译只用于验证，报告结论即可；deck 的 `slide_qa.py` 复核见 `typ-slides`。
 
-`references/packages.md` 记录三个包导出的符号；`references/syntax.md` 收集高频 Typst 写法与坑。
+`references/packages.md` 记录 qooklet 与其它 preview 包导出的符号；`references/syntax.md` 收集通用 Typst 写法与坑。
 
 课件是最后才碰的东西，一切外部内容先落成文件：
 
@@ -520,6 +520,30 @@ flowchart TD
     L --> M["只汇报结论：是否构建成功、哪一行失败、哪几页被标记"]
 ```
 
+### typ-slides
+
+编写与修改 touying-quick 幻灯片的规则；通用资源规则与书稿排版仍由 `typ-book` 负责。工序固定为形态判定 → 骨架照抄 → 分栏 → 字形 / 密表 → 编译复核，前一步的产物是后一步的输入。
+
+```bash
+typst compile --font-path "C:/Windows/Fonts" v01-环境搭建.typ
+typst compile --root . --font-path "C:/Windows/Fonts" slides/slide-en-05-grimm-law.typ
+python code/slide_qa.py --all
+```
+
+五组内容各对应一条设计理由：**骨架**先判有没有 `#show: touying-quick`，因为片段单独编译出的是 A4 文档，拿它判断 deck 版面必然出错；**分栏**按块内有无有序列表分两种形态，因为 `#colbreak()` 是块级元素，插进列表会把编号从 1 重来；**字形**用 regex show 规则在模板之前接管 IPA / Greek 码位，因为同形替换是 0 error 0 warning 的静默硬伤；**密表**收口在 11pt，因为低于此值在评审里一律判硬伤；**复核**分 100 / 120 / 220ppi 三档，因为断页、密表溢出与字形替换各需不同分辨率才看得见。`selfcheck.py` 用内置 fixture 验证五项不变量，负样本能让自检退出 1。
+
+```mermaid
+flowchart TD
+    A["1 看有没有 #show: touying-quick"] --> B{"是 deck 吗"}
+    B -->|否| Z["转 typ-book：片段或书稿"]
+    B -->|是| C["2 照抄骨架，含子目录变体"]
+    C --> D["3 分栏块二选一"]
+    D --> E["4 字形 show 规则 + 密表 11pt"]
+    E --> F["5 编译 + slide_qa.py 复核"]
+    F -->|不过| C
+    F -->|全过| G["只汇报结论，不展示 PDF"]
+```
+
 ## 维护一个 skill
 
 每个 skill 都能离线自检：
@@ -530,7 +554,7 @@ python scripts/check_style.py --selfcheck  # project-tex：脚本与规则表双
 python skill-inspect/scripts/verify.py .   # skill-inspect：只读审核，默认不写盘
 ```
 
-这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`project-tex` 的规则表必须与代码逐字相符，`project-py` / `project-typ` 的清单与规则对账），以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
+这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`project-tex` 的规则表必须与代码逐字相符，`project-py` / `typ-book` 的清单与规则对账），以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
 
 `package-selfcheck` 在只读审核里只查这些脚本的形态；加 `--run-selfchecks` 才真正执行，且指向整包或整个仓库时才触发。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排。
 

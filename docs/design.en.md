@@ -481,17 +481,17 @@ flowchart TD
 
 The checker is worth a note on its own: it reads Markdown as well as `.tex`, extracting math from `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and `latex`-fenced code blocks, and blanking the rest without disturbing character offsets so a finding still maps to the right line and column. `--selfcheck` (older name `--list-rules`) doubles as a consistency audit, failing if an id exists in the script but is undocumented in `SKILL.md`.
 
-### project-typ
+### typ-book
 
 Rules for writing and editing Typst lecture decks.
 
-- **Check the packages before writing a helper.** Before defining any custom function, search `qooklet`, `touying-quick` and `theorion` for an existing implementation — most layout needs (tables, code blocks, callouts, equation numbering, figure references) are already solved, and re-implementing them produces inconsistent typography.
+- **Check the packages before writing a helper.** Before defining any custom function, search `qooklet` for an existing implementation — most layout needs (tables, code blocks, callouts, equation numbering, figure references) are already solved, and re-implementing them produces inconsistent typography. touying-quick and theorion symbols live in `typ-slides`.
 - **All external content lives in files, never inlined.** Code goes to `python/`, `blender/` or `exercises/` and comes back through `read()`; images go to `images/` and are wrapped in `figure(image(...), caption: none)`; data goes to `data/`, preferably as CSV, and feeds `tableq(data, k)`. Paths are always relative to the repository root.
-- **Layout.** Fixed-height two-column blocks use `columns()` with an explicit `#colbreak()` between the panes, each pane wrapped in its own `#[ … ]` — dropping the `#colbreak()` silently changes the layout, because `columns()` is flowing rather than positioned.
+- **Layout.** The two column forms and the deck tiers for glyphs and dense tables moved to `typ-slides`; this package keeps only book-specific differences (body size comes from `styles.sizes.context`, so no `#set text` at the block start).
 - **Prose is not to be chopped up.** Long Chinese sentences stay intact; clause breaks use commas and semicolons, not periods.
-- **Don't show the PDF.** Compiling is for verification only. Report the conclusion — whether it built, which line failed, which pages `slide_qa.py` flagged — instead of pushing a PDF into the user's editor.
+- **Don't show the PDF.** Compiling is for verification only. Report the conclusion — whether it built, which line failed, which pages `slide_qa.py` flagged — instead of pushing a PDF into the user's editor. Deck-side review lives in `typ-slides`.
 
-`references/packages.md` documents the exported symbols of the three packages; `references/syntax.md` collects high-frequency Typst patterns and pitfalls.
+`references/packages.md` documents the exported symbols of qooklet and other preview packages; `references/syntax.md` collects high-frequency shared Typst patterns and pitfalls.
 
 The deck is the last thing touched, everything external is a file first:
 
@@ -515,6 +515,30 @@ flowchart TD
     L --> M["Report the conclusion: did it build, which line failed, which pages were flagged"]
 ```
 
+### typ-slides
+
+Rules for writing and editing touying-quick decks. Shared asset rules and book layout stay in `typ-book`. The workflow is fixed: shape check → skeleton → columns → glyphs / dense tables → compile and review, each step feeding the next.
+
+```bash
+typst compile --font-path "C:/Windows/Fonts" v01-setup.typ
+typst compile --root . --font-path "C:/Windows/Fonts" slides/slide-en-05-grimm-law.typ
+python code/slide_qa.py --all
+```
+
+Five groups, each with a design reason: the **skeleton** first checks for `#show: touying-quick`, because a fragment compiled alone produces an A4 document and cannot judge deck layout; **columns** split by whether the block contains an ordered list, since `#colbreak()` is a block-level element that restarts numbering at 1; **glyphs** use a regex show rule before the template to take over IPA / Greek codepoints, because substitution is a silent 0-error, 0-warning defect; **dense tables** stop at 11pt, the projection floor; **review** uses 100 / 120 / 220ppi tiers because breaks, table overflow and glyph substitution each need a different resolution. `selfcheck.py` verifies five invariants with built-in fixtures; a negative sample makes it exit 1.
+
+```mermaid
+flowchart TD
+    A["1 Check for #show: touying-quick"] --> B{"A deck?"}
+    B -->|No| Z["Use typ-book: fragment or book"]
+    B -->|Yes| C["2 Copy skeleton, incl. subfolder variant"]
+    C --> D["3 Pick one of two column forms"]
+    D --> E["4 Glyph show rule + 11pt table floor"]
+    E --> F["5 Compile + slide_qa.py review"]
+    F -->|Fail| C
+    F -->|Pass| G["Report only; never show the PDF"]
+```
+
 ## Working on a skill
 
 Each skill validates itself offline:
@@ -525,7 +549,7 @@ python scripts/check_style.py --selfcheck  # project-tex: script ↔ rule table,
 python skill-inspect/scripts/verify.py .   # skill-inspect: read-only audit, no writes by default
 ```
 
-The self-checks are not decoration. They enforce recipe ↔ builder coverage both ways, docs ↔ code consistency (`project-tex`'s rule table must match the code word for word, and `project-py` / `project-typ` reconcile their own checklists against the rules), and, in every package, the rules that `SKILL.md`'s `name` equals the directory name and that every file it references really exists.
+The self-checks are not decoration. They enforce recipe ↔ builder coverage both ways, docs ↔ code consistency (`project-tex`'s rule table must match the code word for word, and `project-py` / `typ-book` reconcile their own checklists against the rules), and, in every package, the rules that `SKILL.md`'s `name` equals the directory name and that every file it references really exists.
 
 In a read-only audit `package-selfcheck` inspects the shape of those scripts only; `--run-selfchecks` actually executes them, and only when the target is a whole package or the whole repo. Column widths in `docs/*.md` are the only hard rule for tables; those in a package's `references/` are diagnosed but never reflowed.
 
