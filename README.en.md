@@ -209,34 +209,6 @@ One shape in the vsdx is wrong; find the rule, then fix it.
 
 The OPC package is generated in pure Python. Static verification and reverse-render spot checks always come as a pair, and the shape-geometry regression stops a one-line fix from breaking the rest of the batch.
 
-### png2julia
-
-Triggers: *reproduce a figure, match the original image, orphan PNG, no source script, redraw PNG, original palette, colour picking, Makie replica, GR style, field lines too dense, plus the Chinese terms for redrawing figures against a reference PNG.*
-
-```text
-Reproduce the PNGs in images/ that have no script behind them as Julia (Makie) code, emit SVG and wire it into the text.
-```
-
-```text
-This phase-plane figure is too dense and has no arrows; improve legibility while keeping how the original was drawn.
-```
-
-Decide how the original was drawn first, then choose the data path: line art, scatter, style replica and phase plane take four separate routes, and every colour value comes from the pixels (`scripts/extract_colors.ps1`) rather than from eyeballing. A pixel-level diff gates the delivery — a render that succeeds is not yet a replica that holds.
-
-### py2julia
-
-Triggers: *migrate to Julia, python to julia, chapter-by-chapter port, dual-track repository, contract tests on the Julia side, numerical baseline alignment, CairoMakie replica, plus the Chinese terms for porting Python chapters to Julia.*
-
-```text
-Port this textbook's Python chapters to Julia one at a time, and both sides must agree on the numbers.
-```
-
-```text
-Add numerical baseline contract tests on the Julia side so CI runs them every time.
-```
-
-Six steps per port: build the shared package, port the script, align on numerical baselines, run visual QA, update the document references, delete the old implementation. The baseline exporter's skeleton stays in `references/contract-testing.md`; third-party dependencies appear only inside documentation examples, so the package's `scripts/` remains standard-library-only. Cross-repo orphan modules (no chapter references, no figure outputs) take a separate branch: algorithms sink into the package API, baselines are fixed-seed single-track, and deletion scope is confirmed up front. See `references/cross-repo-orphan-port.md`.
-
 ## Contents
 
 | Group               | Skill                               | One line                                                      | Design                                     |
@@ -245,8 +217,6 @@ Six steps per port: build the shared package, port the script, align on numerica
 | Tooling             | [`media-merge`](#media-merge)       | Audio/video stitching: probe, then pick the cheapest plan     | [Design](docs/design.en.md#media-merge)    |
 | Tooling             | [`svg2drawio`](#svg2drawio)         | SVG to draw.io, then repair the reverse-engineered output     | [Design](docs/design.en.md#svg2drawio)     |
 | Tooling             | [`drawio2vsdx`](#drawio2vsdx)       | draw.io to Visio .vsdx, with fidelity checks                  | [Design](docs/design.en.md#drawio2vsdx)    |
-| Tooling             | [`png2julia`](#png2julia)           | Orphan PNGs reproduced as Makie scripts against the original  | [Design](docs/design.en.md#png2julia)      |
-| Tooling             | [`py2julia`](#py2julia)             | Python chapters ported to Julia with numerical contract tests | [Design](docs/design.en.md#py2julia)       |
 | Docs                | [`doc-enhance`](#doc-enhance)       | Verify facts, split docs by reader, restructure safely        | [Design](docs/design.en.md#doc-enhance)    |
 | Docs                | [`doc-summarize`](#doc-summarize)   | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#doc-summarize)  |
 | Docs                | [`doc-scrape`](#doc-scrape)         | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#doc-scrape)     |

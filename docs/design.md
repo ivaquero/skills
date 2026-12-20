@@ -203,67 +203,6 @@ flowchart TD
     E --> F["交付"]
 ```
 
-### png2julia
-
-把盘上已有的 PNG 学术插图复刻成可复现的 Julia(Makie) 脚本，出 SVG 并接进正文。基准只有一个——那张老图：版式、刻度、配色、数值参数都向它对齐，不自创风格；验收看正文里的实际显示宽度（470 px 预览），不看原图尺寸。
-
-判型先于动手，因为两处误判代价最高：同名旧 svg 与原 png 可能不同源（旧版画的是 3D 时序，原图其实是 2D 相平面）；原图未必是「算出来的」，可能是解析线稿或示意参数。判型决定要不要数值反推——能解析表达的直接写解析式，含可调参数的跑小扫参脚本逐项比形状与分位，对应正文某系统的直接积分（手写定步长 RK4，丢掉瞬态再记录）。
-
-颜色不目测：`scripts/extract_colors.ps1` 出像素直方图（量化到 8 网格自动并掉抗锯齿噪声），要看清箭头指向、交叉点、标注字形就用同脚本的 `-Zoom 3` 裁剪放大。
-
-```bash
-powershell -File <this skill dir>/scripts/extract_colors.ps1 -Path images/x.png -Zoom 3
-julia --project julia/chNN_x.jl
-rsvg-convert -w 470 images/x.svg -o .tmp/preview.png
-python <this skill dir>/scripts/selfcheck.py
-```
-
-本包自检最值钱的一条检查别处没有：`.ps1` 不在 `skill-inspect` 规则表的视野里（`file-types.json` 没有 `.ps1` 块），所以 `extract_colors.ps1` 的 `param()` 有没有覆盖正文写到的每个开关、有没有设 `$ErrorActionPreference`，只有这里会查。红线来自一次真实事故：批量替换一次性毁掉 28 行图题，此后替换串含 `$` 一律走单引号原义串、先干运行、写回后核对 diff 文件集。
-
-```mermaid
-flowchart TD
-    A["1 判型：对象 / 版式 / 风格栈 / 来源系统"] --> B{"原图怎么来的"}
-    B -->|解析线稿| C["2 定参：直接写解析式"]
-    B -->|含可调参数| D["2 定参：小扫参逐项比对形状与分位"]
-    B -->|对应正文系统| E["2 定参：手写 RK4 积分，丢弃瞬态"]
-    C --> F["3 取色与版式测量（像素直方图，不目测）"]
-    D --> F
-    E --> F
-    F --> G["4 复刻脚本（先读 Makie 坑清单）"]
-    G --> H{"5 470px 预览目检"}
-    H -->|不符| G
-    H -->|相符| I["6 接线正文 + 三件套校验 + 交付"]
-```
-
-### py2julia
-
-按「一章一迁」把 Python 科学计算与绘图脚本改成 Julia + CairoMakie，迁移期间用契约测试保证双轨数值一致，六步全绿才删对应的 Python 实现。禁止一次性大爆炸重写——那会把「数值对不对」变成无法定位的问题。
-
-对齐靠基线而不是目测：`tests/export_baselines.py` 按章导出少量代表数（特征值、积分末态、RHS 取值），序列化成 Julia 字面量写进 `julia/<Pkg>/test/baselines/`；断言容差按性质分级——纯线代 1e-9、RHS 1e-12、长时积分在不稳定流形上放大后 1e-5。基线缺失时 `runtests.jl` 优雅跳过，所以逐章推进不必一次做完。一个反直觉的前提：`solve_ivp` 默认 `rtol=1e-3`，导出基线必须收紧到 `rtol=1e-10, atol=1e-12`，否则 Julia 的定步长 RK4 反而「更精确」，断言会以正确的一方失败。
-
-源模块位于另一仓库且无正文/图片引用时走分支流程（见 `py2julia/references/cross-repo-orphan-port.md`）：先一次性确认复现落点与删除范围，再把算法下沉为包 API、章节脚本只出图；随机种子显式化，stdlib 依赖同步 Project 与两个 Manifest；源不可运行则用 Julia 固定 seed 生成单轨回归基线（不冒充双轨证据）；复现结果与正文符号约定冲突时只列入 companion、不插正文；删除前审计引用并隔离外部进程的并发改动。
-
-```bash
-python tests/export_baselines.py
-julia --project=julia/<Pkg> -e 'using Pkg; Pkg.test()'
-python <this skill dir>/scripts/selfcheck.py
-```
-
-删除需用户明确授权，且只删本轮已移植并验证的脚本，共享包与未迁章节不动；终验三件套（`pytest`、`Pkg.test`、全书编译）全绿才算完成，改动一律留在工作区、不代 commit，新产出的 SVG 属未跟踪文件要提醒手动 add。
-
-本包自检多扫一层：把脚本从 `scripts/` 挪进 `references/` 的 python 围栏块，`skill-inspect` 的 `script_stdlib_only` 就完全看不见它，等于换个目录绕过标准库门禁。所以自检对 `references/*.md` 的围栏同样扫描，第三方 import 只在上文写明它是模板或示例时放行。
-
-```mermaid
-flowchart TD
-    A["1 盘点与骨架：依赖映射到 Julia 模块"] --> B["2 移植约定：out-of-place、点运算、逐行对齐"]
-    B --> C["3 契约基线：导出数值并分级断言"]
-    C --> D["4 移植脚本 + 视觉 QA（逐张比对旧图）"]
-    D --> E{"三件套是否全绿"}
-    E -->|否| B
-    E -->|是| F["5 更新文档引用与 CI"]
-    F --> G["6 经授权删除 Python 旧实现，不代 commit"]
-```
-
 ## 文档
 
 ### doc-enhance

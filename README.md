@@ -213,34 +213,6 @@ vsdx 里某个形状不对，定位到规则表再修。
 
 纯 Python 生成 OPC 包，静态校验与反向渲染抽查成对出现，形状几何回归把「改一处、坏一片」挡在交付前。
 
-### png2julia
-
-触发词：*复现图片、对照原图、遗留图、无源图、png 重绘、原图风格、取色、Makie 复刻、GR 风格、图不带箭头、场线太密、按原图重画、images 里的 png。*
-
-```text
-把 images/ 里没有脚本源文件的 PNG 按原图复刻成 Julia(Makie) 脚本，出 SVG 并接进正文。
-```
-
-```text
-这张相平面图轨线太密又没有箭头，照原图的画法改进可读性。
-```
-
-先判原图怎么画的，再决定取数方式：线稿、散点、风格复刻、相平面四类走四条路，色值一律从原图取（`scripts/extract_colors.ps1`），不靠目测。交付前必看像素级差异，渲染成功不等于复刻成立。
-
-### py2julia
-
-触发词：*迁移到 Julia、python 转 julia、逐章移植、双轨仓库、julia 侧契约测试、数值基线对齐、CairoMakie 复刻。*
-
-```text
-把这本教材的 Python 章节逐章迁到 Julia，两侧结果必须对得上。
-```
-
-```text
-给 julia 侧加数值基线契约测试，让 CI 每次都跑。
-```
-
-六步一迁：搭共享包 → 移植脚本 → 数值基线契约 → 视觉 QA → 更新文档引用 → 删旧实现。基线导出脚本的骨架留在 `references/contract-testing.md`，第三方依赖只出现在文档示例里，包内 `scripts/` 仍是纯标准库。跨仓库且无正文引用的孤儿模块另走一条分支：算法下沉为包 API、固定 seed 单轨基线、删除前先确认范围，详见技能内 `references/cross-repo-orphan-port.md`。
-
 ## 目录
 
 | 分组     | Skill                               | 一句话                                     | 设计                                  |
@@ -249,8 +221,6 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 工具     | [`media-merge`](#media-merge)       | 音视频拼接：先出表再问，按组最省地合并     | [设计](docs/design.md#media-merge)    |
 | 工具     | [`svg2drawio`](#svg2drawio)         | SVG 转 draw.io，并修反推图的连线与版式     | [设计](docs/design.md#svg2drawio)     |
 | 工具     | [`drawio2vsdx`](#drawio2vsdx)       | draw.io 导图保真转 Visio .vsdx             | [设计](docs/design.md#drawio2vsdx)    |
-| 工具     | [`png2julia`](#png2julia)           | 对照原图把遗留 PNG 复刻成 Makie 脚本       | [设计](docs/design.md#png2julia)      |
-| 工具     | [`py2julia`](#py2julia)             | Python 科学计算逐章迁到 Julia 并加契约测试 | [设计](docs/design.md#py2julia)       |
 | 文档     | [`doc-enhance`](#doc-enhance)       | 文档核事实、按读者分层、程序化拆分重组     | [设计](docs/design.md#doc-enhance)    |
 | 文档     | [`doc-summarize`](#doc-summarize)   | 长文档按章总结成 md，合并导出中文 PDF      | [设计](docs/design.md#doc-summarize)  |
 | 文档     | [`doc-scrape`](#doc-scrape)         | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#doc-scrape)     |
