@@ -1,0 +1,23 @@
+{
+  "skill_name": "typ2marimo",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "把 D:/GitHub/book-optim 里的 11-随机图.typ 和 14-全网分析.typ 整合成一个 marimo notebook，放到 python/ 目录，图片路径要适配 marimo-book。",
+      "expected_output": "一个可通过 marimo check 的 .py notebook，两章代码分别合并成单元，变量无重复定义，图片为引用式链接，并能加入 book.yml 构建。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "当前目录有 chapter1.typ 和 chapter2.typ，各自有 definition、figure、display math 和两段依赖前面变量的 Python 代码。转成单个 marimo notebook，保留公式和插图。",
+      "expected_output": "输出 .py notebook 中 Typst 构件完整转为 Markdown/mo.md 与代码单元，公式用 LaTeX，图片链接有效，marimo check 无 issue。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "转换后的 notebook 报 multiple-definitions 和 private-import-alias，图片在书里 404。请修复。",
+      "expected_output": "按 runtime-patches 定位并修复：合并代码单元、共享导入、变量私有化、图片改引用式链接；修复后静态检查与书籍构建通过。",
+      "files": []
+    }
+  ]
+}
