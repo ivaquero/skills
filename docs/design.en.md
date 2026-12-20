@@ -177,55 +177,6 @@ Three shapes that look like defects but are intent set every default: a run of s
 
 Writes are byte-level: only the one attribute or waypoint array of the matched cell is replaced, and neither line endings nor indentation move. Re-serialising with `ElementTree` blows the diff up to the whole file, and universal newlines quietly turn CRLF into LF. Measured details live in `references/repair-quirks.md`; the acceptance checklist and thresholds live in `references/repair-verification.md`.
 
-### typ2drawio
-
-Turns a batch of `vNN-*.typ` lecture notes into editable `mxGraphModel` .drawio files with a fixed layout: the centre carries only the chapter name, the four sectors follow the geometry and palette in `references/layout.md`, and prerequisite topics come solely from the lesson docx. With a docx directory the output numbers come from docx filenames; otherwise they come from the lecture `NN`.
-
-```bash
-python <this skill dir>/scripts/typ2drawio.py --typ-dir LECTURES --docx-dir LESSONS --out-dir OUT --preview OUT/preview.html
-python <this skill dir>/scripts/verify_drawio.py --out-dir OUT --docx-dir LESSONS
-python <this skill dir>/scripts/selfcheck.py
-```
-
-Generation and verification are separate: the read-only verifier rejects formula and example-identifier noise, overlapping node rectangles, edges crossing unrelated nodes, labels buried under nodes, reversed containment arrows and numbering mismatches. `selfcheck.py` then cross-checks package consistency, a sample round trip and the external rules table.
-
-```mermaid
-flowchart TD
-    A["1 List lectures and docx, fix the numbering source"] --> B["2 Parse headings, formula lines, noise words"]
-    B --> C["3 Four-way radial layout, editable mxCells"]
-    C --> D["4 Write .drawio and the preview page"]
-    D --> E{"5 verify_drawio"}
-    E -->|rejected| B
-    E -->|passed| F["Deliver"]
-```
-
-### typ2marimo
-
-Turns a set of text-oriented Typst chapters into `.py` notebooks that open directly in `marimo edit` and build under `marimo-book`. It is not a general Typst compiler: anything beyond body text, headings, definitions/examples, maths, figures and code blocks is out of scope. The pipeline is fixed — plan the grouping, convert, check statically, check by running, wire into the book — each stage consumes the previous one's output, and source `.typ` files are removed only after every gate passes.
-
-```bash
-python <this skill dir>/scripts/typ2marimo.py \
-  --chapter 11-random-graphs.typ --chapter 14-global-metrics.typ \
-  --output python/04a-random-graphs-and-global-metrics.py \
-  --title "Random graphs and global metrics" --subtitle "Two chapters" --image-prefix ../
-uv run marimo check --fix <output.py>
-uv run marimo check <output.py>
-uv run marimo export ipynb <output.py> --include-outputs -o /tmp/check.ipynb
-MPLBACKEND=Agg uv run marimo-book build --clean
-```
-
-Four conversions each answer a concrete constraint: `#code` fragments merge into one cell per chapter because fragments depend on earlier variables while marimo forbids duplicate bindings across cells; cell-level variables gain a `_` prefix to avoid global-definition clashes; imports are hoisted into a shared cell to avoid `private-import-alias`; images use reference-style links because `marimo-book` rewrites `](../images/` but leaves reference definitions alone. `selfcheck.py` verifies eight mappings against a built-in fixture, and a negative sample makes it exit 1.
-
-```mermaid
-flowchart TD
-    A["1 Plan chapter groups and TOC order"] --> B["2 Convert with typ2marimo.py"]
-    B --> C["3 Static marimo check"]
-    C --> D["4 Runtime marimo export check"]
-    D --> E["5 Wire into book.yml and build"]
-    E -->|any gate fails| B
-    E -->|all pass| F["Delete source .typ, deliver"]
-```
-
 ### drawio2vsdx
 
 Converts draw.io `mxCell` diagrams to Visio .vsdx with fidelity: the OPC package is generated in pure Python, so Visio is not required. `<br>` becomes a real line break and page sizes are converted at 96 PPI. Shape geometry, colour syntax and endpoint rules live in an external rules table, and any change goes through the reverse test first.
@@ -410,7 +361,7 @@ flowchart TD
 
 ## Project conventions
 
-These three encode house rules for a separate lectures repository. The first two only describe conventions: they ask before acting, but never inspect the files you write. `tex-doc` is the exception among them — it ships a checker, so it has a mechanical half as well.
+`project-py` encodes house rules for a separate lectures repository: it asks before acting, but never inspects the files you write.
 
 ### project-py
 
@@ -454,102 +405,16 @@ flowchart TD
     V -->|pause and install it myself| Z["Report what was probed and stop"]
 ```
 
-### tex-doc
-
-House style for LaTeX math. Every rule is a "don't write X, write Y" pair, so the skill exists to stop the same handful of habits from creeping back into lecture notes:
-
-- **Pick the environment by meaning.** A multi-line formula, matrix or case split gets the environment that says what it is — `gathered`, `gather`, `aligned`, `cases`, `vmatrix`, `bmatrix` — never the semantically empty `array`. If you cannot say why a formula uses its environment, it is the wrong one.
-- **Size brackets explicitly.** `\left…\right` is replaced by a fixed `\big` / `\Big` / `\bigg` / `\Bigg` chosen to fit the content, which keeps delimiters stable between edits instead of silently resizing.
-- **One spelling per notation.** `^{\top}` for transpose, `\to` for limits, `\underset{}{}` rather than `\limits_`, and `\mathrm` / `\mathbf` / `\mathit` in place of the legacy `{\rm }` / `{\bf }` / `{\it }`. Every `\underset` writes both argument slots, using empty braces when one is unused.
-- **Run the checker after writing.** `scripts/check_style.py` is the mechanical twin of the rule table, sharing the same nine ids, and reports rather than rewrites; exit code 0 is the completion criterion.
-
-`references/examples.md` holds copy-ready blocks for each environment, which is the part hard to infer from the rule table alone.
-
-Four steps, and the checker is the completion criterion:
-
-```mermaid
-flowchart TD
-    A["Write or edit a formula"] --> B["1 Pick the outer environment by meaning"]
-    B --> C["2 Fix bracket sizes and notation"]
-    C --> D["3 Fix the font commands"]
-    D --> E["4 Run check_style.py on the changed file"]
-    E --> F{"findings"}
-    F -->|some| G["Apply the hint, then rerun"]
-    G --> E
-    F -->|none, exit code 0| H["Done; --selfcheck proves script and rule table still agree"]
-```
-
-The checker is worth a note on its own: it reads Markdown as well as `.tex`, extracting math from `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and `latex`-fenced code blocks, and blanking the rest without disturbing character offsets so a finding still maps to the right line and column. `--selfcheck` (older name `--list-rules`) doubles as a consistency audit, failing if an id exists in the script but is undocumented in `SKILL.md`.
-
-### typ-book
-
-Rules for writing and editing Typst handouts and books.
-
-- **Check the packages before writing a helper.** Before defining any custom function, search `qooklet` for an existing implementation — most layout needs (tables, code blocks, callouts, equation numbering, figure references) are already solved, and re-implementing them produces inconsistent typography. touying-quick and theorion symbols live in `typ-slide`.
-- **All external content lives in files, never inlined.** Code goes to `python/`, `blender/` or `exercises/` and comes back through `read()`; images go to `images/` and are wrapped in `figure(image(...), caption: none)`; data goes to `data/`, preferably as CSV, and feeds `tableq(data, k)`. Paths are always relative to the repository root.
-- **Layout.** The two column forms and the deck tiers for glyphs and dense tables moved to `typ-slide`; this package keeps only book-specific differences (body size comes from `styles.sizes.context`, so no `#set text` at the block start).
-- **Prose is not to be chopped up.** Long Chinese sentences stay intact; clause breaks use commas and semicolons, not periods.
-- **Don't show the PDF.** Compiling is for verification only. Report the conclusion — whether it built, which line failed — instead of pushing a PDF into the user's editor. Deck-side `slide_qa.py` review lives in `typ-slide`.
-
-`references/packages.md` documents the exported symbols of qooklet and other preview packages; `references/syntax.md` collects high-frequency shared Typst patterns and pitfalls.
-
-The `.typ` file is the last thing touched, everything external is a file first:
-
-```mermaid
-flowchart TD
-    A["Change a .typ deck"] --> B{"A new helper is needed"}
-    B -->|yes| C["Search lib/lib.typ, then packages/local, then packages/preview"]
-    C --> D{"Already solved"}
-    D -->|yes| E["Use the package version"]
-    D -->|no| F["Write it into the repo lib/, never inline"]
-    B -->|no| G
-    E --> G["Everything external lands in a file"]
-    F --> G
-    G --> H["Code to python/ blender/ exercises/, pulled back with read()"]
-    G --> I["Images to images/, wrapped in figure(image(...), caption: none)"]
-    G --> J["Data to data/, CSV first, feeding tableq(data, n)"]
-    H --> K["typstyle; restore CRLF when the file was CRLF"]
-    I --> K
-    J --> K
-    K --> L["Compile with the font path to verify glyphs"]
-    L --> M["Report the conclusion: did it build, which line failed"]
-```
-
-### typ-slide
-
-Rules for writing and editing touying-quick decks. Shared asset rules and book layout stay in `typ-book`. The workflow is fixed: shape check → skeleton → columns → glyphs / dense tables → compile and review, each step feeding the next.
-
-```bash
-typst compile --font-path "C:/Windows/Fonts" v01-setup.typ
-typst compile --root . --font-path "C:/Windows/Fonts" slides/slide-en-05-grimm-law.typ
-python code/slide_qa.py --all
-```
-
-Five groups, each with a design reason: the **skeleton** first checks for `#show: touying-quick`, because a fragment compiled alone produces an A4 document and cannot judge deck layout; **columns** split by whether the block contains an ordered list, since `#colbreak()` is a block-level element that restarts numbering at 1; **glyphs** use a regex show rule before the template to take over IPA / Greek codepoints, because substitution is a silent 0-error, 0-warning defect; **dense tables** stop at 11pt, the projection floor; **review** uses 100 / 120 / 220ppi tiers because breaks, table overflow and glyph substitution each need a different resolution. `selfcheck.py` verifies five invariants with built-in fixtures; a negative sample makes it exit 1.
-
-```mermaid
-flowchart TD
-    A["1 Check for #show: touying-quick"] --> B{"A deck?"}
-    B -->|No| Z["Use typ-book: fragment or book"]
-    B -->|Yes| C["2 Copy skeleton, incl. subfolder variant"]
-    C --> D["3 Pick one of two column forms"]
-    D --> E["4 Glyph show rule + 11pt table floor"]
-    E --> F["5 Compile + slide_qa.py review"]
-    F -->|Fail| C
-    F -->|Pass| G["Report only; never show the PDF"]
-```
-
 ## Working on a skill
 
 Each skill validates itself offline:
 
 ```bash
 python scripts/selfcheck.py                # most packages: identity, doc pointers, round trip
-python scripts/check_style.py --selfcheck  # tex-doc: script ↔ rule table, both ways
 python skill-inspect/scripts/verify.py .   # skill-inspect: read-only audit, no writes by default
 ```
 
-The self-checks are not decoration. They enforce recipe ↔ builder coverage both ways, docs ↔ code consistency (`tex-doc`'s rule table must match the code word for word, and `project-py` / `typ-book` reconcile their own checklists against the rules), and, in every package, the rules that `SKILL.md`'s `name` equals the directory name and that every file it references really exists.
+The self-checks are not decoration. They enforce recipe ↔ builder coverage both ways, docs ↔ code consistency (`project-py` verifies its checklist against the rules), and, in every package, the rules that `SKILL.md`'s `name` equals the directory name and that every file it references really exists.
 
 In a read-only audit `package-selfcheck` inspects the shape of those scripts only; `--run-selfchecks` actually executes them, and only when the target is a whole package or the whole repo. Column widths in `docs/*.md` are the only hard rule for tables; those in a package's `references/` are diagnosed but never reflowed.
 

@@ -7,7 +7,7 @@
 再逐份读 `SKILL.md` 比照 `docs/basics.md` 的 25 条硬规则。
 **未做**：触发实测（要起真实对话逐条试说法）。
 
-> **本节是 2026-11-29 的基线快照，下面的数字已经过期，只作历史留痕。** 现量（本轮实测）：16 个包、受审 129 个文件、`tools/verify_all.py` 26 步且自检覆盖 16/16、eolcheck 174 文件、`checkers.py` self_check 47/47。基线之后 `article-scrape` 已改名 `doc-scrape`（commit `b2d41cc`），下面各小节里的旧包名按「不改历史」原则保留，检索时按新名对应。
+> **本节是 2026-11-29 的基线快照，下面的数字已经过期，只作历史留痕。** 现量（本轮实测）：16 个包、受审 129 个文件、`tools/verify_all.py` 26 步且自检覆盖 16/16、eolcheck 174 文件、`checkers.py` self_check 47/47。基线之后 `article-scrape` 已改名 `doc-scrape`（commit `b2d41cc`），下面各小节里的旧包名按「不改历史」原则保留，检索时按新名对应。2026-12-21 起，六个 Typst/LaTeX 包（`typ-book`、`typ-slide`、`typ2drawio`、`typ2marimo`、`tex2typ`、`tex-doc`）迁出至独立仓库 `typst-tex-skills`，本仓现为 10 个包；下文涉及这些包的记录均为迁出前的历史快照。
 
 ## 结果
 

@@ -1,20 +1,19 @@
 """正文长度门禁：把「5000 token / 500 行」这条软门槛变成一条命令的输出。
 
-口径沿用仓库里唯一已有的算法（`typ-book/scripts/selfcheck.py` 的注释即此）：
+口径由本脚本唯一定义（沿用仓库原有算法）：
 
     token = 文件字节数 ÷ 3.5
 
 3.5 是本仓中英混排下的均值：汉字约 3 字节按 1 token 计，代码与西文走 BPE 约
 3.5~4 字节一 token。它比逐字符估算低约三成，好处是任何工具都算得出同一个数——
-正文里那几个自报值（6.2k / 8.5k / 8.8k）就是按它来的，`typ-book` 的自检还用
-±5% 复核自己那句声明。口径改在这里改，别在正文里各算各的。
+正文里自报的 token 值都是按它来的。口径改在这里改，别在正文里各算各的。
 
 判定：`>5000 token` 或 `>500 行` 即超线；超线必须在文末 30 行内出现「篇幅说明」，
 否则红灯。`>=4500 token` 只提示，给一轮迭代留余量。
 
 用法（在仓库根执行）：
 
-    python tools/tokencheck.py             # 16 个包的 SKILL.md
+    python tools/tokencheck.py             # 各包的 SKILL.md
     python tools/tokencheck.py --top       # 附 token 前五名
     python tools/tokencheck.py <文件> ...   # 只查指定文件
 

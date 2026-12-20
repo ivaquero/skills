@@ -181,55 +181,6 @@ flowchart TD
 
 写回一律字节级：只替换命中 cell 的那一个属性或折点数组，行尾与缩进都不动。改用 `ElementTree` 重排会让 diff 爆成整文件，universal newline 还会顺手把 CRLF 翻成 LF。修复侧的实测细节在 `references/repair-quirks.md`，验收清单与阈值在 `references/repair-verification.md`。
 
-### typ2drawio
-
-把一批 `vNN-*.typ` 讲义按固定版式批量生成为可编辑的 `mxGraphModel` .drawio：中心只写章名，四个扇区照 `references/layout.md` 的几何与配色排布，先修知识点只从教案 docx 取。有 docx 目录时产物编号取 docx 文件名，否则取讲义的 `NN`。
-
-```bash
-python <this skill dir>/scripts/typ2drawio.py --typ-dir LECTURES --docx-dir LESSONS --out-dir OUT --preview OUT/preview.html
-python <this skill dir>/scripts/verify_drawio.py --out-dir OUT --docx-dir LESSONS
-python <this skill dir>/scripts/selfcheck.py
-```
-
-生成与校验分开：校验只读，挡住公式与示例标识符噪声、节点矩形重叠、连线穿节点、标签压节点、包含关系箭头反向和编号不对齐；`selfcheck.py` 再核包内一致性、样例往返与外部规则表。
-
-```mermaid
-flowchart TD
-    A["1 列讲义与 docx，定编号来源"] --> B["2 解析标题 / 公式行 / 噪声词"]
-    B --> C["3 四向放射式布局，生成可编辑 mxCell"]
-    C --> D["4 写 .drawio 与预览页"]
-    D --> E{"5 verify_drawio 校验"}
-    E -->|不合格| B
-    E -->|通过| F["交付"]
-```
-
-### typ2marimo
-
-把一组文本型 Typst 章节转成可直接被 `marimo edit` 打开、可被 `marimo-book` 构建的 `.py` notebook；它不是通用 Typst 编译器，正文、标题、定义/例子、公式、图片、代码块之外的内容不在范围内。工序固定为规划分组 → 脚本转换 → 静态校验 → 运行校验 → 接入构建五步，前一步的产物是后一步的输入，验证没过就不删源 `.typ`。
-
-```bash
-python <this skill dir>/scripts/typ2marimo.py \
-  --chapter 11-随机图.typ --chapter 14-全网分析.typ \
-  --output python/04a-random-graphs-and-global-metrics.py \
-  --title "随机图与全网分析" --subtitle "两章整合说明" --image-prefix ../
-uv run marimo check --fix <output.py>
-uv run marimo check <output.py>
-uv run marimo export ipynb <output.py> --include-outputs -o /tmp/check.ipynb
-MPLBACKEND=Agg uv run marimo-book build --clean
-```
-
-四项转换各自对应一条设计理由：`#code` 按章合并成一个单元，因为章内片段常依赖前面的变量，而 marimo 不允许同一变量在多个单元重复绑定；单元格级变量改 `_` 前缀以避开全局定义冲突；导入提到共享单元以避免 `private-import-alias`；图片写引用式链接，因为 `marimo-book` 会重写 `](../images/` 而引用定义不会被重写。`selfcheck.py` 用内置 fixture 验证八项映射，负样本能让自检退出 1。
-
-```mermaid
-flowchart TD
-    A["1 按主题规划分组与 TOC 顺序"] --> B["2 typ2marimo.py 转换"]
-    B --> C["3 marimo check 静态校验"]
-    C --> D["4 marimo export 运行校验"]
-    D --> E["5 接入 book.yml 并构建"]
-    E -->|任一关不过| B
-    E -->|全过| F["删除源 .typ，交付"]
-```
-
 ### drawio2vsdx
 
 把 draw.io 的 `mxCell` 图保真转成 Visio .vsdx：纯 Python 直接生成 OPC 包，不需要装 Visio；`<br>` 归一化为真换行，页面尺寸按 96 PPI 换算。形状几何、颜色写法与端点约定集中在外部规则表里，改动先过反向测试。
@@ -415,7 +366,7 @@ flowchart TD
 
 ## 项目规范
 
-这三个 skill 为另一个独立仓库（lectures）编码内部约定。前两个只描述约定：动手前先问，但从不检查你写下的文件。`tex-doc` 是其中的例外——它自带检查脚本，因此也有机械执行的一半。
+`project-py` 为另一个独立仓库（lectures）编码内部约定：动手前先问出选择，但不检查你写下的文件。
 
 ### project-py
 
@@ -459,102 +410,16 @@ flowchart TD
     V -->|暂停，我自己装| Z["报告探测结论后停下"]
 ```
 
-### tex-doc
-
-LaTeX 数学公式的内部风格。每条规则都是「不写 X，改写 Y」的形式，所以这个 skill 存在的意义就是拦住那几个反复回潮的坏习惯：
-
-- **按语义挑环境。** 多行公式、矩阵、分段函数要用能说明自己是什么的环境——`gathered`、`gather`、`aligned`、`cases`、`vmatrix`、`bmatrix`——绝不用没有语义的 `array`。如果说不出某条公式为什么用它那个环境，那就是选错了。
-- **括号尺寸显式写出。** `\left…\right` 换成固定档的 `\big` / `\Big` / `\bigg` / `\Bigg`，按内容挑一档，这样括号在反复编辑之间保持稳定，而不是默默改变大小。
-- **一种记号一种写法。** 转置用 `^{\top}`，极限用 `\to`，用 `\underset{}{}` 而非 `\limits_`，用 `\mathrm` / `\mathbf` / `\mathit` 取代旧的 `{\rm }` / `{\bf }` / `{\it }`。每个 `\underset` 都写全两个参数位，不用的一侧留空花括号。
-- **写完跑检查。** `scripts/check_style.py` 是规则表的机械孪生，共用同一套九个 id，只报告不改写；退出码 0 即为完成标准。
-
-`references/examples.md` 存放每种环境可整块照抄的样例，这也是单靠规则表最难推断的部分。
-
-四步，检查脚本就是完成标准：
-
-```mermaid
-flowchart TD
-    A["写或改一条公式"] --> B["1 按语义挑外层环境"]
-    B --> C["2 定括号尺寸与记号"]
-    C --> D["3 定字体命令"]
-    D --> E["4 对改过的文件跑 check_style.py"]
-    E --> F{"有 finding 吗"}
-    F -->|有| G["按提示改，改完重跑"]
-    G --> E
-    F -->|无，退出码 0| H["完成；--selfcheck 可证明脚本与规则表仍然一致"]
-```
-
-这个检查脚本本身值得单说一句：它既读 Markdown 也读 `.tex`，从 `$…$`、`$$…$$`、`\(…\)`、`\[…\]` 以及 `latex` 代码块里抽取公式，其余部分以不破坏字符偏移的方式置空，因此报出的位置仍能对上正确的行列。`--selfcheck`（旧名 `--list-rules`）兼作一致性审计：如果某个 id 只存在于脚本中而没写进 `SKILL.md`，它会失败。
-
-### typ-book
-
-编写与修改 Typst 讲义与书稿的通用规则。
-
-- **写辅助函数之前先查包。** 在定义任何自定义函数之前，先去 `qooklet` 里找现成实现——多数版式需求（表格、代码块、提示框、公式编号、图表引用）都已被解决，重造一遍只会带来不一致的排版。touying-quick 与 theorion 的导出符号见 `typ-slide`。
-- **所有外部内容都落在文件里，绝不内联。** 代码放到 `python/`、`blender/` 或 `exercises/`，再通过 `read()` 引入；图片放到 `images/`，并用 `figure(image(...), caption: none)` 包起来；数据放到 `data/`，尽量用 CSV，供 `tableq(data, k)` 使用。路径一律相对于仓库根目录。
-- **版式。** 分栏块的两种形态、字形与密表的 deck 档位已迁至 `typ-slide`；本包只保留书稿差异（正文字号由 `styles.sizes.context` 统一下发，块首不写 `#set text`）。
-- **散文不许切碎。** 中文长句保持完整，断句用逗号和分号，不用句号。
-- **不要展示 PDF。** 编译只用于验证，报告结论即可；deck 的 `slide_qa.py` 复核见 `typ-slide`。
-
-`references/packages.md` 记录 qooklet 与其它 preview 包导出的符号；`references/syntax.md` 收集通用 Typst 写法与坑。
-
-讲义与书稿是最后才碰的东西，一切外部内容先落成文件：
-
-```mermaid
-flowchart TD
-    A["改动一份 .typ 课件"] --> B{"需要新 helper 吗"}
-    B -->|需要| C["依次检索 lib/lib.typ、packages/local、packages/preview"]
-    C --> D{"包里有现成实现吗"}
-    D -->|有| E["直接用包的版本"]
-    D -->|没有| F["写进仓库的 lib/，绝不内联"]
-    B -->|不需要| G
-    E --> G["所有外部内容都落成文件"]
-    F --> G
-    G --> H["代码放 python/ blender/ exercises/，用 read() 取回"]
-    G --> I["图片放 images/，用 figure(image(...), caption: none) 包住"]
-    G --> J["数据放 data/，CSV 优先，喂给 tableq(data, n)"]
-    H --> K["跑 typstyle；原本是 CRLF 的要还原换行"]
-    I --> K
-    J --> K
-    K --> L["带字体路径编译复核字形"]
-    L --> M["只汇报结论：是否构建成功、哪一行失败"]
-```
-
-### typ-slide
-
-编写与修改 touying-quick 幻灯片的规则；通用资源规则与书稿排版仍由 `typ-book` 负责。工序固定为形态判定 → 骨架照抄 → 分栏 → 字形 / 密表 → 编译复核，前一步的产物是后一步的输入。
-
-```bash
-typst compile --font-path "C:/Windows/Fonts" v01-环境搭建.typ
-typst compile --root . --font-path "C:/Windows/Fonts" slides/slide-en-05-grimm-law.typ
-python code/slide_qa.py --all
-```
-
-五组内容各对应一条设计理由：**骨架**先判有没有 `#show: touying-quick`，因为片段单独编译出的是 A4 文档，拿它判断 deck 版面必然出错；**分栏**按块内有无有序列表分两种形态，因为 `#colbreak()` 是块级元素，插进列表会把编号从 1 重来；**字形**用 regex show 规则在模板之前接管 IPA / Greek 码位，因为同形替换是 0 error 0 warning 的静默硬伤；**密表**收口在 11pt，因为低于此值在评审里一律判硬伤；**复核**分 100 / 120 / 220ppi 三档，因为断页、密表溢出与字形替换各需不同分辨率才看得见。`selfcheck.py` 用内置 fixture 验证五项不变量，负样本能让自检退出 1。
-
-```mermaid
-flowchart TD
-    A["1 看有没有 #show: touying-quick"] --> B{"是 deck 吗"}
-    B -->|否| Z["转 typ-book：片段或书稿"]
-    B -->|是| C["2 照抄骨架，含子目录变体"]
-    C --> D["3 分栏块二选一"]
-    D --> E["4 字形 show 规则 + 密表 11pt"]
-    E --> F["5 编译 + slide_qa.py 复核"]
-    F -->|不过| C
-    F -->|全过| G["只汇报结论，不展示 PDF"]
-```
-
 ## 维护一个 skill
 
 每个 skill 都能离线自检：
 
 ```bash
 python scripts/selfcheck.py                # 多数包：身份、文档指针、样例往返
-python scripts/check_style.py --selfcheck  # tex-doc：脚本与规则表双向核对
 python skill-inspect/scripts/verify.py .   # skill-inspect：只读审核，默认不写盘
 ```
 
-这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`tex-doc` 的规则表必须与代码逐字相符，`project-py` / `typ-book` 的清单与规则对账），以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
+这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`project-py` 的清单与规则对账），以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
 
 `package-selfcheck` 在只读审核里只查这些脚本的形态；加 `--run-selfchecks` 才真正执行，且指向整包或整个仓库时才触发。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排。
 

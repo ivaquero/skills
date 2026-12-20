@@ -40,8 +40,8 @@
 1. **`SKILL.md` 是唯一必需的文件。** `scripts/`、`references/`、`assets/` 按需创建，不建空目录。
 2. **`references/` 里的每个文件都必须被正文指向。** 没人引用的参考文件等于死代码。
 3. **正文长度是软门槛：5000 token / 500 行。** 超线不禁止，但要在文末写明为什么不能拆；超得越多，理由要越硬。
-   数字只有一个来源：`python tools/tokencheck.py`，口径是 token = 文件字节数 ÷ 3.5 —— 与
-   `typ-book/scripts/selfcheck.py` 沿用的估算一致（正文里那几个自报值就是它算的），要改口径只改那个脚本。
+   数字只有一个来源：`python tools/tokencheck.py`，口径是 token = 文件字节数 ÷ 3.5。
+   各包自检沿用同一估算；口径改在这里，别在正文里各算各的。
    超线且文末 30 行内没有「篇幅说明」判红，≥4500 只提示不判红；正文引用的行数与 token 数必须是这条命令的输出。
 4. **开头标明技能类型。** 三选一：约束型（管调性）、流程型（管工序）、混合型。当前多数是混合型。
    类型决定审核重点——约束型看禁止清单与边界，流程型看步骤与完成标志。
@@ -81,8 +81,8 @@
 4. **frontmatter 只写 `name` 和 `description`。** 不要 `title`（会被规则当成文档标题，把正文的一级标题降级），不要展示用字段，不要版本号。
    例外的方向是单向的：只有**宿主自己写进去的状态位**可以留，当前是 `agent_created` 与
    `disable-model-invocation` —— 它们是平台记的账，不是你补的信息。名单的唯一真源是
-   `skill-inspect/scripts/checkers.py` 的 `ALLOWED_FRONTMATTER_KEYS`；`project-py`、`typ-book`
-   的自检各带一份同源副本，增删要三处一起改。
+   `skill-inspect/scripts/checkers.py` 的 `ALLOWED_FRONTMATTER_KEYS`；`project-py` 的自检带一份
+   同源副本，增删要两处一起改（迁出的 `typ-book` 在 `typst-tex-skills` 仓另有一份，改动需连它一起看）。
 5. **`name` 必须等于目录名。** 不等就不加载。
 
 ### 建议

@@ -181,60 +181,6 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 第二条值得单独说明：这个 skill 在问清楚你要 `micromamba` 还是 `uv`、以及具体环境名之前，不会安装任何东西——`pip install` 会被直接拒绝，而且「这个包哪个环境都没有」是停下汇报的理由，不是动用 pip 的许可。第四条是同一道门禁的运行侧：只要脚本的 import 越出标准库就不会直接跑，而是先探测本机环境、再由你在交互提示里选定；那个提示永远留一个「暂停，我自己装」的出口，选它是把装包交回给你，而不是打开 pip 这道门。
 
-### tex-doc
-
-触发词：*LaTeX、latex、tex、公式、数学公式、矩阵、行列式、方程组、分段函数、begin、aligned、bmatrix、vmatrix、mathrm、atop。*
-
-```text
-把这段推导整理成多行公式，按语义挑环境。
-```
-
-```text
-写一下这个分段函数，再配一个矩阵。
-```
-
-```text
-这段公式检查一下写法。
-```
-
-第三条是它的机械那一半：会执行 `python <this skill dir>/scripts/check_style.py <文件>`，该脚本只报告不改写，干净时退出码为 0。它既认 Markdown 也认 `.tex`——能从 `$…$`、`$$…$$`、`\(…\)`、`\[…\]` 以及 `latex` 围栏代码块里取出公式，所以讲义笔记和源文件受到的审查是同一套。
-
-### typ-book
-
-触发词：*Typst、typ、讲义、课件、书稿、qooklet、.typ、figure、tableq、read()。幻灯片请改用 typ-slide。*
-
-```text
-给图像处理那份讲义加一节直方图均衡化。
-```
-
-```text
-这一节要个带边框的提示框，帮我写个 helper。
-```
-
-```text
-把这段代码排进讲义的这一节，右边配输出图。
-```
-
-这里最要紧的两条提示正好对应两条规则：第二个例子要新定义一个 helper，必须先走一遍查包；第三个例子的代码必须落成 `python/` 下的真实文件、通过 `read()` 引入，绝不能内联进 `.typ`。幻灯片版式交给 `typ-slide`。
-
-### typ-slide
-
-触发词：*touying、touying-quick、幻灯片、deck、slide、Typst 课件、骨架、分栏、colbreak、密表、字形、投影。*
-
-```text
-帮我把这份 .typ 改成 touying 幻灯片，套章节扉页和目录页。
-```
-
-```text
-这一页分栏后右栏空着，帮我查 #colbreak() 为什么没生效。
-```
-
-```text
-xlsx 转来的词表压到 9pt 了，按投影下限修好并复核字形。
-```
-
-它只管 touying deck：骨架照抄与子目录变体、分栏块的两种形态、CJK 字形 show 规则、密表投影下限、整页图与逐页复核。三类资源文件、长句与 typstyle 仍由 `typ-book` 负责，写 deck 时两包配合。完成标志是编译通过、`slide_qa.py` 无超容告警，且没有把 PDF 推给用户。
-
 ### svg2drawio
 
 触发词：*SVG 转 draw.io、转成 drawio、.drawio 格式、drawio 文件、亿图转 drawio、eddx 转 drawio、批量转换 svg、PDF 转 svg 再转 drawio、字形反推、svg2drawio、修复 drawio、drawio 连线不对、连线不是直角、斜着穿框、节点太宽、文字没居中、文字出框、线插进框里、drawio 排版、svg2drawio 后遗症。*
@@ -252,38 +198,6 @@ xlsx 转来的词表压到 9pt 了，按投影下限修好并复核字形。
 ```
 
 两条工序的分水岭只有一个：图里有没有真 `<text>` 元素。有，就按单元内嵌图形、把文字剥成可编辑 cell；没有，就先反推字形，再重建为全可编辑的框、连线与标签。转完画得出来但几何不对的图，按「诊断→锚点→走向→版式→图层」修，验收靠自渲染并排图与幂等跑法。
-
-### typ2drawio
-
-触发词：*typ 转 drawio、typ2drawio、讲义生成思维导图、按讲义生成 .drawio、知识建模图、思维导图批量生成、vNN 讲义导图、drawio 批量生成。*
-
-```text
-把这批 vNN 讲义做成四向放射式 .drawio 思维导图。
-```
-
-```text
-按教案 docx 编号对齐产物，再跑一遍校验。
-```
-
-四向放射式版式、几何与配色一律照 `references/layout.md`；校验只读，挡住公式噪声、节点重叠和编号不对齐。
-
-### typ2marimo
-
-触发词：*typ 转 marimo、Typst 章节转 .py notebook、把若干 .typ 合并为一个 notebook、把章节接入 marimo-book 目录、修复转换后的 multiple-definitions 或图片路径失效。*
-
-```text
-把 11-随机图.typ 和 14-全网分析.typ 合成一个 marimo notebook，标题叫"随机图与全网分析"。
-```
-
-```text
-转换后的 notebook 报 multiple-definitions，图片也 404，帮我修掉。
-```
-
-```text
-把这三个 .typ 转成 notebook 接进 marimo-book 的目录，先确认图片前缀对不对。
-```
-
-它处理的是文本型章节，不是通用 Typst 编译器：Typst 数学转 LaTeX，`#definition`/`#example` 转 admonition，`#code` 合并为每章一个代码单元并把单元格级变量改成 `_` 前缀，图片写为引用式链接以避开书籍构建时的路径重写。默认共享导入是 `import networkx as nx`，可覆盖或关闭。完成标志是三关全过：`marimo check` 零 issue、导出 ipynb 无 error 输出、`marimo-book build` 无图片缺失警告；只有转换产物全部验证通过后才删源 `.typ`。
 
 ### drawio2vsdx
 
@@ -334,8 +248,6 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 工具     | [`skill-inspect`](#skill-inspect)   | 构建 skill 包，并为其中每个文件设门禁      | [设计](docs/design.md#skill-inspect)  |
 | 工具     | [`media-merge`](#media-merge)       | 音视频拼接：先出表再问，按组最省地合并     | [设计](docs/design.md#media-merge)    |
 | 工具     | [`svg2drawio`](#svg2drawio)         | SVG 转 draw.io，并修反推图的连线与版式     | [设计](docs/design.md#svg2drawio)     |
-| 工具     | [`typ2drawio`](#typ2drawio)         | Typst 讲义批量生成 draw.io 思维导图        | [设计](docs/design.md#typ2drawio)     |
-| 工具     | [`typ2marimo`](#typ2marimo)         | Typst 章节转 marimo notebook 并逐层校验    | [设计](docs/design.md#typ2marimo)     |
 | 工具     | [`drawio2vsdx`](#drawio2vsdx)       | draw.io 导图保真转 Visio .vsdx             | [设计](docs/design.md#drawio2vsdx)    |
 | 工具     | [`png2julia`](#png2julia)           | 对照原图把遗留 PNG 复刻成 Makie 脚本       | [设计](docs/design.md#png2julia)      |
 | 工具     | [`py2julia`](#py2julia)             | Python 科学计算逐章迁到 Julia 并加契约测试 | [设计](docs/design.md#py2julia)       |
@@ -343,8 +255,5 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 文档     | [`doc-summarize`](#doc-summarize)   | 长文档按章总结成 md，合并导出中文 PDF      | [设计](docs/design.md#doc-summarize)  |
 | 文档     | [`doc-scrape`](#doc-scrape)         | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#doc-scrape)     |
 | 项目规范 | [`project-py`](#project-py)         | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)     |
-| 项目规范 | [`tex-doc`](#tex-doc)               | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#tex-doc)        |
-| 项目规范 | [`typ-book`](#typ-book)             | Typst 通用：资源、长句、typstyle           | [设计](docs/design.md#typ-book)       |
-| 项目规范 | [`typ-slide`](#typ-slide)           | touying 幻灯片：骨架、分栏、字形、复核     | [设计](docs/design.md#typ-slide)      |
 
 上面每个 skill 的触发词与调用示例都在「调用 skill」。

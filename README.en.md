@@ -177,60 +177,6 @@ Run code/fit_model.py.
 
 The second is worth noting: this skill will not install anything until it has asked which of `micromamba` / `uv` you want, and which environment by name — `pip install` is refused outright, and a package that exists in no environment at all is a reason to stop and report, not a licence to reach for pip. The fourth shows the same gate on the running side: a script whose imports reach past the standard library does not run until the environments on the machine have been probed and you have picked one in a prompt — and that prompt always offers a pause-and-install-it-yourself way out, which returns the install to you rather than opening the pip door.
 
-### tex-doc
-
-Triggers: *LaTeX, latex, tex, begin, aligned, bmatrix, vmatrix, mathrm, atop, plus the Chinese terms for formula, matrix, determinant, equation system and piecewise function.*
-
-```text
-Reformat this LaTeX derivation as a multi-line formula, picking the environment by meaning.
-```
-
-```text
-Write up this piecewise function in LaTeX, with a matrix to go with it.
-```
-
-```text
-Check the LaTeX in this formula.
-```
-
-The third is the mechanical half: it runs `python <this skill dir>/scripts/check_style.py <file>`, which is report-only and exits 0 when clean. The script knows Markdown as well as `.tex` — it finds math inside `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and `latex`-fenced blocks, so a lecture note gets the same audit as a source file.
-
-### typ-book
-
-Triggers: *Typst, typ, qooklet, .typ, figure, tableq, read(), plus the Chinese terms for lecture notes and book chapters. Slides: use typ-slide instead.*
-
-```text
-Add a section on histogram equalisation to the image processing handout.
-```
-
-```text
-This section needs a bordered callout — write a helper for it.
-```
-
-```text
-Turn this code sample into a worked example in the handout, with the output image beside it.
-```
-
-The two prompts that matter most here are the ones that trip the rules: the second example asks for a new helper, which must first get a package search; the third example's code must come back as a real file under `python/` reached through `read()`, never inlined into the `.typ`. Slide layout belongs to `typ-slide`.
-
-### typ-slide
-
-Triggers: *touying, touying-quick, slides, deck, slide, Typst presentation, skeleton, columns, colbreak, dense tables, glyphs, projection.*
-
-```text
-Turn this .typ file into a touying deck with a chapter title page and outline.
-```
-
-```text
-The right column is empty after splitting — check why #colbreak() did not take effect.
-```
-
-```text
-This xlsx-derived table was shrunk to 9pt; fix it to the projection minimum and recheck glyphs.
-```
-
-This package covers touying decks only: skeleton and subfolder variant, the two column-block forms, CJK glyph show rules, dense-table projection floor, full-page figures and per-page review. Shared asset rules, sentence integrity and typstyle stay in `typ-book`; load both when writing a deck. Done means a clean compile, no overflow from `slide_qa.py`, and no PDF pushed to the user.
-
 ### svg2drawio
 
 Triggers: *SVG to draw.io, convert to drawio, .drawio file, Edraw to drawio, eddx to drawio, batch SVG conversion, PDF to SVG to drawio, glyph reconstruction, repair drawio, drawio edges wrong, edges not orthogonal, line cuts across a box, nodes too wide, text not centred, text overflow, svg2drawio leftovers, plus the Chinese terms for converting diagrams and inferring glyphs.*
@@ -248,38 +194,6 @@ The right half of this drawio has diagonal edges where they should bend at right
 ```
 
 One question separates the two pipelines: does the SVG contain real `<text>` elements? If yes, graphics are embedded per unit and the text is pulled out into editable cells; if not, glyphs are decoded first and the boxes, connectors and labels are rebuilt as native objects. Drawings that render but have broken geometry are repaired in the order diagnose, anchors, routing, layout, z-order, accepted by a side-by-side render and an idempotency re-run.
-
-### typ2drawio
-
-Triggers: *Typst lecture notes to draw.io, typ2drawio, mind map from lecture notes, batch .drawio generation, four-way radial mind map, vNN lecture mind map, concept map, plus the Chinese terms for aligning outputs by lesson number.*
-
-```text
-Turn this batch of vNN lecture notes into four-way radial .drawio mind maps.
-```
-
-```text
-Align the outputs with the lesson docx numbers, then verify them.
-```
-
-The four-way radial layout, geometry and palette all come from `references/layout.md`; verification is read-only and rejects formula noise, overlapping nodes and mismatched numbering.
-
-### typ2marimo
-
-Triggers: *Typst chapters to marimo, typ to marimo, merge several .typ files into one notebook, add chapters to a marimo-book TOC, fix multiple-definitions or broken image paths after conversion.*
-
-```text
-Merge 11-random-graphs.typ and 14-global-metrics.typ into one marimo notebook titled "Random graphs and global metrics".
-```
-
-```text
-The converted notebook reports multiple-definitions and the images 404; fix both.
-```
-
-```text
-Convert these three .typ chapters into notebooks and wire them into the marimo-book TOC; check the image prefix first.
-```
-
-It handles text chapters, not general Typst layout: Typst math becomes LaTeX, `#definition`/`#example` become admonitions, `#code` blocks merge into one code cell per chapter with cell-level variables prefixed by `_`, and images become reference-style links so book builds cannot rewrite their paths. A shared `import networkx as nx` cell is generated by default and can be replaced or disabled. Done means three gates pass: zero `marimo check` issues, an ipynb export with no error outputs, and a `marimo-book build` with no missing-image warnings; source `.typ` files are deleted only after all three pass.
 
 ### drawio2vsdx
 
@@ -330,8 +244,6 @@ Six steps per port: build the shared package, port the script, align on numerica
 | Tooling             | [`skill-inspect`](#skill-inspect)   | Audit an existing skill, report first, fix on approval        | [Design](docs/design.en.md#skill-inspect)  |
 | Tooling             | [`media-merge`](#media-merge)       | Audio/video stitching: probe, then pick the cheapest plan     | [Design](docs/design.en.md#media-merge)    |
 | Tooling             | [`svg2drawio`](#svg2drawio)         | SVG to draw.io, then repair the reverse-engineered output     | [Design](docs/design.en.md#svg2drawio)     |
-| Tooling             | [`typ2drawio`](#typ2drawio)         | Typst lectures to draw.io mind maps                           | [Design](docs/design.en.md#typ2drawio)     |
-| Tooling             | [`typ2marimo`](#typ2marimo)         | Typst chapters to marimo notebooks, checked at every stage    | [Design](docs/design.en.md#typ2marimo)     |
 | Tooling             | [`drawio2vsdx`](#drawio2vsdx)       | draw.io to Visio .vsdx, with fidelity checks                  | [Design](docs/design.en.md#drawio2vsdx)    |
 | Tooling             | [`png2julia`](#png2julia)           | Orphan PNGs reproduced as Makie scripts against the original  | [Design](docs/design.en.md#png2julia)      |
 | Tooling             | [`py2julia`](#py2julia)             | Python chapters ported to Julia with numerical contract tests | [Design](docs/design.en.md#py2julia)       |
@@ -339,8 +251,5 @@ Six steps per port: build the shared package, port the script, align on numerica
 | Docs                | [`doc-summarize`](#doc-summarize)   | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#doc-summarize)  |
 | Docs                | [`doc-scrape`](#doc-scrape)         | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#doc-scrape)     |
 | Project conventions | [`project-py`](#project-py)         | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)     |
-| Project conventions | [`tex-doc`](#tex-doc)               | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#tex-doc)        |
-| Project conventions | [`typ-book`](#typ-book)             | Typst shared: assets, sentence integrity, typstyle            | [Design](docs/design.en.md#typ-book)       |
-| Project conventions | [`typ-slide`](#typ-slide)           | touying decks: skeleton, columns, glyphs, review              | [Design](docs/design.en.md#typ-slide)      |
 
 Trigger words and invocation examples for every skill are in "Using a skill" above.
