@@ -1,9 +1,9 @@
 ---
-name: docs-summarize
+name: doc-summarize
 description: 把长篇文档（docx 图书/论文/讲义，或多卷拆分文件）系统转化为按章节的知识点总结 markdown，并可按顺序合并、导出带封面/目录/书签的中文 PDF。核心工序：盘点分卷与断档→docx 转带标题标记文本→定位章节行区间→逐章精读即写 md（文件名=章节标题）→可选合并导出 PDF。触发词：论文总结、章节总结、知识点总结、读书笔记、按章节整理、文档精读、docx 总结、分章 md、合并 markdown、导出 PDF、总结转pdf、learning notes、summarize chapters。
 ---
 
-# docs-summarize：长文档按章总结并导出
+# doc-summarize：长文档按章总结并导出
 
 **适用**：用户提供 .docx（含多卷拆分、中英混卷）要求学习/总结成按章节的 md，或要求把已有章节 md 合并导出 PDF。
 **不适用**：飞书/豆包在线文档（用 lark-doc）、纯 PDF 阅读（用 pdf 技能）、交付 Word（用 word 技能）。

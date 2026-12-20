@@ -1,4 +1,4 @@
-"""Package self-check for docs-summarize (stdlib only, must be able to fail)."""
+"""Package self-check for doc-summarize (stdlib only, must be able to fail)."""
 
 import re
 import tempfile
@@ -306,7 +306,7 @@ def main() -> int:
 
     for item in fails:
         print(f"FAIL {item}")
-    print(f"docs-summarize self-check: {len(fails)} failure(s)，只用标准库")
+    print(f"doc-summarize self-check: {len(fails)} failure(s)，只用标准库")
     return 1 if fails else 0
 
 

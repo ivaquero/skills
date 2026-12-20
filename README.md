@@ -75,7 +75,7 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 第三条是修复路径：默认只读，只有明确指出要修的那一条才会带 `--fix` 执行，修完再跑一遍只读审核。
 
-### docs-enhance
+### doc-enhance
 
 触发词：*优化文档、整理文档、文档重构、详略得当、用户友好、拆分文档、拆分 README、文档分层、docs enhance、docs restructure、文档校验、文档事实核查、README 优化。*
 
@@ -93,7 +93,7 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 不是润色助手：铁律是「文档里每个数字都要用命令现取」「大段正文零手敲」「改完三重校验」。第一条会先问语言方向（保持原语言 / 全量中文化 / 混合），再按读者分层——README 只留用户向内容，工程细节下沉。第二条用 `split_doc.py` 按标题边界切分、重编章节与锚点，先做守恒校验再落盘，原文件名保留为重定向占位。第三条会实际跑测试和 `grep` 取权威值；实测抓出过「文档写 118、实际 145」和「称六套件无需 Qt、实际 clipboard 导入 PySide6」。
 
-### docs-summarize
+### doc-summarize
 
 触发词：*论文总结、章节总结、知识点总结、读书笔记、按章节整理、文档精读、docx 总结、分章 md、合并 markdown、导出 PDF、总结转pdf、learning notes、summarize chapters。*
 
@@ -133,7 +133,7 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 第三条是交互那条路：先出表、再问分组，用户点头才执行。第五条落在最省的那一档：两段几何参数相同、只有编码不同，于是只重编 4 分半的新片段，24 分半的主段原样保留。第四条同理——四段 m4a 采样率一致，只有一段是 48 kHz，重编那一段即可，其余三段原样拷贝。
 
-### docs-scrape
+### doc-scrape
 
 触发词：*爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、文章转 pdf、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。*
 
@@ -339,9 +339,9 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 工具     | [`drawio2vsdx`](#drawio2vsdx)       | draw.io 导图保真转 Visio .vsdx             | [设计](docs/design.md#drawio2vsdx)    |
 | 工具     | [`png2julia`](#png2julia)           | 对照原图把遗留 PNG 复刻成 Makie 脚本       | [设计](docs/design.md#png2julia)      |
 | 工具     | [`py2julia`](#py2julia)             | Python 科学计算逐章迁到 Julia 并加契约测试 | [设计](docs/design.md#py2julia)       |
-| 文档     | [`docs-enhance`](#docs-enhance)     | 文档核事实、按读者分层、程序化拆分重组     | [设计](docs/design.md#docs-enhance)   |
-| 文档     | [`docs-summarize`](#docs-summarize) | 长文档按章总结成 md，合并导出中文 PDF      | [设计](docs/design.md#docs-summarize) |
-| 文档     | [`docs-scrape`](#docs-scrape)       | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#docs-scrape)    |
+| 文档     | [`doc-enhance`](#doc-enhance)       | 文档核事实、按读者分层、程序化拆分重组     | [设计](docs/design.md#doc-enhance)    |
+| 文档     | [`doc-summarize`](#doc-summarize)   | 长文档按章总结成 md，合并导出中文 PDF      | [设计](docs/design.md#doc-summarize)  |
+| 文档     | [`doc-scrape`](#doc-scrape)         | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#doc-scrape)     |
 | 项目规范 | [`project-py`](#project-py)         | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)     |
 | 项目规范 | [`project-tex`](#project-tex)       | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#project-tex)    |
 | 项目规范 | [`typ-book`](#typ-book)             | Typst 通用：资源、长句、typstyle           | [设计](docs/design.md#typ-book)       |

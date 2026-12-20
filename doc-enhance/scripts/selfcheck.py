@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline self-check for the docs-enhance skill package.
+"""Offline self-check for the doc-enhance skill package.
 
 Writes only to a temporary directory. Standard library only.
 Exit codes: 0 pass, 1 a self-check failed.

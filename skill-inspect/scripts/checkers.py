@@ -747,7 +747,7 @@ def self_size_claim(path: Path) -> list[str]:
 # A multi-exception `except` clause must survive a formatter and an old runtime
 # --------------------------------------------------------------------------- #
 
-# Both shapes below turned up in this repo on 2026-12-11: `docs-scrape/scripts/pdf.py`
+# Both shapes below turned up in this repo on 2026-12-11: `doc-scrape/scripts/pdf.py`
 # carried `except OSError, ValueError:` -- valid on 3.14+ only -- because `ruff format` had
 # stripped the parentheses off a tuple clause, and every later re-format restored the
 # breakage. references/gotchas.md records the mechanism and the fix; this checker enforces it.
@@ -880,7 +880,7 @@ def except_clause_compat(path: Path) -> list[str]:
     so the shape this rule is about slips past both: a tuple clause compiles happily right
     here, and what the formatter turns it into only compiles on a newer Python than the one
     that produced it. Fenced templates count as sources, because a fenced block is code a
-    reader saves as `.py` -- and on 2026-12-11 `docs-summarize` moved its scripts into
+    reader saves as `.py` -- and on 2026-12-11 `doc-summarize` moved its scripts into
     fences, out of `ruff format`'s reach (`[tool.ruff.format] exclude = ["*.md"]`) and out
     of every guard a formatter would otherwise have caught.
     """

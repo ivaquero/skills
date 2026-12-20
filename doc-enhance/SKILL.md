@@ -1,5 +1,5 @@
 ---
-name: docs-enhance
+name: doc-enhance
 description: 优化、重构、拆分项目文档（README、技术文档、说明文件）时使用。覆盖详略分层（用户向与技术向分离）、文档与代码的事实核验、按内容拆分大文件、章节重编与锚点同步、重定向占位、以及改完后的链接/测试/lint 三重校验。触发词：优化文档、整理文档、文档重构、详略得当、用户友好、拆分文档、拆分 README、文档分层、docs enhance、docs restructure、文档校验、文档事实核查、README 优化。
 agent_created: true
 ---

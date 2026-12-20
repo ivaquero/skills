@@ -75,7 +75,7 @@ I approve the dead references finding; fix just that one and re-audit.
 
 The third one is the repair path: the default run is read-only, `--fix` runs only for a finding the user has explicitly approved, and the read-only audit runs again afterwards.
 
-### docs-enhance
+### doc-enhance
 
 Triggers: *optimize docs, enhance documentation, restructure docs, split README, split technical doc, docs enhance, docs restructure, user-friendly docs, documentation audit.*
 
@@ -93,7 +93,7 @@ Check whether the test counts in the docs match the code, then fix the drift.
 
 This is not a prose-polishing skill: its iron rules are "every number in the docs comes from a command", "never retype large bodies of text", and "three checks before you call it done". The first example asks the language direction once (keep original / full Chinese / mixed), then splits by reader — README stays user-facing, engineering detail moves down. The second uses `split_doc.py` to cut at heading boundaries, renumber sections and anchors, run a conservation check, and leave a redirect stub at the old path. The third actually runs the tests and `grep` for authoritative values; real catches include "docs said 118, actual 145" and "six suites Qt-free, but clipboard imports PySide6".
 
-### docs-summarize
+### doc-summarize
 
 Triggers: *thesis summary, chapter summary, knowledge-point notes, reading notes, organise by chapter, close reading, docx summary, per-chapter markdown, merge markdown, export PDF, plus the Chinese terms for summarising a long document volume by volume.*
 
@@ -133,7 +133,7 @@ Append family.mp4 to the end of family-merged.mp4.
 
 The third one is the interactive path: table first, then the grouping question, and nothing runs until the user agrees. The fifth lands in the cheapest tier: same geometry, different codecs, so only the 4.5-minute newcomer is re-encoded and the 24.5-minute main part keeps its original bitstream. The fourth works the same way — four m4a files share a sample rate and only one is 48 kHz, so just that one gets re-encoded.
 
-### docs-scrape
+### doc-scrape
 
 Triggers: *scrape an article, save a web page, export an article, article to markdown, article to pdf, download a tweet, save a tweet, X long-form post, twitter post, x.com link, extract body text, web archive, offline reading, plus the Chinese terms for the same actions.*
 
@@ -335,9 +335,9 @@ Six steps per port: build the shared package, port the script, align on numerica
 | Tooling             | [`drawio2vsdx`](#drawio2vsdx)       | draw.io to Visio .vsdx, with fidelity checks                  | [Design](docs/design.en.md#drawio2vsdx)    |
 | Tooling             | [`png2julia`](#png2julia)           | Orphan PNGs reproduced as Makie scripts against the original  | [Design](docs/design.en.md#png2julia)      |
 | Tooling             | [`py2julia`](#py2julia)             | Python chapters ported to Julia with numerical contract tests | [Design](docs/design.en.md#py2julia)       |
-| Docs                | [`docs-enhance`](#docs-enhance)     | Verify facts, split docs by reader, restructure safely        | [Design](docs/design.en.md#docs-enhance)   |
-| Docs                | [`docs-summarize`](#docs-summarize) | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#docs-summarize) |
-| Docs                | [`docs-scrape`](#docs-scrape)       | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#docs-scrape)    |
+| Docs                | [`doc-enhance`](#doc-enhance)       | Verify facts, split docs by reader, restructure safely        | [Design](docs/design.en.md#doc-enhance)    |
+| Docs                | [`doc-summarize`](#doc-summarize)   | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#doc-summarize)  |
+| Docs                | [`doc-scrape`](#doc-scrape)         | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#doc-scrape)     |
 | Project conventions | [`project-py`](#project-py)         | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)     |
 | Project conventions | [`project-tex`](#project-tex)       | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#project-tex)    |
 | Project conventions | [`typ-book`](#typ-book)             | Typst shared: assets, sentence integrity, typstyle            | [Design](docs/design.en.md#typ-book)       |

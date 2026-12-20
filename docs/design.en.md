@@ -311,7 +311,7 @@ flowchart TD
 
 ## Docs
 
-### docs-enhance
+### doc-enhance
 
 Turn documentation work into a workflow with authoritative facts, a conservation check and explicit acceptance criteria, rather than prose polishing by feel. Two failures drive the design: numbers in docs drift away from the code, and every reader gets squeezed into the same file. The first is solved by "every number comes from a command"; the second by "one reader class per document".
 
@@ -339,7 +339,7 @@ The conservation check is the fuse: each split boundary must occur exactly once 
 
 Three real failures are recorded in `references/gotchas.md`: stale test counts (118 vs 145), a fixed `expectedFailure` still labelled as open, and a "Qt-free suites" claim invalidated by a new top-level import. Together they justify the iron rule that every number in the docs must be recomputed from a command.
 
-### docs-summarize
+### doc-summarize
 
 Turns a book-length docx — often split across several volumes — into per-chapter study notes in markdown, with an optional merged Chinese PDF. Two real problems shape the flow: reading the whole book into context loses detail and blows the window, and multi-volume books routinely have gaps that a model is tempted to paper over. The answers are "read a chapter, write a chapter" and "gaps must be stated explicitly".
 
@@ -368,7 +368,7 @@ Interfaces drift most easily between template and prose: a flag documented in th
 
 Both templates were calibrated by actually running them rather than by reading them. The first landing run of 52 assertions exposed three defects: `--index` printed list offsets instead of physical line numbers in the written file, a missing input died as a bare `PackageNotFoundError`, and ordered-list numbers vanished from the PDF. The book-scale stress pass then surfaced five shapes that disappear silently — sidebars inside floating text boxes, tables nested inside a cell, footnotes and endnotes parked in their own part, inline OMML maths under `m:t`, and review comments in `word/comments.xml` — none of which `Paragraph.text` or `Cell.text` can reach, so the template now extracts all five behind `[公式]`, `[框]`, `[嵌套表: …]`, `[脚注 n]` and `[批注 n]` markers: maths is only linearised rather than re-typeset, and comments are labelled as somebody else's words, so neither may be copied back out as if it were the source text. `selfcheck.py` carries a contract for each of these fixes: an entry proves the current shape holds and that reverting to the old one is caught, which means fence code and guard strings have to move together.
 
-### docs-scrape
+### doc-scrape
 
 Saves a web article as a local archive. The hard part is not parsing; it is **finding out which route is open**.
 
