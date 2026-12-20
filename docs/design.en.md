@@ -485,11 +485,11 @@ The checker is worth a note on its own: it reads Markdown as well as `.tex`, ext
 
 Rules for writing and editing Typst lecture decks.
 
-- **Check the packages before writing a helper.** Before defining any custom function, search `qooklet` for an existing implementation — most layout needs (tables, code blocks, callouts, equation numbering, figure references) are already solved, and re-implementing them produces inconsistent typography. touying-quick and theorion symbols live in `typ-slides`.
+- **Check the packages before writing a helper.** Before defining any custom function, search `qooklet` for an existing implementation — most layout needs (tables, code blocks, callouts, equation numbering, figure references) are already solved, and re-implementing them produces inconsistent typography. touying-quick and theorion symbols live in `typ-slide`.
 - **All external content lives in files, never inlined.** Code goes to `python/`, `blender/` or `exercises/` and comes back through `read()`; images go to `images/` and are wrapped in `figure(image(...), caption: none)`; data goes to `data/`, preferably as CSV, and feeds `tableq(data, k)`. Paths are always relative to the repository root.
-- **Layout.** The two column forms and the deck tiers for glyphs and dense tables moved to `typ-slides`; this package keeps only book-specific differences (body size comes from `styles.sizes.context`, so no `#set text` at the block start).
+- **Layout.** The two column forms and the deck tiers for glyphs and dense tables moved to `typ-slide`; this package keeps only book-specific differences (body size comes from `styles.sizes.context`, so no `#set text` at the block start).
 - **Prose is not to be chopped up.** Long Chinese sentences stay intact; clause breaks use commas and semicolons, not periods.
-- **Don't show the PDF.** Compiling is for verification only. Report the conclusion — whether it built, which line failed, which pages `slide_qa.py` flagged — instead of pushing a PDF into the user's editor. Deck-side review lives in `typ-slides`.
+- **Don't show the PDF.** Compiling is for verification only. Report the conclusion — whether it built, which line failed, which pages `slide_qa.py` flagged — instead of pushing a PDF into the user's editor. Deck-side review lives in `typ-slide`.
 
 `references/packages.md` documents the exported symbols of qooklet and other preview packages; `references/syntax.md` collects high-frequency shared Typst patterns and pitfalls.
 
@@ -515,7 +515,7 @@ flowchart TD
     L --> M["Report the conclusion: did it build, which line failed, which pages were flagged"]
 ```
 
-### typ-slides
+### typ-slide
 
 Rules for writing and editing touying-quick decks. Shared asset rules and book layout stay in `typ-book`. The workflow is fixed: shape check → skeleton → columns → glyphs / dense tables → compile and review, each step feeding the next.
 

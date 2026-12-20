@@ -197,7 +197,7 @@ The third is the mechanical half: it runs `python <this skill dir>/scripts/check
 
 ### typ-book
 
-Triggers: *Typst, typ, qooklet, .typ, figure, tableq, read(), plus the Chinese terms for lecture notes and book chapters. Slides: use typ-slides instead.*
+Triggers: *Typst, typ, qooklet, .typ, figure, tableq, read(), plus the Chinese terms for lecture notes and book chapters. Slides: use typ-slide instead.*
 
 ```text
 Add a section on histogram equalisation to the image processing deck.
@@ -211,9 +211,9 @@ This page overflows — check the layout and fix it.
 Turn this code sample into a two-column slide with the output image beside it.
 ```
 
-The two prompts that matter most here are the ones that trip the rules: any request to define a new helper should first get a package search, and the third example must come back as a real file under `python/` reached through `read()`, never inlined into the `.typ`. Slide layout belongs to `typ-slides`.
+The two prompts that matter most here are the ones that trip the rules: any request to define a new helper should first get a package search, and the third example must come back as a real file under `python/` reached through `read()`, never inlined into the `.typ`. Slide layout belongs to `typ-slide`.
 
-### typ-slides
+### typ-slide
 
 Triggers: *touying, touying-quick, slides, deck, slide, Typst presentation, skeleton, columns, colbreak, dense tables, glyphs, projection.*
 
@@ -341,6 +341,6 @@ Six steps per port: build the shared package, port the script, align on numerica
 | Project conventions | [`project-py`](#project-py)         | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)     |
 | Project conventions | [`project-tex`](#project-tex)       | LaTeX math: environments, brackets, notation                  | [Design](docs/design.en.md#project-tex)    |
 | Project conventions | [`typ-book`](#typ-book)             | Typst shared: assets, sentence integrity, typstyle            | [Design](docs/design.en.md#typ-book)       |
-| Project conventions | [`typ-slides`](#typ-slides)         | touying decks: skeleton, columns, glyphs, review              | [Design](docs/design.en.md#typ-slides)     |
+| Project conventions | [`typ-slide`](#typ-slide)           | touying decks: skeleton, columns, glyphs, review              | [Design](docs/design.en.md#typ-slide)      |
 
 Trigger words and invocation examples for every skill are in "Using a skill" above.

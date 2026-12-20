@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-check for the typ-slides skill package.
+"""Self-check for the typ-slide skill package.
 
 Standard library only, offline, one command:
 

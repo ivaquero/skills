@@ -1,5 +1,5 @@
 ---
-name: typ-slides
+name: typ-slide
 description: 编写或修改 touying-quick 幻灯片（deck）时使用。规定 deck 骨架、分栏块、字形、密表、整页图与逐页复核的实测做法，并给出检查清单与踩坑点。触发词：touying、touying-quick、幻灯片、deck、slide、Typst 课件、骨架、分栏、colbreak、密表、字形、投影。
 ---
 

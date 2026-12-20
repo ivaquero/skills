@@ -1,6 +1,6 @@
 ---
 name: typ-book
-description: 编写与修改 Typst 课件或书稿时使用。规定代码/图片/数据三类外部文件的存放位置与引入方式，并要求在自定义函数前先检索 qooklet 的已有实现。触发词：Typst、typ、讲义、课件、书稿、qooklet、.typ、figure、tableq、read()。幻灯片请改用 typ-slides。
+description: 编写与修改 Typst 课件或书稿时使用。规定代码/图片/数据三类外部文件的存放位置与引入方式，并要求在自定义函数前先检索 qooklet 的已有实现。触发词：Typst、typ、讲义、课件、书稿、qooklet、.typ、figure、tableq、read()。幻灯片请改用 typ-slide。
 agent_created: true
 ---
 
@@ -17,19 +17,19 @@ agent_created: true
 | 书稿         | `#show: chapter-style.with(...)`（qooklet）                          | `book-*.typ`                       |
 
 三者的**资源规则完全一致**：一切外部内容都放在仓库根的对应目录里，用相对路径引入，绝不内联进 `.typ`。
-**版式与编译规则按形态分流**：deck 的骨架、分栏、字形、密表、整页图、编译校验与踩坑点已迁至 `typ-slides` 技能包；本包只管三类资源、字形通用、长句、typstyle 与书稿差异。
-写 deck 时先加载 `typ-slides`，两包配合。
+**版式与编译规则按形态分流**：deck 的骨架、分栏、字形、密表、整页图、编译校验与踩坑点已迁至 `typ-slide` 技能包；本包只管三类资源、字形通用、长句、typstyle 与书稿差异。
+写 deck 时先加载 `typ-slide`，两包配合。
 
 ## 六条硬规则
 
 「自定义函数」一条管**动手前先查什么**；「代码」「图片」「数据」三条管**资源怎么放、怎么引**；
-「字形」一条管**特殊字符为什么必须自己盯**；「文字」一条管**文字怎么改**。结果的 deck 专属要求见 `typ-slides`。
+「字形」一条管**特殊字符为什么必须自己盯**；「文字」一条管**文字怎么改**。结果的 deck 专属要求见 `typ-slide`。
 
 ### 自定义函数：先查包，再动手
 
 **在写任何 `#let my-helper(...) = ...` 之前，必须先检索 qooklet 是否已经有实现。**
 绝大多数排版需求（表格、代码块、提示框、公式编号、图表引用）qooklet 已经解决，重复造轮子会导致
-版式不一致。touying-quick 的导出符号见 `typ-slides`。
+版式不一致。touying-quick 的导出符号见 `typ-slide`。
 
 检索顺序（包装在哪、怎么定位，见 `references/packages.md`）：
 
@@ -44,7 +44,7 @@ agent_created: true
 `warning` / `caution`）。
 
 > `code()` / `ctext()` / `tableq()` 在 qooklet 与 touying-quick 中**各有一份同名实现**，
-> 通过 `lib/lib.typ` 引入；deck 场景的具体差异见 `typ-slides`。
+> 通过 `lib/lib.typ` 引入；deck 场景的具体差异见 `typ-slide`。
 > 但 `ctext()` 更推荐直接写 `ctext("色泽")`（数学模式里用 CJK 的惯用写法）。
 
 语音类图表（音位表、元音舌位、历时声变、VOT 时间线）不属于上面几个包，走 phonokit：
@@ -122,7 +122,7 @@ agent_created: true
   **不写 `pt` / `em` / `cm` / `mm` / `in` / `auto`** —— 图片尺寸一律随容器伸缩，基准由版式决定；
   写死绝对计量后，换模板、改字号、改栏数都会立刻失真。宽度同理（`width: 60%`）。
 - **基准是「容器高」，不是「剩余空间」，也不是页高。** 图排在文字之后不会自动缩小，
-  所以文字多、图又大的页仍会溢出。deck 的基准测法与整页图 / 栏内图的分工见 `typ-slides`。
+  所以文字多、图又大的页仍会溢出。deck 的基准测法与整页图 / 栏内图的分工见 `typ-slide`。
 - **不要单独写 `#image(...)`** —— 一律用 `#figure(...)` 包住，以保持版式与计数行为一致。
 - 常用素材命名：`ai-*`、`bm-*`（生物医学）、`blender-*`、`app-cv-*`。新增前先确认 `images/` 里没有可复用的。
 - **有些仓库把截图按主题收在子目录**（camp 是 `vscode/images/`，与 `vscode/*.md` 共用同一批素材），
@@ -157,7 +157,7 @@ agent_created: true
   写法见 `references/syntax.md` 的「表格」节。
 - **从 xlsx 来的密表三件事必须自己做**：`parse-table-style: false` + `parse-stroke: false`（不关就继承
   Excel 列宽，整表横向顶出页边）、显式 `inset`（默认值字贴边框）、字号下限按形态定 —— deck 的
-  **11pt 投影下限**与档位实测见 `typ-slides`。
+  **11pt 投影下限**与档位实测见 `typ-slide`。
 
 > 仓库根有 `.gitignore`，`images/` 与 `output/` 不入库；数据文件在 `data/` 下正常纳入版本管理。
 
@@ -168,11 +168,11 @@ agent_created: true
 实测这些**全部 0 error 0 warning**。唯一会出声的是字体名本身不存在（`warning: unknown font family`），
 所以「编译干净」只证明族名可解析，**不证明字形正确**。
 
-- 含特殊字符的 deck 要在文件级加 regex show 规则，码位区间与 `size` 补偿值见 `typ-slides`。
+- 含特殊字符的 deck 要在文件级加 regex show 规则，码位区间与 `size` 补偿值见 `typ-slide`。
 - 换字体前先确认族名在册：`typst fonts --font-path "C:/Windows/Fonts"`，别用「装了宋体就都有」推断。
 - 英文整段（引文、词表、诗歌对照）的 `font` 与 `lang` 要**一起写**
   （`#set text(font: "Times New Roman", lang: "en")`）；只写 `lang`，`’` 与 `—` 仍取 CJK 全角字形。
-- 含特殊字符的页交付前按 **220ppi** 单页放大复核（deck 的复核档位见 `typ-slides`）——
+- 含特殊字符的页交付前按 **220ppi** 单页放大复核（deck 的复核档位见 `typ-slide`）——
   100ppi 看不出 `θ` 与 `0` 的差别。
 
 ### 文字：不要切分长句
@@ -194,7 +194,7 @@ agent_created: true
 ## deck 版式与编译（已迁出）
 
 deck 骨架、分栏块、编译与校验、字形 show 规则、密表、整页图与逐页复核的实测做法，
-已随幻灯片内容迁至 `typ-slides` 技能包。写 deck 前先加载该包，本包的三类资源规则继续适用。
+已随幻灯片内容迁至 `typ-slide` 技能包。写 deck 前先加载该包，本包的三类资源规则继续适用。
 
 ## 格式化：typstyle
 
@@ -216,7 +216,7 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
 
 ## 检查清单
 
-生成或修改 `.typ` 后逐条核对（deck 专属项见 `typ-slides`）：
+生成或修改 `.typ` 后逐条核对（deck 专属项见 `typ-slide`）：
 
 - [ ] 代码没有内联，全部落在 `python/` 或 `blender/`，用 `read("...")` 引入
 - [ ] 所有 `read()` / `image()` / `csv()` 指向真实文件；路径按**写这句话的文件**解析
@@ -229,7 +229,7 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
 
 ## 踩坑点
 
-都是版式、工具与仓库的实际行为，不是偏好。deck 专属的 11 条见 `typ-slides`。
+都是版式、工具与仓库的实际行为，不是偏好。deck 专属的 11 条见 `typ-slide`。
 
 - **`typstyle` 已经把 CRLF 转成了 LF，`--check` 却还在报同一批文件。**
   现象：还原 CRLF 后，`typstyle --check .` 一直报这 12 个文件待格式化。
@@ -254,14 +254,14 @@ p.write_text(p.read_text(encoding="utf-8"), encoding="utf-8", newline="\r\n")
 
 ## 参考文件
 
-- `references/packages.md` —— qooklet 的完整导出符号与配置项（touying-quick / theorion 见 `typ-slides`）
+- `references/packages.md` —— qooklet 的完整导出符号与配置项（touying-quick / theorion 见 `typ-slide`）
 - `references/phonokit.md` —— phonokit 画语音图表：四张图各用哪个函数、`vot()` 的四条硬约束、
   元音图为什么必须自绘、`sound-shift()` 的三个坑、图的落位与校验手法
-- `references/syntax.md` —— 通用 Typst 写法与排雷清单（deck 单页容量见 `typ-slides`）
+- `references/syntax.md` —— 通用 Typst 写法与排雷清单（deck 单页容量见 `typ-slide`）
 - `scripts/comment_runs.py` —— 批量规整被 `read()` 引用代码的注释：`scan`、`apply`、`verify`
 - `scripts/selfcheck.py` —— 本 skill 自检
 
 ## 篇幅说明
 
-本文档 267 行 / 估算 ~5.2k token（口径见 `tools/tokencheck.py`）。幻灯片内容已整体迁至 `typ-slides`，本包保留通用资源规则、字形通用、长句、typstyle 与书稿差异。
+本文档 267 行 / 估算 ~5.2k token（口径见 `tools/tokencheck.py`）。幻灯片内容已整体迁至 `typ-slide`，本包保留通用资源规则、字形通用、长句、typstyle 与书稿差异。
 **不拆的理由**：六条硬规则是动笔前的分流依据，「格式化」与「检查清单」是「做完」的判据，「踩坑点」的 4 条动版式时命中。可查表部分已下沉到 `references/`，各节留了指针。

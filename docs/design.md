@@ -490,11 +490,11 @@ flowchart TD
 
 编写与修改 Typst 课件的规则。
 
-- **写辅助函数之前先查包。** 在定义任何自定义函数之前，先去 `qooklet` 里找现成实现——多数版式需求（表格、代码块、提示框、公式编号、图表引用）都已被解决，重造一遍只会带来不一致的排版。touying-quick 与 theorion 的导出符号见 `typ-slides`。
+- **写辅助函数之前先查包。** 在定义任何自定义函数之前，先去 `qooklet` 里找现成实现——多数版式需求（表格、代码块、提示框、公式编号、图表引用）都已被解决，重造一遍只会带来不一致的排版。touying-quick 与 theorion 的导出符号见 `typ-slide`。
 - **所有外部内容都落在文件里，绝不内联。** 代码放到 `python/`、`blender/` 或 `exercises/`，再通过 `read()` 引入；图片放到 `images/`，并用 `figure(image(...), caption: none)` 包起来；数据放到 `data/`，尽量用 CSV，供 `tableq(data, k)` 使用。路径一律相对于仓库根目录。
-- **版式。** 分栏块的两种形态、字形与密表的 deck 档位已迁至 `typ-slides`；本包只保留书稿差异（正文字号由 `styles.sizes.context` 统一下发，块首不写 `#set text`）。
+- **版式。** 分栏块的两种形态、字形与密表的 deck 档位已迁至 `typ-slide`；本包只保留书稿差异（正文字号由 `styles.sizes.context` 统一下发，块首不写 `#set text`）。
 - **散文不许切碎。** 中文长句保持完整，断句用逗号和分号，不用句号。
-- **不要展示 PDF。** 编译只用于验证，报告结论即可；deck 的 `slide_qa.py` 复核见 `typ-slides`。
+- **不要展示 PDF。** 编译只用于验证，报告结论即可；deck 的 `slide_qa.py` 复核见 `typ-slide`。
 
 `references/packages.md` 记录 qooklet 与其它 preview 包导出的符号；`references/syntax.md` 收集通用 Typst 写法与坑。
 
@@ -520,7 +520,7 @@ flowchart TD
     L --> M["只汇报结论：是否构建成功、哪一行失败、哪几页被标记"]
 ```
 
-### typ-slides
+### typ-slide
 
 编写与修改 touying-quick 幻灯片的规则；通用资源规则与书稿排版仍由 `typ-book` 负责。工序固定为形态判定 → 骨架照抄 → 分栏 → 字形 / 密表 → 编译复核，前一步的产物是后一步的输入。
 

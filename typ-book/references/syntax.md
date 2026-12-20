@@ -4,7 +4,7 @@
 
 ### 幻灯片 deck
 
-形态与骨架已迁至 `typ-slides` 技能包（见该包的 `slides-syntax.md`）。
+形态与骨架已迁至 `typ-slide` 技能包（见该包的 `slides-syntax.md`）。
 片段与书稿仍按本节下文执行。
 
 ### 章节片段
@@ -37,7 +37,7 @@
 
 ## 单页容量（deck 专用）
 
-分栏块、墨水密度、批量摘壳与验证配方已迁至 `typ-slides` 技能包
+分栏块、墨水密度、批量摘壳与验证配方已迁至 `typ-slide` 技能包
 （见该包的 `slides-syntax.md`）。书稿的分栏点仍手工定，见上「书稿」节。
 
 ## 表格
@@ -84,7 +84,7 @@ qooklet 书稿的 figure 被模板改成左对齐，那里要让表居中得在 
 
 **xlsx 表默认不关样式就会横向顶出页边**（rexllent 把 Excel 列宽与边框原样搬来）：deck 里一律配
 `parse-table-style: false` + `parse-stroke: false` + 自给 `inset`，外面再包一层 `#set text(size: 11pt)`
-（11pt 是投影可读下限）。档位与溢出实测见 `typ-slides` 的 `deck-layout.md`「密表」。
+（11pt 是投影可读下限）。档位与溢出实测见 `typ-slide` 的 `deck-layout.md`「密表」。
 
 `csv()` 返回「行数组」，每个元素是「列数组」，与 `tableq` 的 `data` 参数形状一致，
 用 `..data.flatten()` 展开成 table 的位置参数。
@@ -184,7 +184,7 @@ $ <bellman>
 - 一律 `figure` 包 `image`，默认 `caption: none`。
 - **`height` / `width` 只写百分数**，不写 `pt` / `em` / `cm` / `mm` / `in` / `auto`。
 - 百分比相对**所在容器**解析：分栏块高度是 auto，基准变成页面（栏）内可用高度，
-  数值要按新基准重新标定，别照抄旧百分比；想让图占满一栏就给 `width: N%`（见 `typ-slides` 的 `slides-syntax.md`「控制单页容量」）。
+  数值要按新基准重新标定，别照抄旧百分比；想让图占满一栏就给 `width: N%`（见 `typ-slide` 的 `slides-syntax.md`「控制单页容量」）。
 - 需要并排两张图时用 `columns()` 或 `subpar` 的 `sgrid`。
 
 ---
@@ -214,7 +214,7 @@ $ <bellman>
 
 ### 超高 slide 被自动拆页
 
-已迁至 `typ-slides` 技能包（见该包的 `slides-syntax.md`）。
+已迁至 `typ-slide` 技能包（见该包的 `slides-syntax.md`）。
 
 ### 路径基准是「写这句话的文件」
 

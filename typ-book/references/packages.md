@@ -105,8 +105,8 @@ font-platform = "windows"      # 可用 --input qooklet-font-platform=macos 覆�
 ## 幻灯片相关的包
 
 touying-quick 与 theorion 的入口、配置项、导出符号与公式编号规则已随幻灯片内容
-迁至 `typ-slides` 技能包（见该包的 `slides-packages.md`）。本包只保留 qooklet 书稿
-与其它 preview 包的能力清单；写 deck 时先加载 `typ-slides`。
+迁至 `typ-slide` 技能包（见该包的 `slides-packages.md`）。本包只保留 qooklet 书稿
+与其它 preview 包的能力清单；写 deck 时先加载 `typ-slide`。
 
 ---
 

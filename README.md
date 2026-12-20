@@ -201,7 +201,7 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 ### typ-book
 
-触发词：*Typst、typ、讲义、课件、书稿、qooklet、.typ、figure、tableq、read()。幻灯片请改用 typ-slides。*
+触发词：*Typst、typ、讲义、课件、书稿、qooklet、.typ、figure、tableq、read()。幻灯片请改用 typ-slide。*
 
 ```text
 给图像处理那份课件加一节直方图均衡化。
@@ -215,9 +215,9 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 把这段代码做成两栏幻灯片，右边配输出图。
 ```
 
-这里最要紧的两条提示正好对应两条规则：任何"新定义一个 helper"的请求都应该先走一遍查包；第三个例子必须落成一个 `python/` 下的真实文件、通过 `read()` 引入，绝不能内联进 `.typ`。幻灯片版式交给 `typ-slides`。
+这里最要紧的两条提示正好对应两条规则：任何"新定义一个 helper"的请求都应该先走一遍查包；第三个例子必须落成一个 `python/` 下的真实文件、通过 `read()` 引入，绝不能内联进 `.typ`。幻灯片版式交给 `typ-slide`。
 
-### typ-slides
+### typ-slide
 
 触发词：*touying、touying-quick、幻灯片、deck、slide、Typst 课件、骨架、分栏、colbreak、密表、字形、投影。*
 
@@ -345,6 +345,6 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 项目规范 | [`project-py`](#project-py)         | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)     |
 | 项目规范 | [`project-tex`](#project-tex)       | LaTeX 数学公式：环境、括号、记号           | [设计](docs/design.md#project-tex)    |
 | 项目规范 | [`typ-book`](#typ-book)             | Typst 通用：资源、长句、typstyle           | [设计](docs/design.md#typ-book)       |
-| 项目规范 | [`typ-slides`](#typ-slides)         | touying 幻灯片：骨架、分栏、字形、复核     | [设计](docs/design.md#typ-slides)     |
+| 项目规范 | [`typ-slide`](#typ-slide)           | touying 幻灯片：骨架、分栏、字形、复核     | [设计](docs/design.md#typ-slide)      |
 
 上面每个 skill 的触发词与调用示例都在「调用 skill」。
