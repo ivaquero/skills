@@ -56,7 +56,7 @@ agent_created: true
 | 内容                         | 存放目录            | 引入方式                          |
 | ---------------------------- | ------------------- | --------------------------------- |
 | 课件演示用的 Python 脚本     | `python/`           | `read("python/xxx.py")`           |
-| 教材配套示例脚本             | `book/<主题>/` | `read("book/<主题>/xxx.py")` |
+| 教材配套示例脚本             | `book/<主题>/`      | `read("book/<主题>/xxx.py")`      |
 | Blender 脚本（bpy 合成数据） | `blender/`          | `read("blender/xxx.py")`          |
 | 工具/维护脚本（非课件内容）  | `code/`             | 一般不在课件里展示                |
 
