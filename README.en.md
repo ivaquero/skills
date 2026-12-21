@@ -155,7 +155,7 @@ Fetch it and give me a PDF too — I want to send it to a colleague.
 
 The first one takes the X channel: the body lives in `article.content.blocks` inside the API JSON, so fetching the page itself yields an empty shell. The second adds `--no-images`, which leaves remote URLs in the document — that folder is then no longer self-contained. The third is probe mode: `000` means unreachable, not 404, and swapping the endpoint beats swapping the tool. The fourth adds `--pdf`: outputs are named after the article title (`<title>.md` / `.html` / `.pdf`), and the PDF is printed by the local Chrome against the same stylesheet, so it matches the reading view. An existing archive gets a PDF through the `pdf` subcommand: it reads the md only, re-fetches nothing, and names the file after the H1.
 
-### project-py
+### py-create
 
 Triggers: *Python, py, ruff, ty, lint, micromamba, mamba, conda, uv, matplotlib, subplots, dead code, plus the Chinese terms for type checking, package management, running a script, virtual environments and dead code.*
 
@@ -220,6 +220,6 @@ The OPC package is generated in pure Python. Static verification and reverse-ren
 | Docs                | [`doc-enhance`](#doc-enhance)       | Verify facts, split docs by reader, restructure safely        | [Design](docs/design.en.md#doc-enhance)    |
 | Docs                | [`doc-summarize`](#doc-summarize)   | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#doc-summarize)  |
 | Docs                | [`doc-scrape`](#doc-scrape)         | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#doc-scrape)     |
-| Project conventions | [`project-py`](#project-py)         | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#project-py)     |
+| Project conventions | [`py-create`](#py-create)           | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#py-create)      |
 
 Trigger words and invocation examples for every skill are in "Using a skill" above.

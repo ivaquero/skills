@@ -193,7 +193,7 @@ result that does not make sense; add a line as soon as a new one shows up.
   reads. Only a file-set comparison catches it — content hashes match, so a
   content-only diff reports the package as in sync.
 - **`no-bare-pip` reads the marker nearest the command, not the paragraph.** A
-  paragraph-level denial test — the shape `project-py` uses inside its own self-check —
+  paragraph-level denial test — the shape `py-create` uses inside its own self-check —
   passes a sentence that commands the interpreter-module form and then disowns the bare
   executable; that exact sentence shipped in three compatibility notes, phrased as
   「不直接调用 `pip`」 while telling the reader what to run instead. Local polarity

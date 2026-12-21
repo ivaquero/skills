@@ -84,13 +84,13 @@ micromamba run -n <选定的环境> ty check code python
 command -v rumdl
 
 # 1) 检查 + 自动修复（务必限定路径，否则会扫全仓）
-rumdl check --fix skills/project-py/
+rumdl check --fix skills/py-create/
 
 # 2) 格式化
-rumdl fmt skills/project-py/
+rumdl fmt skills/py-create/
 
 # 3) 复核
-rumdl check skills/project-py/
+rumdl check skills/py-create/
 ```
 
 ### 只读 vs 落盘
@@ -103,7 +103,7 @@ rumdl check skills/project-py/
 | `rumdl fmt <path>`          | 格式化并落盘                            |
 | `rumdl fmt --check <path>`  | 只判断「是否需要格式化」，需要则 exit 1 |
 
-> `-f` 是 `--fix` 的短选项。**`rumdl check -f skills/project-py/` 会当场改文件**，
+> `-f` 是 `--fix` 的短选项。**`rumdl check -f skills/py-create/` 会当场改文件**，
 > 不是预演 —— 想预览请用 `--diff`。
 
 ### 改完必须核对范围

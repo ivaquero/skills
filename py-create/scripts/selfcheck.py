@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-check for the project-py skill package.
+"""Self-check for the py-create skill package.
 
 Standard library only, offline, one command:
 

@@ -305,9 +305,9 @@ flowchart TD
 
 ## 项目规范
 
-`project-py` 为另一个独立仓库（lectures）编码内部约定：动手前先问出选择，但不检查你写下的文件。
+`py-create` 为另一个独立仓库（lectures）编码内部约定：动手前先问出选择，但不检查你写下的文件。
 
-### project-py
+### py-create
 
 写 `.py` 源码的规则。Notebook 明确不在范围内。
 
@@ -358,7 +358,7 @@ python scripts/selfcheck.py                # 多数包：身份、文档指针�
 python skill-inspect/scripts/verify.py .   # skill-inspect：只读审核，默认不写盘
 ```
 
-这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`project-py` 的清单与规则对账），以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
+这些自检不是装饰。它们双向强制配方 ↔ 构建器覆盖、文档 ↔ 代码一致（`py-create` 的清单与规则对账），以及每个包里「`SKILL.md` 的 `name` 等于目录名、它引用的文件真实存在」这条规则。
 
 `package-selfcheck` 在只读审核里只查这些脚本的形态；加 `--run-selfchecks` 才真正执行，且指向整包或整个仓库时才触发。`docs/*.md` 的表格列宽是唯一硬口径，包内 `references/` 只做诊断、不重排。
 

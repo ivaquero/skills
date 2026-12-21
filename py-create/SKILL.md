@@ -1,5 +1,5 @@
 ---
-name: project-py
+name: py-create
 description: 编写、修改、检查、运行 Python 代码时使用。规定运行脚本前的虚拟环境探测与选择（交互对话框）、包管理器选择（只允许 micromamba/uv，任何情况下都不用 pip，缺包也要停下而不是 pip 补）、代码风格（enumerate、matplotlib 面向对象接口）、以及用 ruff + ty 做静态检查的完整流程。触发词：Python、py、ruff、ty、lint、类型检查、包管理、micromamba、mamba、conda、uv、matplotlib、subplots、运行脚本、虚拟环境、死代码、删除死代码、清理未使用代码。
 agent_created: true
 ---

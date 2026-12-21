@@ -159,7 +159,7 @@ npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
 
 第一条走 X 通道：长文正文在接口 JSON 的 `article.content.blocks` 里，直接抓页面只会拿到一层空壳。第二条加 `--no-images`，文档里的图片保留远端 URL，因此这个目录不能整目录搬走。第三条是探测模式——`000` 是连不上，不是 404；换接口比换工具管用。第四条加 `--pdf`，产物按「主题 - 文章名」命名（`<主题> - <标题>.md` / `.html` / `.pdf`，标题统一 Title Case），主题取自 `AI`、`Life`、`Travel` 这十几档封闭词表，`--topic auto`（默认）按内容打分判定，判不出就不加前缀；PDF 让本机 Chrome 按同一套 CSS 再排一次，版式与阅读版一致。已有存档要补 PDF 走 `pdf` 子命令：只读 md，不重新抓，文件名取一级标题、前缀从 `metadata.json.topic` 或 md 文件名继承。
 
-### project-py
+### py-create
 
 触发词：*Python、py、ruff、ty、lint、类型检查、包管理、micromamba、mamba、conda、uv、matplotlib、subplots、运行脚本、虚拟环境、死代码、删除死代码、清理未使用代码。*
 
@@ -224,6 +224,6 @@ vsdx 里某个形状不对，定位到规则表再修。
 | 文档     | [`doc-enhance`](#doc-enhance)       | 文档核事实、按读者分层、程序化拆分重组     | [设计](docs/design.md#doc-enhance)    |
 | 文档     | [`doc-summarize`](#doc-summarize)   | 长文档按章总结成 md，合并导出中文 PDF      | [设计](docs/design.md#doc-summarize)  |
 | 文档     | [`doc-scrape`](#doc-scrape)         | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#doc-scrape)     |
-| 项目规范 | [`project-py`](#project-py)         | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#project-py)     |
+| 项目规范 | [`py-create`](#py-create)           | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#py-create)      |
 
 上面每个 skill 的触发词与调用示例都在「调用 skill」。

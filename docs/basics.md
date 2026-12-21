@@ -81,7 +81,7 @@
 4. **frontmatter 只写 `name` 和 `description`。** 不要 `title`（会被规则当成文档标题，把正文的一级标题降级），不要展示用字段，不要版本号。
    例外的方向是单向的：只有**宿主自己写进去的状态位**可以留，当前是 `agent_created` 与
    `disable-model-invocation` —— 它们是平台记的账，不是你补的信息。名单的唯一真源是
-   `skill-inspect/scripts/checkers.py` 的 `ALLOWED_FRONTMATTER_KEYS`；`project-py` 的自检带一份
+   `skill-inspect/scripts/checkers.py` 的 `ALLOWED_FRONTMATTER_KEYS`；`py-create` 的自检带一份
    同源副本，增删要两处一起改（迁出的 `typ-book` 在 `typst-tex-skills` 仓另有一份，改动需连它一起看）。
 5. **`name` 必须等于目录名。** 不等就不加载。
 

@@ -300,9 +300,9 @@ flowchart TD
 
 ## Project conventions
 
-`project-py` encodes house rules for a separate lectures repository: it asks before acting, but never inspects the files you write.
+`py-create` encodes house rules for a separate lectures repository: it asks before acting, but never inspects the files you write.
 
-### project-py
+### py-create
 
 Rules for writing `.py` source. Notebooks are explicitly out of scope.
 
@@ -353,7 +353,7 @@ python scripts/selfcheck.py                # most packages: identity, doc pointe
 python skill-inspect/scripts/verify.py .   # skill-inspect: read-only audit, no writes by default
 ```
 
-The self-checks are not decoration. They enforce recipe ↔ builder coverage both ways, docs ↔ code consistency (`project-py` verifies its checklist against the rules), and, in every package, the rules that `SKILL.md`'s `name` equals the directory name and that every file it references really exists.
+The self-checks are not decoration. They enforce recipe ↔ builder coverage both ways, docs ↔ code consistency (`py-create` verifies its checklist against the rules), and, in every package, the rules that `SKILL.md`'s `name` equals the directory name and that every file it references really exists.
 
 In a read-only audit `package-selfcheck` inspects the shape of those scripts only; `--run-selfchecks` actually executes them, and only when the target is a whole package or the whole repo. Column widths in `docs/*.md` are the only hard rule for tables; those in a package's `references/` are diagnosed but never reflowed.
 
