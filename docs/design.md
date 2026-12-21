@@ -1,8 +1,8 @@
 # 设计说明
 
-[English](design.en.md) · [返回 README](../README.md)
+[English](design.en.md) · [返回 README](../README.zh.md)
 
-这里收录每个 skill 的设计原则、实现取舍、算法细节与架构说明，以及仓库的门禁、自检与编辑约定。安装方式、触发词和调用示例都留在 [README](../README.md)。
+这里收录每个 skill 的设计原则、实现取舍、算法细节与架构说明，以及仓库的门禁、自检与编辑约定。安装方式、触发词和调用示例都留在 [README](../README.zh.md)。
 
 同一套架构移植多次的分组，共有部分只画一次流程图，各成员的图只画它自己多出来的那一段。
 

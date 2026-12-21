@@ -1,37 +1,37 @@
 # skills
 
-[English](README.en.md) · [设计说明](docs/design.md)
+[中文](README.zh.md) · [Design notes](docs/design.en.md)
 
-一组我的日常 Agent Skill 的集合。
+A collection of my daily Agent Skills.
 
-设计原则、实现取舍、算法细节与流程图收在 [docs/design.md](docs/design.md)，目录表末列可逐个直达对应小节。
+Design principles, implementation trade-offs, algorithms and flowcharts are in [docs/design.en.md](docs/design.en.md); the last column of the contents table links straight to each section.
 
-每个 skill 都是一个自包含的包：一份由模型按需加载的 `SKILL.md`，外加 `scripts/`（确定性的代码）、`references/`（长文档，按需读取）和 `assets/`（模板与数据，永不进入上下文）。skill 的 frontmatter 里 `name` 必须等于其目录名，否则不会被加载。
+Each skill is a self-contained package: a `SKILL.md` that the model loads on demand, plus `scripts/` (deterministic code), `references/` (long specs, read only when needed) and `assets/` (templates and data that never enter context). A skill's `name` in its frontmatter must equal its directory name, or it will not load.
 
-本仓库是主要工作副本。一个 skill 只要落在 WorkBuddy 会扫描的 skills 目录里，就对应用可用，而两个候选位置的作用范围不同：
+This repo is the main working copy. A skill becomes available to WorkBuddy once it sits in a skills directory the app scans, and the two candidate locations differ in scope:
 
-| 层级   | 路径                                  | 可用范围                         |
-| :----- | :------------------------------------ | :------------------------------- |
-| 用户级 | `~/.workbuddy/skills/<name>/`         | 本机所有项目                     |
-| 项目级 | `<project>/.workbuddy/skills/<name>/` | 仅该项目，且随项目一起分享给他人 |
+| Level   | Path                                  | Availability                                                   |
+| :------ | :------------------------------------ | :------------------------------------------------------------- |
+| User    | `~/.workbuddy/skills/<name>/`         | Every project on this machine                                  |
+| Project | `<project>/.workbuddy/skills/<name>/` | That project only, and shared with anyone who gets the project |
 
-skill 的目录名必须与 frontmatter 里的 `name` 一致，否则不会被加载。
+A skill's directory name and its frontmatter `name` must match, or it will not load.
 
-## 安装 skill
+## Installing a skill
 
-### 把包放到应用会扫描的位置
+### Put the package where the app looks
 
-最简做法是复制——WorkBuddy 在每次启动时扫描目录树，因此单纯复制即可生效，无需其他步骤：
+The simplest install is a copy — WorkBuddy scans the directory tree on each launch, so a plain copy works with no further steps:
 
 ```bash
-cp -r <skill> ~/.workbuddy/skills/<skill>            # 用户级，所有项目可用
-cp -r <skill> <project>/.workbuddy/skills/<skill>    # 项目级，仅该仓库可用
+cp -r <skill> ~/.workbuddy/skills/<skill>            # user level, all projects
+cp -r <skill> <project>/.workbuddy/skills/<skill>    # project level, that repo only
 ```
 
-若想只保留一份可编辑的副本，用链接指向它而不是复制：
+To keep one editable copy instead, link to it rather than copying:
 
 ```powershell
-# Windows：目录 junction 不需要管理员权限
+# Windows: a directory junction needs no administrator rights
 New-Item -ItemType Junction -Path "$env:USERPROFILE\.workbuddy\skills\<skill>" -Target "<repo>\<skill>"
 ```
 
@@ -40,190 +40,186 @@ New-Item -ItemType Junction -Path "$env:USERPROFILE\.workbuddy\skills\<skill>" -
 ln -s "<repo>/<skill>" ~/.workbuddy/skills/<skill>
 ```
 
-### 用 npx 安装
+### Install with npx
 
-若目标 skill 已存在于公开的 Git 仓库或市场，`skills` CLI 可以一步完成抓取与放置，无需手工复制：
+For a skill that already lives in a public Git repository or on a marketplace, the `skills` CLI does the fetch and the placement in one step, so nothing has to be copied by hand:
 
 ```bash
-npx skills find "关键词"                          # 交互式搜索
-npx skills add <owner>/<repo> -g -y              # 装仓库内全部 skill，用户级
-npx skills add <owner>/<repo>@<skill-name> -g -y # 只装指定的一个
-npx skills add <owner>/<repo> -y                 # 项目级（默认行为）
+npx skills find "keyword"                        # search interactively
+npx skills add <owner>/<repo> -g -y              # every skill in a repo, user level
+npx skills add <owner>/<repo>@<skill-name> -g -y # one named skill
+npx skills add <owner>/<repo> -y                 # project level (the default)
 ```
 
-## 调用 skill
+## Using a skill
 
-这些 skill 都不需要显式命令来触发，是拿你的措辞去匹配 `description` 及其触发词，从而决定加载哪一个。由此推出两件事：**用 skill 已经列出的词汇来表述需求**，是让它被加载的关键；而当一句话可能落在多个 skill 上时，**直接点名**才是强制指定它的手段。
+None of these skills needs an explicit command to fire. None declares `disable-model-invocation`, so WorkBuddy loads one by matching your wording against the `description` and its trigger words. Two things follow from that: phrasing the request in the vocabulary the skill already lists is what makes it load, and naming the skill outright is the way to force it when a request could plausibly match more than one.
 
-下面的例子都用各 skill 自己的触发词。凡是封装了 CLI 的 skill，也会给出它将要构造的调用形式——很多时候，知道一个精确调用的形状比知道触发词更有用。
+The examples below use each skill's own trigger words. Where a skill wraps a CLI, the invocation it will build is shown too, since knowing the shape of an exact call is often more useful than knowing the trigger phrase.
 
 ### skill-inspect
 
-触发词：*audit skill、inspect skill、review a skill package、check SKILL.md、skill compliance、审核 skill、检查 skill、校验 skill 包、审查 SKILL.md、skill 合规。*
+Triggers: *audit skill, inspect skill, review a skill package, check SKILL.md, skill compliance.*
 
 ```text
-审核一下 media-merge 这个 skill，把不合格的地方列出来。
+Audit the media-merge skill and list every finding.
 ```
 
 ```text
-把 skills 仓库里所有 skill 都查一遍，先别改文件。
+Inspect every skill in this repo, but do not change any files yet.
 ```
 
 ```text
-我批准了 references 死链那一条，按这项修一下再复测。
+I approve the dead references finding; fix just that one and re-audit.
 ```
 
-第三条是修复路径：默认只读，只有明确指出要修的那一条才会带 `--fix` 执行，修完再跑一遍只读审核。
+The third one is the repair path: the default run is read-only, `--fix` runs only for a finding the user has explicitly approved, and the read-only audit runs again afterwards.
 
 ### doc-enhance
 
-触发词：*优化文档、整理文档、文档重构、详略得当、用户友好、拆分文档、拆分 README、文档分层、docs enhance、docs restructure、文档校验、文档事实核查、README 优化。*
+Triggers: *optimize docs, enhance documentation, restructure docs, split README, split technical doc, docs enhance, docs restructure, user-friendly docs, documentation audit.*
 
 ```text
-优化这份 README 和所有文档，做到详略得当、用户友好。
+Optimize this README and all docs; keep them focused and user-friendly.
 ```
 
 ```text
-按内容把 technical.md 拆成 design.md 和 development.md。
+Split technical.md into design.md and development.md by content.
 ```
 
 ```text
-核一下文档里的测试数字和代码对不对，然后修掉不一致的地方。
+Check whether the test counts in the docs match the code, then fix the drift.
 ```
 
-不是润色助手：铁律是「文档里每个数字都要用命令现取」「大段正文零手敲」「改完三重校验」。第一条会先问语言方向（保持原语言 / 全量中文化 / 混合），再按读者分层——README 只留用户向内容，工程细节下沉。第二条用 `split_doc.py` 按标题边界切分、重编章节与锚点，先做守恒校验再落盘，原文件名保留为重定向占位。第三条会实际跑测试和 `grep` 取权威值；实测抓出过「文档写 118、实际 145」和「称六套件无需 Qt、实际 clipboard 导入 PySide6」。
+This is not a prose-polishing skill: its iron rules are "every number in the docs comes from a command", "never retype large bodies of text", and "three checks before you call it done". The first example asks the language direction once (keep original / full Chinese / mixed), then splits by reader — README stays user-facing, engineering detail moves down. The second uses `split_doc.py` to cut at heading boundaries, renumber sections and anchors, run a conservation check, and leave a redirect stub at the old path. The third actually runs the tests and `grep` for authoritative values; real catches include "docs said 118, actual 145" and "six suites Qt-free, but clipboard imports PySide6".
 
 ### doc-summarize
 
-触发词：*论文总结、章节总结、知识点总结、读书笔记、按章节整理、文档精读、docx 总结、分章 md、合并 markdown、导出 PDF、总结转pdf、learning notes、summarize chapters。*
+Triggers: *thesis summary, chapter summary, knowledge-point notes, reading notes, organise by chapter, close reading, docx summary, per-chapter markdown, merge markdown, export PDF, plus the Chinese terms for summarising a long document volume by volume.*
 
 ```text
-把这几卷 docx 按章做成知识点总结，缺的部分如实标注不要编。
+Turn these docx volumes into per-chapter knowledge summaries and mark the gaps honestly instead of inventing them.
 ```
 
 ```text
-把已经写好的分章 md 按顺序合并，导出带封面和目录书签的 PDF。
+Merge the chapter markdown files in order and export a PDF with a cover, a table of contents and bookmarks.
 ```
 
-先侦察再读：`--peek 3` 打印每卷首尾三段，用来确认分卷覆盖范围和**断档**——相邻卷不在同一章衔接时，对应总结必须在开头写明缺失范围，重建内容要注明依据。核心节奏是「读完一章立刻写一章 md」，全书读完再写必然丢细节。两个重活脚本依赖 python-docx / reportlab / fonttools，按仓库「`scripts/*.py` 只用标准库」的规矩以完整模板形式放在 `references/`，落地成 .py 才能跑；PDF 的侧边书签另需 pymupdf，没装会照常出文件并打印一行提示。
+Reconnaissance before reading: `--peek 3` prints the opening and closing paragraphs of every volume, which is how a break between volumes gets caught — the summary must name the missing range, and anything rebuilt has to say so. The rhythm is "read a chapter, write its markdown right away"; leaving the writing until the end loses detail. The two heavy scripts need python-docx / reportlab / fonttools, so they live as complete templates under `references/` rather than in `scripts/`, which the repo keeps standard-library-only; PDF side bookmarks additionally need pymupdf, and without it the file still builds with one line of notice.
 
 ### media-merge
 
-触发词：*合并视频、拼接视频、合并音频、拼接音频、音乐合并、转mp3合并、分组合并、按区间合并、ffmpeg 合并、concat、merge video、merge audio、join、帧率不一致、分辨率不一致、采样率不一致、音轨合并、提取音轨合并。*
+Triggers: *merge video, merge audio, join, concatenate, append a clip, merge music, merge in groups, merge by range, ffmpeg merge, concat, extract and merge audio tracks, mismatched frame rate, mismatched resolution, mismatched sample rate, plus the Chinese terms for merging and stitching media.*
 
 ```text
-把 conquer-1 和 conquer-2 合成一个视频。
+Merge conquer-1 and conquer-2 into one video.
 ```
 
 ```text
-先分析帧率和分辨率，再按区间把 video-01 到 video-11 拼起来。
+Check the frame rate and resolution first, then stitch video-01 through video-11.
 ```
 
 ```text
-这 34 段先给我看参数，我决定要不要分三组。
+Show me the parameters for these 34 clips; I'll decide whether to split them into three groups.
 ```
 
 ```text
-把这几段 m4a 合成一个 mp3，码率别降。
+Merge these m4a files into a single mp3 without dropping the bitrate.
 ```
 
 ```text
-把 family.mp4 追加到 family-merged.mp4 后面。
+Append family.mp4 to the end of family-merged.mp4.
 ```
 
-第三条是交互那条路：先出表、再问分组，用户点头才执行。第五条落在最省的那一档：两段几何参数相同、只有编码不同，于是只重编 4 分半的新片段，24 分半的主段原样保留。第四条同理——四段 m4a 采样率一致，只有一段是 48 kHz，重编那一段即可，其余三段原样拷贝。
+The third one is the interactive path: table first, then the grouping question, and nothing runs until the user agrees. The fifth lands in the cheapest tier: same geometry, different codecs, so only the 4.5-minute newcomer is re-encoded and the 24.5-minute main part keeps its original bitstream. The fourth works the same way — four m4a files share a sample rate and only one is 48 kHz, so just that one gets re-encoded.
 
 ### doc-scrape
 
-触发词：*爬取文章、抓取文章、抓取网页、保存网页、网页存档、导出文章、文章转 markdown、文章转 pdf、保存到本地、离线阅读、下载推文、保存推文、X 长文、twitter 推文、x.com 链接、正文提取、网页转 html、scrape article、save article、download tweet、web archive。*
+Triggers: *scrape an article, save a web page, export an article, article to markdown, article to pdf, download a tweet, save a tweet, X long-form post, twitter post, x.com link, extract body text, web archive, offline reading, plus the Chinese terms for the same actions.*
 
 ```text
-把这篇 X 长文抓到本地，正文和配图都要。
+Grab this X long-form post into a local folder, text and images both.
 ```
 
 ```text
-这个网页存一份 markdown，图片下不下来就算了。
+Save this page as markdown; skip the images if they won't download.
 ```
 
 ```text
-先看看这几个域名哪些能连，再决定怎么抓。
+Check which of these domains are reachable before deciding how to fetch.
 ```
 
 ```text
-抓下来顺手打一份 PDF，我要发给同事看。
+Fetch it and give me a PDF too — I want to send it to a colleague.
 ```
 
-```text
-存档的文件名按主题加个前缀，AI 的、旅行的分得清。
-```
-
-第一条走 X 通道：长文正文在接口 JSON 的 `article.content.blocks` 里，直接抓页面只会拿到一层空壳。第二条加 `--no-images`，文档里的图片保留远端 URL，因此这个目录不能整目录搬走。第三条是探测模式——`000` 是连不上，不是 404；换接口比换工具管用。第四条加 `--pdf`，产物按「主题 - 文章名」命名（`<主题> - <标题>.md` / `.html` / `.pdf`，标题统一 Title Case），主题取自 `AI`、`Life`、`Travel` 这十几档封闭词表，`--topic auto`（默认）按内容打分判定，判不出就不加前缀；PDF 让本机 Chrome 按同一套 CSS 再排一次，版式与阅读版一致。已有存档要补 PDF 走 `pdf` 子命令：只读 md，不重新抓，文件名取一级标题、前缀从 `metadata.json.topic` 或 md 文件名继承。
+The first one takes the X channel: the body lives in `article.content.blocks` inside the API JSON, so fetching the page itself yields an empty shell. The second adds `--no-images`, which leaves remote URLs in the document — that folder is then no longer self-contained. The third is probe mode: `000` means unreachable, not 404, and swapping the endpoint beats swapping the tool. The fourth adds `--pdf`: outputs are named after the article title (`<title>.md` / `.html` / `.pdf`), and the PDF is printed by the local Chrome against the same stylesheet, so it matches the reading view. An existing archive gets a PDF through the `pdf` subcommand: it reads the md only, re-fetches nothing, and names the file after the H1.
 
 ### py-create
 
-触发词：*Python、py、ruff、ty、lint、类型检查、包管理、micromamba、mamba、conda、uv、matplotlib、subplots、运行脚本、虚拟环境、死代码、删除死代码、清理未使用代码。*
+Triggers: *Python, py, ruff, ty, lint, micromamba, mamba, conda, uv, matplotlib, subplots, dead code, plus the Chinese terms for type checking, package management, running a script, virtual environments and dead code.*
 
 ```text
-给这些图加上误差棒，顺便把绘图代码收拾干净。
+Add error bars to these plots and clean up the figure code.
 ```
 
 ```text
-下一节要用 scipy，装一下。
+I need scipy for the next section — set it up.
 ```
 
 ```text
-对 python/ 目录跑一遍 lint 和类型检查。
+Lint and type-check the python/ directory.
 ```
 
 ```text
-跑一下 code/fit_model.py。
+Run code/fit_model.py.
 ```
 
-第二条值得单独说明：这个 skill 在问清楚你要 `micromamba` 还是 `uv`、以及具体环境名之前，不会安装任何东西——`pip install` 会被直接拒绝，而且「这个包哪个环境都没有」是停下汇报的理由，不是动用 pip 的许可。第四条是同一道门禁的运行侧：只要脚本的 import 越出标准库就不会直接跑，而是先探测本机环境、再由你在交互提示里选定；那个提示永远留一个「暂停，我自己装」的出口，选它是把装包交回给你，而不是打开 pip 这道门。
+The second is worth noting: this skill will not install anything until it has asked which of `micromamba` / `uv` you want, and which environment by name — `pip install` is refused outright, and a package that exists in no environment at all is a reason to stop and report, not a licence to reach for pip. The fourth shows the same gate on the running side: a script whose imports reach past the standard library does not run until the environments on the machine have been probed and you have picked one in a prompt — and that prompt always offers a pause-and-install-it-yourself way out, which returns the install to you rather than opening the pip door.
 
 ### svg2drawio
 
-触发词：*SVG 转 draw.io、转成 drawio、.drawio 格式、drawio 文件、亿图转 drawio、eddx 转 drawio、批量转换 svg、PDF 转 svg 再转 drawio、字形反推、svg2drawio、修复 drawio、drawio 连线不对、连线不是直角、斜着穿框、节点太宽、文字没居中、文字出框、线插进框里、drawio 排版、svg2drawio 后遗症。*
+Triggers: *SVG to draw.io, convert to drawio, .drawio file, Edraw to drawio, eddx to drawio, batch SVG conversion, PDF to SVG to drawio, glyph reconstruction, repair drawio, drawio edges wrong, edges not orthogonal, line cuts across a box, nodes too wide, text not centred, text overflow, svg2drawio leftovers, plus the Chinese terms for converting diagrams and inferring glyphs.*
 
 ```text
-把这张亿图导出的 svg 转成 drawio，文字还要能编辑。
+Convert this Edraw SVG to draw.io, keeping the text editable.
 ```
 
 ```text
-这批 svg 是从 PDF 转出来的，先探一遍再决定走哪条工序。
+These SVGs came from a PDF; probe them first, then pick the pipeline.
 ```
 
 ```text
-这个 drawio 右边一截的线都是斜的，不是直角弯，帮我修一下。
+The right half of this drawio has diagonal edges where they should bend at right angles. Fix it.
 ```
 
-两条工序的分水岭只有一个：图里有没有真 `<text>` 元素。有，就按单元内嵌图形、把文字剥成可编辑 cell；没有，就先反推字形，再重建为全可编辑的框、连线与标签。转完画得出来但几何不对的图，按「诊断→锚点→走向→版式→图层」修，验收靠自渲染并排图与幂等跑法。
+One question separates the two pipelines: does the SVG contain real `<text>` elements? If yes, graphics are embedded per unit and the text is pulled out into editable cells; if not, glyphs are decoded first and the boxes, connectors and labels are rebuilt as native objects. Drawings that render but have broken geometry are repaired in the order diagnose, anchors, routing, layout, z-order, accepted by a side-by-side render and an idempotency re-run.
 
 ### drawio2vsdx
 
-触发词：*drawio 转 vsdx、drawio2vsdx、批量转 vsdx、思维导图转 Visio、vsdx 形状不对、document 节点形状不对、vsdx 校验、形状保真回归、vsdx 产物过期。*
+Triggers: *drawio to vsdx, drawio2vsdx, batch vsdx conversion, mind map to Visio, vsdx shape geometry, document node shape, vsdx verification, shape-fidelity regression, stale vsdx output, plus the Chinese terms for converting and verifying Visio files.*
 
 ```text
-把这批 .drawio 转成 Visio .vsdx，不装 Visio。
+Convert this batch of .drawio files to Visio .vsdx without installing Visio.
 ```
 
 ```text
-vsdx 里某个形状不对，定位到规则表再修。
+One shape in the vsdx is wrong; find the rule, then fix it.
 ```
 
-纯 Python 生成 OPC 包，静态校验与反向渲染抽查成对出现，形状几何回归把「改一处、坏一片」挡在交付前。
+The OPC package is generated in pure Python. Static verification and reverse-render spot checks always come as a pair, and the shape-geometry regression stops a one-line fix from breaking the rest of the batch.
 
-## 目录
+## Contents
 
-| 分组     | Skill                               | 一句话                                     | 设计                                  |
-| :------- | :---------------------------------- | :----------------------------------------- | :------------------------------------ |
-| 工具     | [`skill-inspect`](#skill-inspect)   | 构建 skill 包，并为其中每个文件设门禁      | [设计](docs/design.md#skill-inspect)  |
-| 工具     | [`media-merge`](#media-merge)       | 音视频拼接：先出表再问，按组最省地合并     | [设计](docs/design.md#media-merge)    |
-| 工具     | [`svg2drawio`](#svg2drawio)         | SVG 转 draw.io，并修反推图的连线与版式     | [设计](docs/design.md#svg2drawio)     |
-| 工具     | [`drawio2vsdx`](#drawio2vsdx)       | draw.io 导图保真转 Visio .vsdx             | [设计](docs/design.md#drawio2vsdx)    |
-| 文档     | [`doc-enhance`](#doc-enhance)       | 文档核事实、按读者分层、程序化拆分重组     | [设计](docs/design.md#doc-enhance)    |
-| 文档     | [`doc-summarize`](#doc-summarize)   | 长文档按章总结成 md，合并导出中文 PDF      | [设计](docs/design.md#doc-summarize)  |
-| 文档     | [`doc-scrape`](#doc-scrape)         | 网页文章抓成本地存档，先探测再选通道       | [设计](docs/design.md#doc-scrape)     |
-| 项目规范 | [`py-create`](#py-create)           | Python：环境、包管理、风格、ruff + ty      | [设计](docs/design.md#py-create)      |
+| Group               | Skill                               | One line                                                      | Design                                     |
+| :------------------ | :---------------------------------- | :------------------------------------------------------------ | :----------------------------------------- |
+| Tooling             | [`skill-inspect`](#skill-inspect)   | Audit an existing skill, report first, fix on approval        | [Design](docs/design.en.md#skill-inspect)  |
+| Tooling             | [`media-merge`](#media-merge)       | Audio/video stitching: probe, then pick the cheapest plan     | [Design](docs/design.en.md#media-merge)    |
+| Tooling             | [`svg2drawio`](#svg2drawio)         | SVG to draw.io, then repair the reverse-engineered output     | [Design](docs/design.en.md#svg2drawio)     |
+| Tooling             | [`drawio2vsdx`](#drawio2vsdx)       | draw.io to Visio .vsdx, with fidelity checks                  | [Design](docs/design.en.md#drawio2vsdx)    |
+| Docs                | [`doc-enhance`](#doc-enhance)       | Verify facts, split docs by reader, restructure safely        | [Design](docs/design.en.md#doc-enhance)    |
+| Docs                | [`doc-summarize`](#doc-summarize)   | Long documents to per-chapter notes, then to a Chinese PDF    | [Design](docs/design.en.md#doc-summarize)  |
+| Docs                | [`doc-scrape`](#doc-scrape)         | Web articles to a local archive: probe, then route            | [Design](docs/design.en.md#doc-scrape)     |
+| Project conventions | [`py-create`](#py-create)           | Python: environment, packages, style, ruff + ty               | [Design](docs/design.en.md#py-create)      |
 
-上面每个 skill 的触发词与调用示例都在「调用 skill」。
+Trigger words and invocation examples for every skill are in "Using a skill" above.
