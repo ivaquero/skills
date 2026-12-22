@@ -917,6 +917,46 @@ def check_regressions():
     )
     check(not vdoc.unresolved_media, "视频回退：不留 unresolved_media")
 
+    # atomic 不只挂媒体：提示词/代码是 MARKDOWN 实体，外层围栏要剥掉后落成 code 块。
+    md_payload = {
+        "tweet": {
+            "article": {
+                "title": "m",
+                "content": {
+                    "blocks": [
+                        {
+                            "type": "unstyled",
+                            "text": "paste this:",
+                            "inlineStyleRanges": [],
+                            "entityRanges": [],
+                        },
+                        {
+                            "type": "atomic",
+                            "text": " ",
+                            "entityRanges": [{"key": 0, "offset": 0, "length": 1}],
+                        },
+                    ],
+                    "entityMap": [
+                        {
+                            "key": 0,
+                            "value": {
+                                "type": "MARKDOWN",
+                                "data": {"markdown": "```\nline one\nline two\n```"},
+                            },
+                        }
+                    ],
+                },
+            }
+        }
+    }
+    mdoc = xparse.parse(md_payload)
+    got = [(block.kind, block.plain()) for block in mdoc.blocks]
+    check(
+        got == [("p", "paste this:"), ("code", "line one\nline two")],
+        "MARKDOWN 实体：atomic 落成 code 块并剥掉外层围栏",
+        repr(got),
+    )
+
 
 def main():
     print(f"doc-scrape 自检 @ {ROOT.name}\n")

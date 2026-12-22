@@ -220,6 +220,24 @@ def _media_id(value):
     return None
 
 
+def _markdown_block(value):
+    """atomic 里的 MARKDOWN 实体（提示词模板、代码块）-> code 块。
+
+    X 把这类内容挂成实体而不是 code-block 文本，外层常带一层 ``` 围栏；
+    渲染端会再包一次围栏，所以先剥掉。无内容返回 None。
+    """
+    markdown = ((value.get("data") or {}).get("markdown") or "").replace("\r\n", "\n")
+    lines = markdown.strip("\n").splitlines()
+    if lines and lines[0].lstrip().startswith("```"):
+        lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+    text = "\n".join(lines)
+    if not text.strip():
+        return None
+    return Block("code", [Run(text)])
+
+
 def _atomic_blocks(item, entities, media, doc, sequence=None, used=None):
     """一个 atomic 块可能引用多个媒体；解析不到的记进 doc.unresolved_media。
 
@@ -232,7 +250,14 @@ def _atomic_blocks(item, entities, media, doc, sequence=None, used=None):
     used = used if used is not None else set()
     for ref in item.get("entityRanges") or []:
         value = entities.get(str(ref.get("key")))
-        if not value or value.get("type") != "MEDIA":
+        if not value:
+            continue
+        if value.get("type") == "MARKDOWN":
+            block = _markdown_block(value)
+            if block:
+                out.append(block)
+            continue
+        if value.get("type") != "MEDIA":
             continue
         media_id = _media_id(value)
         url = media.get(media_id or "")
