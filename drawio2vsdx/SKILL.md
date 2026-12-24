@@ -49,7 +49,7 @@ python scripts/verify_vsdx.py --drawio-dir DIR --vsdx-dir DIR
 python scripts/selfcheck.py
 ```
 
-前者逐文件核对编号一一对应、ZIP CRC、必需部件、XML 可解析、文本多重集、形状数、样式兼容项，以及四类形状的几何不变量（含 `Document` 的下角基线与 S 形波）；形状数按 `节点 + 2×带箭头连线 + 标签` 计算，并逐条检查箭头数量、闭合、填充色与尖端是否落在连线终点。后者校验技能包自身。`selfcheck.py` 用 `assets/minimal.drawio` 做真实往返，并故意压平 document 底边、删除全部箭头做两组反向测试，断言校验器能报错。
+前者逐文件核对编号一一对应、ZIP CRC、必需部件、XML 可解析、文本多重集、形状数、样式兼容项，以及四类形状的几何不变量（含 `Document` 的下角基线与 S 形波）；形状数按 `节点 + 带箭头连线 + 标签` 计算，并逐条检查 1-D 连线的 `Begin/End` 端点、`Pin/Width/Angle`、Geometry 与一体 `EndArrow` 单元格。后者校验技能包自身。`selfcheck.py` 用 `assets/minimal.drawio` 做真实往返，并故意压平 document 底边、删除全部 `EndArrow`、退回独立 `ArrowHead` 做三组反向测试，断言校验器能报错。
 
 **完成标准**：两条命令退出码均为 0，反向测试确实抓到被破坏的形状。
 
@@ -59,7 +59,7 @@ python scripts/selfcheck.py
 python scripts/vsdx_preview.py --in-dir DIR --out-html DIR/preview.html --png-dir DIR/png
 ```
 
-脚本从 `.vsdx` 读回 Shape / Geometry / Text 自绘 SVG；`--png-dir` 优先用 `rsvg-convert`，缺失时自动回退 ImageMagick `magick`（由 `shutil.which` 探测），两者都没装则跳过 PNG 但仍生成 HTML 预览——不要假定本机一定装了某个渲染器。目视抽查主干最多与最少的两张，看中心结构、箭头方向、四类形状、中文与关系标签。这是**数据一致性**验证，不是 Visio 自身排版。渲染器只画 `pageN.xml` 里真实存在的 Shape，**绝不能**按 `EndArrow` 之类的单元格标记自行补画三角形——那会造成「预览有箭头、Visio 里没有」的自绘自验假象。
+脚本从 `.vsdx` 读回 Shape / Geometry / Text 自绘 SVG；`--png-dir` 优先用 `rsvg-convert`，缺失时自动回退 ImageMagick `magick`（由 `shutil.which` 探测），两者都没装则跳过 PNG 但仍生成 HTML 预览——不要假定本机一定装了某个渲染器。目视抽查主干最多与最少的两张，看中心结构、箭头方向、四类形状、中文与关系标签。这是**数据一致性**验证，不是 Visio 自身排版。渲染器对 1-D 连线按 `Begin/End` 端点画线，仅当该 `Connector` 自身写了非 0 的 `EndArrow` 单元格时按其 `EndArrowSize` 画实心三角——渲染连线真实属性，不凭空补画。
 
 **完成标准**：无穿页连线、无形状拉伸、无文字溢出，四类形状可辨认；每条带箭头的连线末端都有可见实心三角，方向指向子节点。
 
@@ -85,7 +85,7 @@ python scripts/vsdx_preview.py --in-dir DIR --out-html DIR/preview.html --png-di
 
 ### 8 交付
 
-交付 `.vsdx`、预览页与转换脚本，说明命名规则、静态校验结果、以及尚未闭环的限制：Visio 自身打开是否实测、连线与箭头都是静态形状（不含 glue，移动节点不跟随）、圆柱体/波浪底/胶囊为折线近似。本机没有 draw.io Desktop/CLI 时不要擅自安装。
+交付 `.vsdx`、预览页与转换脚本，说明命名规则、静态校验结果、以及尚未闭环的限制：Visio 自身打开是否实测、连线是静态 1-D 形状（含一体 `EndArrow` 箭头，但不含 glue，移动节点不跟随）、圆柱体/波浪底/胶囊为折线近似。本机没有 draw.io Desktop/CLI 时不要擅自安装。
 
 **完成标准**：用户能直接复跑转换，并清楚哪些是已验证、哪些只是静态校验与反向渲染的结论。
 
@@ -95,10 +95,10 @@ python scripts/vsdx_preview.py --in-dir DIR --out-html DIR/preview.html --png-di
 - **文本比对必须先归一化**。源里的 `<br>` 在 VSDX 里是真换行 `\n`，直接比文本多重集会把所有含换行的图误报成不一致。
 - **别用 `RelEllipticalArcTo`**。A/B 传英寸绝对值会生成巨型弧面盖住整页；一律用归一化 `RelMoveTo` / `RelLineTo` 折线。
 - **颜色写 `#RRGGBB`**，中文显式 `AsianFont`，Shape 不写 `Master="-1"`，否则导出全黑、中文错位或整页被静默丢弃。
-- **连线几何要按 `dx/dy` 符号换算局部坐标**。固定 `(0,0)->(w,h)` 的骨架遇到向左或向下的边会把线画反。
+- **1-D 连线用 `Angle=atan2(dy,dx)` + 局部 X 轴 `(0,0)->(Width,0)`**，而不是把符号折进局部坐标；同时必须写齐 `BeginX/BeginY/EndX/EndY`，否则 Visio 当 2-D 处理。
 - **document 不是三团向下鼓包**。正确形态是顶/左/右三边平直、左右下角为直角、底边一条完整 S 形波（`cycles=1`，两端落回 `base=1-size/2`）；`1-cos` 多周期波形既改错波形又削掉下角。
-- **别只写 `EndArrow` 单元格**。自建 1-D `Connector` 无 Master、无 `BeginX/EndX`、无 `EndArrowSize` 时，Visio 不保证渲染该箭头（省略 `EndArrowSize` 取 0 = Very small，实测表现为「连线在、箭头没了」）。必须把箭头画成独立的填充三角 `ArrowHead`；规则见 `references/contract.md` 第 9 节。
-- **预览不许自行补画箭头**。早期 `vsdx_preview.py` 检测到 `EndArrow` 就画个三角形，等于自己给自己打分，把产物缺陷盖住；渲染器只能如实画产物里的 Shape。
+- **箭头必须与连线一体，别退回独立 `ArrowHead` 三角**。旧版只写 `EndArrow` 却缺 `BeginX/EndX` 与 `EndArrowSize`，Visio 不渲染，才临时改用分离三角；补全 1-D 端点、角度与 `EndArrow=4` + `EndArrowSize` 后，箭头就是连线自身属性，选中/移动连线会一起动。规则见 `references/contract.md` 第 9 节。
+- **预览只按连线真实属性画箭头**。1-D 连线有非 0 `EndArrow` 才画三角，无则不画；不得凭空补画掩盖产物缺陷。
 - **写底边断言排除闭合点**。取 `pts[2:-1]`；把 `(0,0)`（v=0）算进去会让每个 document 都误报「波浪越界」。
 - **判断产物过期要逐部件比 ZIP 内容**，不要比文件哈希，也不要只看 mtime。
 - **Visio COM 可能被安全策略拦截**。禁止实例化 COM 对象时，改用静态校验 + 反向渲染，并如实说明「Visio 自身打开未实测」，不要把自绘 SVG 说成 Visio 排版。

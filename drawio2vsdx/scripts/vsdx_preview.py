@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import math
 import re
 import shutil
 import subprocess
@@ -85,6 +86,33 @@ def svg_of(
         lw = num("LineWeight", 0.01) * PPI
         pattern = c.get("FillPattern", "1")
 
+        # 1-D 连线：由 Begin/End 端点确定线段，EndArrow 是连线自身的箭头属性；
+        # 如实按单元格渲染三角形，反映产物真实内容（无 EndArrow 则不画）。
+        if "BeginX" in c and "EndX" in c:
+            p1 = (num("BeginX") * PPI, (ph - num("BeginY")) * PPI)
+            p2 = (num("EndX") * PPI, (ph - num("EndY")) * PPI)
+            out.append(
+                f'<path d="M {p1[0]:.2f} {p1[1]:.2f} L {p2[0]:.2f} {p2[1]:.2f}" '
+                f'fill="none" stroke="{line}" stroke-width="{max(lw, 0.6):.2f}" '
+                'stroke-linecap="round"/>'
+            )
+            if c.get("EndArrow", "0") not in ("0", "", None):
+                dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+                norm = math.hypot(dx, dy) or 1.0
+                ux, uy = dx / norm, dy / norm
+                nx, ny = -uy, ux
+                alen = 2.0 + 2.5 * num("EndArrowSize", 2)
+                half = alen * 0.42
+                bx, by = p2[0] - ux * alen, p2[1] - uy * alen
+                tri = [
+                    p2,
+                    (bx + nx * half, by + ny * half),
+                    (bx - nx * half, by - ny * half),
+                ]
+                d = "M " + " L ".join("{:.2f} {:.2f}".format(*p) for p in tri) + " Z"
+                out.append(f'<path d="{d}" fill="{line}" stroke="none"/>')
+            continue
+
         pts: list[tuple[float, float]] = []
         for row in shape.iter():
             if L(row.tag) != "Row":
@@ -113,8 +141,6 @@ def svg_of(
             f'<path d="{d}" fill="{fill_v}" stroke="{line_v}" stroke-width="{max(lw, 0.6):.2f}" '
             'stroke-linejoin="round"/>'
         )
-        # 箭头是 VSDX 里的 ArrowHead 实心三角 Shape，此处不再补画：
-        # 预览必须只反映产物自身的几何，否则会掩盖「EndArrow 在 Visio 里不显示」。
         text = shape.find("{*}Text")
         if text is not None and (text.text or "").strip():
             fs = num("Size", 10 / 72.0) * PPI

@@ -28,10 +28,12 @@
 - 换算：`in = px / ppi`，`y_visio = (pageHeight_px - y_px - h_px) / ppi`。
 - `Char.Size` 也是英寸，字号 px 同样除以 ppi。
 - 形状用 `PinX/PinY`（中心）、`Width/Height`、`LocPinX/LocPinY`（局部中心）、`Angle=0` 定位。
-- 连线是静态 1-D `Connector`：`Pin` 取线段中点，`Width/Height` 取 `|dx|,|dy|`，
-  Geometry 用**带符号的局部坐标**表达四个方向；不写 `BeginX/EndX` 等端点单元格，
-  也不生成 glue / `Connects`，移动节点时连线不会自动跟随。
-- 箭头不是连线的属性，而是紧随连线生成的独立实心三角 `ArrowHead` 形状（见第 9 节）。
+- 连线是静态 1-D `Connector`：写齐 `BeginX/BeginY/EndX/EndY` 端点单元格，
+  `Pin` 取线段中点、`Width=|End-Begin|`、`Height=0`、`Angle=atan2(dy, dx)`，
+  Geometry 沿局部 X 轴由 `(0,0)` 到 `(Width,0)`；不生成 glue / `Connects`，
+  移动节点时连线不会自动跟随。
+- 带箭头的边在同一 `Connector` 形状上写 `EndArrow=4` + `EndArrowSize` +
+  `EndArrowLength`，箭头与连线是一体的（见第 9 节）。
 
 ## 3 形状映射
 
@@ -45,8 +47,7 @@ X/Y 取 `[0,1]` 相对比例，`Y = 1 - v`（v 为左上原点的归一化纵坐
 | `Capsule`   | `rounded=1`                  | 31   | 四角各 7 点圆弧折线近似            |
 | `Cylinder`  | `shape=cylinder3`            | 28   | 顶椭圆上半弧 + 侧线 + 底椭圆下半弧 |
 | `Document`  | `shape=*document*`           | 28   | 见第 5 节                          |
-| `ArrowHead` | 边的 `endArrow!=none`        | 4    | 归一化闭合实心三角，见第 9 节      |
-| `Connector` | 边                           | 2    | 绝对局部坐标，不参与归一化几何断言 |
+| `Connector` | 边（1-D，含一体箭头）        | 2    | 局部 X 轴 `(0,0)->(Width,0)`，不参与归一化几何断言 |
 
 刻意避开 `RelEllipticalArcTo`：该行的 A/B 若传英寸绝对值，Visio 会生成巨型弧面覆盖整页。
 折线近似是确定性的，代价是圆柱体缺顶部椭圆的下沿线、曲线略带棱角。
@@ -59,8 +60,9 @@ X/Y 取 `[0,1]` 相对比例，`Y = 1 - v`（v 为左上原点的归一化纵坐
 | 中文显式 `AsianFont=Microsoft YaHei` | 否则中文回退成系统字体，可能错位                                              |
 | Shape 上不写 `Master="-1"`           | 会让 Visio 静默丢弃整页                                                       |
 | 源文本 `<br>` 必须转成真换行 `\n`    | 原样写入会印出字面量 `<br>`                                                   |
-| 不写 glue / `BeginX` 端点            | 静态线段由 Geometry 决定，写端点会被 Visio 重算错位                           |
-| 不写 `EndArrow` 单元格               | 自建 1-D 形状无 Master / 端点 / `EndArrowSize` 时 Visio 不保证渲染，见第 9 节 |
+| 1-D 连线写齐 `BeginX/BeginY/EndX/EndY` 与 `Angle` | 否则 Visio 当 2-D 形状处理，`EndArrow` 不渲染，见第 9 节 |
+| 带箭头边写齐 `EndArrow=4`、`EndArrowSize`、`EndArrowLength` | 无 Master / 无样式表继承时须显式给值，避免箭头取 0 而不显示 |
+| 禁止生成独立 `ArrowHead` 三角形状     | 箭头必须属于连线自身；分离三角在选中/移动连线时不会跟着走 |
 
 `visio_text()` 是唯一的文本归一化入口：比对源 `.drawio` 与产物文本多重集之前必须过它，
 否则含 `<br>` 的图会全部误报。
@@ -82,10 +84,10 @@ X/Y 取 `[0,1]` 相对比例，`Y = 1 - v`（v 为左上原点的归一化纵坐
 ## 6 反向渲染的边界
 
 `vsdx_preview.py` 从 `.vsdx` 读回 `Shape / Geometry / Text` 自绘 SVG，
-可验证坐标映射、五类节点形状、几何箭头与标签位置，**但它不是 Visio 自身排版**。
-渲染器**不得**根据单元格标记自行补画箭头：早期的 `if "EndArrow" in c: 画三角形`
-会把「VSDX 里其实没有箭头」伪装成「预览里有箭头」，从而掩盖 Visio 端的真实缺失。
-预览只能画 `pageN.xml` 里真实存在的 Shape。
+可验证坐标映射、四类节点形状、连线端点、一体箭头与标签位置，**但它不是 Visio 自身排版**。
+预览对 1-D 连线按 `Begin/End` 端点画线段，并仅在该 `Connector` 自身存在非 0
+的 `EndArrow` 单元格时按 `EndArrowSize` 画实心三角——渲染的是连线的真实属性，
+不是凭空补画；无 `EndArrow` 的连线不画箭头。
 SVG -> PNG 只是目视抽查手段：`svg_to_png()` 优先 `rsvg-convert`，缺失时回退
 ImageMagick `magick`（由 `shutil.which` 探测，不假定某台机器一定装了哪个）。
 两者都缺失时跳过 PNG 并给出提示，**不抛异常**——HTML 预览必须仍能生成。
@@ -114,29 +116,34 @@ Visio COM 在部分自动化通道会被安全策略拦截（禁止实例化 COM
 规则码按各文件实际命中情况精确列出；`ruff format --check`、`ruff check` 与
 `ty check` 仍必须全绿，自检里的反向测试负责证明抑制没有掩盖真实缺陷。
 
-## 9 箭头硬约定（2026-11-12 修复）
+## 9 箭头硬约定（2026-12-24 修订：一体带箭头连线）
 
-**结论：draw.io 的 `endArrow=block` 必须转换成 VSDX 里的几何形状，不能只写
-`<Cell N="EndArrow" V="4"/>`。**
+**结论：draw.io 的 `endArrow=block` 必须转换成同一条 1-D `Connector` 上的
+`EndArrow` 单元格，不得额外生成独立 `ArrowHead` 三角形状。**
 
-原因：转换器生成的 `Connector` 是自建 1-D 形状，没有 Master、没有
-`BeginX/EndX` 端点单元格、也没有 `EndArrowSize`。MS-VSDX 里 `EndArrow` 属于
-Line Format section（1–45 为箭头样式），`EndArrowSize` 省略时取 0 = Very small；
-在这种缺少默认样式继承的形状上，Visio 端实测表现为「连线在、箭头没了」。
-尺寸极小或完全不渲染都取决于版本，不能依赖。
+历史与根因：2026-11-12 曾只写 `<Cell N="EndArrow" V="4"/>`，但当时形状缺少
+`BeginX/BeginY/EndX/EndY` 端点单元格、`Angle` 与 `EndArrowSize`，Visio 将其视为
+2-D 形状且尺寸取 0（Very small），实测表现为「连线在、箭头没了」，于是退回独立
+三角。本次对照 Visio 自带 1-D 连接线（如 `ANNOT_M.VSSX` 的 master20）补全了
+整套一维骨架，使箭头成为连线自身属性，选中/移动连线时箭头随之移动，在 Visio
+与 Word OLE 中均为一体对象。
 
 生成规则：
 
-- 每条 `endArrow != none` 的边额外产出**一个** `NameU="ArrowHead"` 的 Shape。
-- 三角形尖端 = 连线终点 `p2`，底边沿线段反向退 `endSize` 像素（默认 7），
-  半宽 `endSize/2`；三角形完全落在目标节点框外，不会被上层节点遮住。
-- 归一化 `RelMoveTo` + 3 条 `RelLineTo`（4 点、首尾重合闭合），
-  `FillPattern=1`、`FillForegnd=连线 LineColor`、`LineWeight=0`。
-- 形状数因此是 `节点 + 2×带箭头连线 + 标签`；校验器按此计数。
+- 每条边产出一个 `NameU="Connector"` 的 1-D Shape：
+  `BeginX/BeginY/EndX/EndY` 为裁剪后的两端点（英寸、左下原点），
+  `PinX=(BeginX+EndX)/2`、`PinY=(BeginY+EndY)/2`、
+  `Width=hypot(EndX-BeginX, EndY-BeginY)`、`Height=0`、
+  `Angle=atan2(EndY-BeginY, EndX-BeginX)`、
+  `Geometry` 为 `MoveTo(0,0)` → `LineTo(Width,0)`，并写 `NoFill=1`。
+- 带箭头的边在同一 Shape 上写 `EndArrow="4"`（Visio 实心三角样式）、
+  `EndArrowSize`（由 draw.io `endSize` 映射，7 px → 2 = Medium）、
+  `EndArrowLength="1"`；无箭头边只写 `EndArrow="0"`。
+- 形状数因此是 `节点 + 带箭头连线 + 标签`；校验器按此计数。
 
 机器判据（`shape-rules.json` 的 `arrows` 段 + `verify_vsdx.py`）：
-箭头数必须等于源里带箭头边数；每个箭头 4 点闭合且已填充；
-尖端与同页某条 `Connector` 的终点距离 ≤ 0.002 in（防方向画反）；
-填充色必须等于某条连线的线色；`compat.forbidden_bytes` 含 `EndArrow`，
-防止后来者改回单元格写法。`selfcheck.py` 会删除全部 `ArrowHead`
-并断言校验器报「箭头数」错误。
+带 `EndArrow != 0` 的 1-D 连线数必须等于源里带箭头边数；每条 Connector 的
+`Pin/Width/Angle/Geometry` 必须与 `Begin/End` 端点一致（容差 0.002 in），
+`EndArrow` 必须为实心三角样式 4；`compat.forbidden_bytes` 含 `ArrowHead`，
+防止回退到分离三角。`selfcheck.py` 分别做「删除全部 `EndArrow`」与
+「插入独立 `ArrowHead`」两组反向测试，断言校验器都报错。

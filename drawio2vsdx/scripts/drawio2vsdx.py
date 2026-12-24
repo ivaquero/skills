@@ -28,9 +28,10 @@
    整页。圆角/胶囊、圆柱体、波浪底文档均以多段折线近似，Visio 渲染确定。
    其中 document（mxgraph.flowchart.document）按参考图还原为「顶/左/右三边
    平直、左右下角为直角、底边一条 S 形波浪」，波浪由 style 的 size 控制。
-4. 连线：从源/目标矩形边界裁剪后画 1-D Connector；箭头另画成实心三角
-   几何形状 ArrowHead（不用 EndArrow 单元格，见 contract.md 第 9 节）；
-   关系标签做成白底独立文本框，按 mxGeometry/@x 沿连线插值定位。
+4. 连线：从源/目标矩形边界裁剪后画真正的 1-D Connector（含 BeginX/BeginY/
+   EndX/EndY 端点单元格与 Angle），带箭头的边在同一形状上写 EndArrow=4
+   （实心三角）与 EndArrowSize/Length，箭头与连线是一体的；关系标签做成白底
+   独立文本框，按 mxGeometry/@x 沿连线插值定位。
 5. 样式：颜色直接写 #RRGGBB（写 RGB(r,g,b) 在 Visio 会导出全黑）；中文显式
    AsianFont=Microsoft YaHei；Shape 上不写 Master="-1"（会让 Visio 静默丢弃整页）。
 
@@ -313,92 +314,58 @@ def shape_xml(
     )
 
 
-def arrow_head_xml(
-    sid: int,
-    p1_px: tuple[float, float],
-    p2_px: tuple[float, float],
-    ppi: float,
-    page_h_px: float,
-    color_hex: str,
-    length_px: float,
-    half_px: float,
-) -> str:
-    """把 draw.io 的 endArrow=block 画成实心三角形 Shape（NameU=ArrowHead）。
-
-    尖端落在连线终点 p2，底边沿线段反向退 length_px；三角形完全落在目标
-    节点框外，不会被上层节点遮住。刻意不写 EndArrow 单元格：Visio 对自建
-    1-D 形状（无 Master、无 BeginX/EndX、无 EndArrowSize）不保证渲染该单元格，
-    实测表现为「连线在、箭头没了」。几何三角形是普通填充多边形，任何渲染器
-    都会画，且尺寸由源样式的 endSize 决定。
-    """
-    dx, dy = p2_px[0] - p1_px[0], p2_px[1] - p1_px[1]
-    norm = math.hypot(dx, dy) or 1.0
-    ux, uy = dx / norm, dy / norm
-    nx, ny = -uy, ux
-    bx, by = p2_px[0] - ux * length_px, p2_px[1] - uy * length_px
-    tri_px = [
-        p2_px,
-        (bx + nx * half_px, by + ny * half_px),
-        (bx - nx * half_px, by - ny * half_px),
-    ]
-    # 像素左上原点 -> 英寸左下原点
-    tri = [(x / ppi, (page_h_px - y) / ppi) for x, y in tri_px]
-    xs, ys = [p[0] for p in tri], [p[1] for p in tri]
-    left, bottom = min(xs), min(ys)
-    w, h = (max(xs) - left) or 1e-4, (max(ys) - bottom) or 1e-4
-    poly = [((x - left) / w, 1.0 - (y - bottom) / h) for x, y in tri]
-    poly.append(poly[0])  # 闭合，4 点
-    return shape_xml(
-        sid,
-        "ArrowHead",
-        (left, bottom, w, h),
-        poly,
-        color_hex,
-        color_hex,
-        0.0,
-        "",
-        0.0,
-        color_hex,
-        has_fill=True,
-        has_line=False,
-    )
-
-
 def connector_xml(
     sid: int,
     p1: tuple[float, float],
     p2: tuple[float, float],
     line: str,
     line_w_in: float,
+    arrow: bool = False,
+    arrow_size: int = 1,
 ) -> str:
-    """沿用 visio skill 中已被 Visio 实测打开的连接线骨架。
+    """生成真正的 1-D 连线，箭头是连线自身属性（而非独立三角形状）。
 
-    形状框以线段中点为 Pin，Width/Height 取 |dx|,|dy|；Geometry 的起止点按
-    dx/dy 符号换算到局部坐标，从而正确表达四个方向（原骨架固定 (0,0)->(w,h)，
-    遇到 dx<0 或 dy<0 会把线画反）。箭头由 arrow_head_xml 单独生成。
+    骨架对照 Visio 原生 1-D 连接线：BeginX/BeginY/EndX/EndY 端点单元格把
+    形状标识为一维；Pin 取线段中点，Width=|End-Begin|，Height=0，
+    Angle=atan2(EndY-BeginY, EndX-BeginX)，Geometry 沿局部 X 轴由 0 走到
+    Width（于是 MoveTo 落在 Begin，LineTo 落在 End，四向皆正确）。
+    带箭头时在同一 Shape 上写 EndArrow=4（实心三角）、EndArrowSize 与
+    EndArrowLength；显式写齐这些值，避免无 Master / 无样式表继承时 Visio
+    把箭头的尺寸当作 0 而不渲染。
     """
     dx, dy = p2[0] - p1[0], p2[1] - p1[1]
-    w = abs(dx) or 1e-4
-    h = abs(dy) or 1e-4
+    length = math.hypot(dx, dy) or 1e-4
+    angle = math.atan2(dy, dx)
     mx, my = (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2
-    sx, sy = w / 2 - dx / 2, h / 2 - dy / 2
-    ex, ey = w / 2 + dx / 2, h / 2 + dy / 2
     cells = [
         f'<Cell N="PinX" V="{mx:.6f}"/><Cell N="PinY" V="{my:.6f}"/>',
-        f'<Cell N="Width" V="{w:.6f}"/><Cell N="Height" V="{h:.6f}"/>',
-        f'<Cell N="LocPinX" V="{w / 2:.6f}" VUnit="IN_F"/><Cell N="LocPinY" V="{h / 2:.6f}" VUnit="IN_F"/>',
-        '<Cell N="Angle" V="0"/>',
+        f'<Cell N="Width" V="{length:.6f}"/><Cell N="Height" V="0"/>',
+        f'<Cell N="LocPinX" V="{length / 2:.6f}"/><Cell N="LocPinY" V="0"/>',
+        f'<Cell N="Angle" V="{angle:.8f}"/>',
+        f'<Cell N="BeginX" V="{p1[0]:.6f}"/><Cell N="BeginY" V="{p1[1]:.6f}"/>',
+        f'<Cell N="EndX" V="{p2[0]:.6f}"/><Cell N="EndY" V="{p2[1]:.6f}"/>',
         '<Cell N="FillPattern" V="0"/>',
+        '<Cell N="LinePattern" V="1"/>',
         f'<Cell N="LineColor" V="{line}"/><Cell N="LineWeight" V="{line_w_in:.6f}"/>',
+        '<Cell N="LockHeight" V="1"/><Cell N="ResizeMode" V="0"/>',
     ]
+    if arrow:
+        cells.extend(
+            [
+                '<Cell N="EndArrow" V="4"/>',
+                f'<Cell N="EndArrowSize" V="{arrow_size}"/>',
+                '<Cell N="EndArrowLength" V="1"/>',
+            ]
+        )
+    else:
+        cells.append('<Cell N="EndArrow" V="0"/>')
     geom = (
         '<Section N="Geometry" IX="0">'
-        f'<Row T="MoveTo" IX="1"><Cell N="X" V="{sx:.6f}"/><Cell N="Y" V="{sy:.6f}"/></Row>'
-        f'<Row T="LineTo" IX="2"><Cell N="X" V="{ex:.6f}"/><Cell N="Y" V="{ey:.6f}"/></Row>'
+        '<Cell N="NoFill" V="1"/>'
+        '<Row T="MoveTo" IX="1"><Cell N="X" V="0"/><Cell N="Y" V="0"/></Row>'
+        f'<Row T="LineTo" IX="2"><Cell N="X" V="{length:.6f}"/><Cell N="Y" V="0"/></Row>'
         "</Section>"
     )
-    # 不写 BeginX/EndX 等 1-D 端点单元格：本转换器不含 glue 连接关系，
-    # 线段位置完全由 Geometry 决定，避免 Visio 打开时按端点重算而错位。
     return (
         '<Shape ID="%d" Type="Shape" NameU="Connector" Name="Connector">%s%s</Shape>'
         % (sid, "".join(cells), geom)
@@ -574,21 +541,19 @@ def build_page(diagram: dict, ppi: float) -> dict:
         line = color(st.get("strokeColor"), "#666666")
         lw = float(st.get("strokeWidth", 1)) / ppi
         arrow = st.get("endArrow", "block").lower() not in ("none", "")
-        shapes.append(connector_xml(len(shapes) + 1, to_in(p1), to_in(p2), line, lw))
-        if arrow:
-            size = max(1.0, float(st.get("endSize", 7)))
-            shapes.append(
-                arrow_head_xml(
-                    len(shapes) + 1,
-                    p1,
-                    p2,
-                    ppi,
-                    page_h_px,
-                    line,
-                    size,
-                    size * 0.5,
-                )
+        size_px = max(1.0, float(st.get("endSize", 7)))
+        arrow_size = max(0, min(3, round(size_px / 3.5)))
+        shapes.append(
+            connector_xml(
+                len(shapes) + 1,
+                to_in(p1),
+                to_in(p2),
+                line,
+                lw,
+                arrow=arrow,
+                arrow_size=arrow_size,
             )
+        )
         if e["label"].strip():
             t = e["t"]
             lx = p1[0] + (p2[0] - p1[0]) * t

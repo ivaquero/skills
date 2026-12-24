@@ -113,8 +113,8 @@ RULES_SCHEMA: RuleSpec = {
     "arrows": (
         {
             "required_per_edge": ("bool", True),
-            "points": ("int", True),
-            "tip_tolerance_in": ("number", True),
+            "solid_arrow_code": ("int", True),
+            "endpoint_tolerance_in": ("number", True),
             "note": ("str", False),
         },
         True,
@@ -187,9 +187,8 @@ def source_stats(path: Path) -> tuple[collections.Counter, int, int, int]:
         for cell in model_of(diagram).findall(".//mxCell"):
             value = cell.get("value") or ""
             if cell.get("edge") == "1":
-                n_shapes += 1
+                n_shapes += 1  # 箭头是连线自身属性，不产生额外形状
                 if has_arrow(cell):
-                    n_shapes += 1  # 每条带箭头的边另有一个 ArrowHead 形状
                     n_arrows += 1
                 if value.strip():
                     texts[visio_text(value)] += 1
@@ -278,46 +277,65 @@ def geometry_points(shape: ET.Element) -> list[tuple[float, float]]:
 
 
 def check_arrows(root: ET.Element, rules: dict, label: str) -> tuple[list[str], int]:
-    """箭头必须是 VSDX 里的几何三角形：数量、闭合、填充色、尖端对齐连线终点。"""
+    """箭头必须属于 1-D 连线自身：端点、角度、几何、EndArrow 单元格须齐全一致。
+
+    禁止把箭头画成独立的 ArrowHead 三角形状，也禁止缺少 BeginX/EndX 端点单元格
+    （那会导致 Visio 把形状当 2-D，EndArrow 不渲染）。
+    """
     errs: list[str] = []
     ar = rules["arrows"]
-    tol = ar["tip_tolerance_in"]
+    tol = ar["endpoint_tolerance_in"]
+    code = str(ar["solid_arrow_code"])
     shapes = [s for s in root.iter() if localname(s.tag) == "Shape"]
     connectors = [s for s in shapes if s.get("NameU") == "Connector"]
     heads = [s for s in shapes if s.get("NameU") == "ArrowHead"]
-    line_colors = {cells_of(s).get("LineColor") for s in connectors}
-    ends: list[tuple[float, float]] = []
+    if heads:
+        errs.append(
+            f"{label}: 存在 {len(heads)} 个独立 ArrowHead 形状（箭头应与连线一体）"
+        )
+    n_arrows = 0
+    needed = ("BeginX", "BeginY", "EndX", "EndY", "Angle", "EndArrow")
     for s in connectors:
         c = cells_of(s)
-        pts = geometry_points(s)
-        if len(pts) < 2:
-            errs.append(f"{label}: Connector {s.get('ID')} 几何点数不足")
-            continue
-        ox = float(c["PinX"]) - float(c["Width"]) / 2
-        oy = float(c["PinY"]) - float(c["Height"]) / 2
-        ends.append((ox + pts[-1][0], oy + pts[-1][1]))
-    for s in heads:
-        c = cells_of(s)
-        pts = geometry_points(s)
         sid = s.get("ID")
-        if len(pts) != ar["points"] or pts[0] != pts[-1]:
-            errs.append(f"{label}: 箭头 {sid} 不是 {ar['points']} 点闭合三角")
-            continue
-        if c.get("FillPattern") != "1":
+        missing = [k for k in needed if k not in c]
+        if missing:
             errs.append(
-                f"{label}: 箭头 {sid} 未填充（FillPattern={c.get('FillPattern')}）"
+                f"{label}: Connector {sid} 缺少 1-D/箭头单元格 {','.join(missing)}"
             )
-        if c.get("FillForegnd") not in line_colors:
-            errs.append(f"{label}: 箭头 {sid} 填充色与连线不一致")
-        ox = float(c["PinX"]) - float(c["Width"]) / 2
-        oy = float(c["PinY"]) - float(c["Height"]) / 2
-        tip = (
-            ox + pts[0][0] * float(c["Width"]),
-            oy + pts[0][1] * float(c["Height"]),
-        )
-        if not any(math.hypot(tip[0] - e[0], tip[1] - e[1]) <= tol for e in ends):
-            errs.append(f"{label}: 箭头 {sid} 尖端未落在任何连线终点（方向可能反了）")
-    return errs, len(heads)
+            continue
+        bx, by = float(c["BeginX"]), float(c["BeginY"])
+        ex, ey = float(c["EndX"]), float(c["EndY"])
+        length = math.hypot(ex - bx, ey - by)
+        mx, my = (bx + ex) / 2, (by + ey) / 2
+        if (
+            abs(float(c.get("PinX", 0)) - mx) > tol
+            or abs(float(c.get("PinY", 0)) - my) > tol
+            or abs(float(c.get("Width", 0)) - length) > tol
+            or abs(float(c.get("Height", 0))) > tol
+            or abs(float(c["Angle"]) - math.atan2(ey - by, ex - bx)) > 1e-6
+        ):
+            errs.append(f"{label}: Connector {sid} 的 Pin/Width/Angle 与端点不符")
+        pts = geometry_points(s)
+        if (
+            len(pts) != 2
+            or abs(pts[0][0]) > tol
+            or abs(pts[0][1]) > tol
+            or abs(pts[1][0] - length) > tol
+            or abs(pts[1][1]) > tol
+        ):
+            errs.append(
+                f"{label}: Connector {sid} 的 Geometry 未沿局部 X 轴从 0 到 Width"
+            )
+        if c["EndArrow"] != "0":
+            n_arrows += 1
+            if c["EndArrow"] != code:
+                errs.append(
+                    f"{label}: Connector {sid} EndArrow={c['EndArrow']} != {code}"
+                )
+            if "EndArrowSize" not in c:
+                errs.append(f"{label}: Connector {sid} 带箭头但缺 EndArrowSize")
+    return errs, n_arrows
 
 
 def check_pair(drawio: Path, vsdx: Path, rules: dict) -> tuple[list[str], dict]:

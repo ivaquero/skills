@@ -97,8 +97,10 @@ def roundtrip(rules: dict, failures: list[str]) -> Path:
     )
     check("示例案例\n第二行" in raw.decode("utf-8"), "<br> 已归一化为真换行", failures)
     check(
-        b'NameU="ArrowHead"' in raw and b"EndArrow" not in raw,
-        "箭头是几何 ArrowHead，且未回退到 EndArrow 单元格",
+        b'N="EndArrow" V="4"' in raw
+        and b'N="BeginX"' in raw
+        and b'NameU="ArrowHead"' not in raw,
+        "箭头是 1-D 连线自身的 EndArrow 单元格，且无独立 ArrowHead 形状",
         failures,
     )
     check(
@@ -167,7 +169,7 @@ def negative_test(tmp: Path, failures: list[str]) -> None:
     check(r.returncode != 0, "压平 document 底边后校验器报错（退出码非 0）", failures)
     check("不是 S 形波" in r.stdout, "报错定位到 document 几何规则", failures)
 
-    # 反向测试 2：删掉全部 ArrowHead，校验器必须报「箭头数不符」。
+    # 反向测试 2：删掉全部 Connector 上的 EndArrow 单元格，校验器必须报「箭头数不符」。
     noarrow = tmp / "noarrow.vsdx"
     shutil.copy2(tmp / "minimal.drawio", tmp / "noarrow.drawio")
     with (
@@ -182,10 +184,18 @@ def negative_test(tmp: Path, failures: list[str]) -> None:
                     e for e in root.iter() if e.tag.rsplit("}", 1)[-1] == "Shapes"
                 ]
                 check(bool(holders), "page1.xml 含 Shapes 容器", failures)
-                for holder in holders:
-                    for shape in list(holder):
-                        if shape.get("NameU") == "ArrowHead":
-                            holder.remove(shape)
+                for cell in list(root.iter()):
+                    if cell.tag.rsplit("}", 1)[-1] == "Cell" and cell.get("N") in (
+                        "EndArrow",
+                        "EndArrowSize",
+                        "EndArrowLength",
+                    ):
+                        parent = next(
+                            (p for p in root.iter() if cell in list(p)),
+                            None,
+                        )
+                        if parent is not None:
+                            parent.remove(cell)
                 data = ET.tostring(root, encoding="utf-8")
             dst.writestr(name, data)
     isolated2 = tmp / "noarrow_dir"
@@ -201,6 +211,47 @@ def negative_test(tmp: Path, failures: list[str]) -> None:
     )
     check(r.returncode != 0, "移除全部箭头后校验器报错（退出码非 0）", failures)
     check("箭头数" in r.stdout, "报错定位到箭头数量规则", failures)
+
+    # 反向测试 3：把箭头退回独立 ArrowHead 形状，校验器必须拒绝。
+    separated = tmp / "separated.vsdx"
+    shutil.copy2(tmp / "minimal.drawio", tmp / "separated.drawio")
+    with (
+        zipfile.ZipFile(good) as src,
+        zipfile.ZipFile(separated, "w", zipfile.ZIP_DEFLATED) as dst,
+    ):
+        for name in src.namelist():
+            data = src.read(name)
+            if name == "visio/pages/page1.xml":
+                root = ET.fromstring(data)
+                holder = next(
+                    e for e in root.iter() if e.tag.rsplit("}", 1)[-1] == "Shapes"
+                )
+                ns = "{http://schemas.microsoft.com/office/visio/2012/main}"
+                ET.SubElement(
+                    holder,
+                    ns + "Shape",
+                    {
+                        "ID": "999",
+                        "Type": "Shape",
+                        "NameU": "ArrowHead",
+                        "Name": "ArrowHead",
+                    },
+                )
+                data = ET.tostring(root, encoding="utf-8")
+            dst.writestr(name, data)
+    isolated3 = tmp / "separated_dir"
+    isolated3.mkdir(exist_ok=True)
+    shutil.copy2(tmp / "separated.drawio", isolated3 / "separated.drawio")
+    shutil.copy2(separated, isolated3 / "separated.vsdx")
+    r = run(
+        "verify_vsdx.py",
+        "--drawio-dir",
+        str(isolated3),
+        "--vsdx-dir",
+        str(isolated3),
+    )
+    check(r.returncode != 0, "退回独立 ArrowHead 形状后校验器报错", failures)
+    check("独立 ArrowHead" in r.stdout, "报错定位到禁止分离箭头规则", failures)
 
 
 def main() -> int:
